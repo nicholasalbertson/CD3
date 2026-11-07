@@ -3,6 +3,7 @@ const Simulation = preload("res://simulation.gd")
 const Tests = preload("res://tests.gd")
 const WorldArt = preload("res://reference_world.gd")
 const HybridViewport = preload("res://hybrid_viewport.gd")
+const TouchControls = preload("res://touch_controls.gd")
 const HUD_FONT = preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
 const DIALOGUE_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
 var sim = Simulation.new()
@@ -10,6 +11,7 @@ var art
 var render_surface
 var ui_layer: CanvasLayer
 var ui_root: Node2D
+var touch_controls: Control
 var hud: Label
 var log_label: Label
 var hint_button: Button
@@ -35,6 +37,7 @@ var benchmark_left: float = -1.0
 var benchmark_count: int = 0
 var benchmark_warmup: float = 0.0
 var benchmark_path: String = ""
+var force_touch: bool = false
 
 class HudSurface:
 	extends Node2D
@@ -66,6 +69,7 @@ func _ready() -> void:
 						benchmark_path = args[i + 2]
 		if args[i] == "--visual-combat": preview_combat = true
 		if args[i] == "--visual-dialogue": dialogue_open = true
+		if args[i] == "--touch": force_touch = true
 		if args[i] == "--benchmark" and benchmark_left < 0.0:
 			benchmark_left = 3.0
 	if benchmark_path.is_empty():
@@ -101,6 +105,7 @@ func _ready() -> void:
 	ui_root.name = "ClassicHUD"
 	ui_layer.add_child(ui_root)
 	make_ui()
+	make_touch_controls()
 	get_viewport().size_changed.connect(layout_surface)
 	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
 	layout_surface()
@@ -158,6 +163,48 @@ func make_ui() -> void:
 	victory_label.size = Vector2(640, 140)
 	victory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+func make_touch_controls() -> void:
+	touch_controls = TouchControls.new()
+	touch_controls.name = "TouchControls"
+	touch_controls.action_requested.connect(_on_touch_action)
+	ui_layer.add_child(touch_controls)
+	_update_touch_visibility()
+
+func touch_ui_wanted() -> bool:
+	if not test_path.is_empty():
+		return false
+	if force_touch:
+		return true
+	# Clean reference captures hide the overlay unless --touch was requested.
+	if not screenshot_path.is_empty():
+		return false
+	if DisplayServer.is_touchscreen_available():
+		return true
+	var view := get_viewport_rect().size
+	# Narrow / phone-like windows get on-screen controls for mobile preview.
+	return view.x < 980.0 or view.y > view.x * 1.05
+
+func _update_touch_visibility() -> void:
+	if touch_controls == null:
+		return
+	var show_touch: bool = touch_ui_wanted()
+	touch_controls.visible = show_touch
+	if hint_button != null:
+		# Touch overlay already exposes HELP; keep Tab hint on desktop only.
+		hint_button.visible = screenshot_path.is_empty() and not show_touch
+
+func _on_touch_action(action: String, direction: Vector2i) -> void:
+	match action:
+		"map":
+			map_open = not map_open
+			ui_root.queue_redraw()
+		"help":
+			toggle_dialogue()
+		"retry":
+			restart(false)
+		_:
+			do_action(action, direction)
+
 func presentation_hud_text() -> String:
 	# Level is a display placeholder until an XP/level system is implemented.
 	return "%dF           Lv1            HP  %d/%d            %d%%" % [sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy]
@@ -169,14 +216,33 @@ func toggle_dialogue() -> void:
 func layout_surface() -> void:
 	var display_size = get_viewport_rect().size
 	render_surface.resize_surface(display_size)
-	var scale_value: float = minf(display_size.x / 1280.0, display_size.y / 720.0)
+	var safe := DisplayServer.get_display_safe_area()
+	var view := get_viewport_rect()
+	var top_inset: float = maxf(0.0, float(safe.position.y) - view.position.y)
+	var bottom_inset: float = maxf(0.0, (view.position.y + view.size.y) - float(safe.position.y + safe.size.y))
+	var left_inset: float = maxf(0.0, float(safe.position.x) - view.position.x)
+	var right_inset: float = maxf(0.0, (view.position.x + view.size.x) - float(safe.position.x + safe.size.x))
+	# Prefer readable HUD on phones: never shrink classic UI below ~55% unless the window is tiny.
+	var design_w: float = 1280.0
+	var scale_value: float = minf(display_size.x / design_w, display_size.y / 720.0)
+	if scale_value < 0.55 and display_size.x >= 320.0:
+		design_w = minf(1280.0, display_size.x / 0.55)
+		scale_value = display_size.x / design_w
 	ui_root.scale = Vector2.ONE * scale_value
-	ui_root.position = Vector2((display_size.x - 1280.0 * scale_value) * 0.5, 0)
-	var logical_height: float = display_size.y / scale_value
+	ui_root.position = Vector2((display_size.x - 1280.0 * scale_value) * 0.5, top_inset)
+	var usable_h: float = maxf(1.0, display_size.y - top_inset - bottom_inset)
+	var logical_height: float = usable_h / scale_value
+	var side_pad: float = maxf(left_inset, right_inset) / scale_value
+	hud.position = Vector2(30.0 + side_pad, 5.0)
+	hud.size = Vector2(maxf(320.0, 1220.0 - side_pad * 2.0), 65.0)
+	fps_label.position = Vector2(24.0 + side_pad, 70.0)
 	dialogue_root.position.y = logical_height - 720.0
-	log_label.position.y = logical_height - 50.0
+	log_label.position.y = logical_height - 50.0 - (90.0 if touch_ui_wanted() else 0.0)
 	hint_button.position.y = logical_height - 38.0
 	victory_label.position.y = logical_height * 0.4
+	_update_touch_visibility()
+	if touch_controls != null and touch_controls.has_method("relayout"):
+		touch_controls.relayout()
 	art.set_retro_options(Vector2(render_surface.internal_resolution), psx_jitter, psx_affine)
 
 func sync_render_resolution() -> void:
@@ -229,10 +295,18 @@ func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 func refresh() -> void:
 	hud.text = presentation_hud_text()
 	dialogue_root.visible = dialogue_open
-	dialogue_text.text = "WASD / arrows: move   Space: strike   H: heal\nE: descend   R: retry   N: new seed   M: map\nShift + direction: face   F1: detail   Tab: close"
+	if touch_ui_wanted():
+		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK strike   HEAL   DOWN stairs   WAIT\nMAP · HELP · RETRY   Keyboard still works"
+	else:
+		dialogue_text.text = "WASD / arrows: move   Space: strike   H: heal\nE: descend   R: retry   N: new seed   M: map\nShift + direction: face   F1: detail   Tab: close"
 	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
 	log_label.visible = message_time > 0 and not dialogue_open
-	victory_label.text = "DUNGEON CLEARED\nR to return · N for a new seed" if sim.status == "won" else "CHOCOBO HAS FALLEN\nR to try again" if sim.status == "lost" else ""
+	if sim.status == "won":
+		victory_label.text = "DUNGEON CLEARED\nRETRY or R · N for a new seed"
+	elif sim.status == "lost":
+		victory_label.text = "CHOCOBO HAS FALLEN\nRETRY or R to try again"
+	else:
+		victory_label.text = ""
 	art.sync(sim)
 	ui_root.queue_redraw()
 	dialogue_root.queue_redraw()
