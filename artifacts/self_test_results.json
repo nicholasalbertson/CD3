@@ -1,0 +1,24 @@
+{
+	"act": {
+		"performed": true
+	},
+	"collision": {
+		"blocked": true
+	},
+	"floor_transition": {
+		"advanced": true
+	},
+	"hud": {
+		"has_hp": true
+	},
+	"idle": {
+		"atb_unchanged": true
+	},
+	"item": {
+		"healed": true
+	},
+	"move": {
+		"atb_advanced": true,
+		"success": true
+	}
+}
