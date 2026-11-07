@@ -40,17 +40,25 @@
       "value": [0.95, 0.95],
       "status": "ESTIMATE",
       "note": "Presentation floor plane size; unchanged from prior slice."
+    },
+    "software_render_avg_fps": {
+      "value": 16.5,
+      "status": "VERIFIED",
+      "note": "Measured average under software rendering (llvmpipe / soft GL). Presentation performance only."
     }
   },
   "unknowns": [
     "Exact ATB increment formulas and per-enemy speed values",
     "Original floor generation algorithm",
     "Companion AI distance and action timing",
-    "Item identification and durability rules (out of scope for this slice)"
+    "Item identification and durability rules (out of scope for this slice)",
+    "Full directional character/enemy animation (walk/attack/hit/facing). Current assets are single-pose billboards only."
   ],
   "verified_rules": [
     "Enemy ATB does not advance while the player is idle",
     "Player actions are the sole source of enemy ATB progress in this implementation",
-    "Simulation state is the single source of truth for tests and gameplay"
+    "Simulation state is the single source of truth for tests and gameplay",
+    "Software rendering averages 16.5 FPS on the measured soft-GL path",
+    "Presentation sprites are single-pose; directional animation is unfinished"
   ]
 }

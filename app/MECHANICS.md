@@ -38,4 +38,6 @@ One simulation state object drives both gameplay and tests. Presentation (sprite
 ## Presentation (assets / billboards)
 - Billboard world size for character quads is **ESTIMATE** `Vector2(0.8, 1.0)` — chosen for readability in this slice, not measured from the original.
 - Floor/wall nearest-filtered textures are crops from authentic screenshots; UV mapping and tile world size remain implementation choices (**ESTIMATE**).
+- Software (CPU) rendering average frame rate is **VERIFIED** at **16.5 FPS** on the measured software-render path (llvmpipe / soft GL). This is a presentation performance observation, not a simulation rule.
+- Supplied character/enemy artwork uses **single poses** (one idle/front-ish frame per unit). Full directional walk/attack/hit animation sheets and facing-driven frame selection remain **unfinished**.
 - No simulation numeric values were changed for the asset pass. `scripts/sim_state.gd` is unchanged.
