@@ -1,0 +1,46 @@
+{
+  "sources": [
+    "Square manual (pages 8-12, 16-25): action-dependent ATB — idle does not advance enemy bars; actions add progress; full bar permits enemy action."
+  ],
+  "estimates": {
+    "atb_increment_move": {
+      "value": 15,
+      "status": "ESTIMATE",
+      "note": "Placeholder. Original increment unknown."
+    },
+    "atb_increment_attack": {
+      "value": 25,
+      "status": "ESTIMATE",
+      "note": "Placeholder. Original increment unknown."
+    },
+    "atb_increment_item": {
+      "value": 20,
+      "status": "ESTIMATE",
+      "note": "Placeholder. Original increment unknown."
+    },
+    "potion_heal": {
+      "value": 30,
+      "status": "ESTIMATE",
+      "note": "Placeholder heal amount."
+    },
+    "player_max_hp": {
+      "value": 100,
+      "status": "ESTIMATE"
+    },
+    "enemy_max_hp": {
+      "value": 40,
+      "status": "ESTIMATE"
+    }
+  },
+  "unknowns": [
+    "Exact ATB increment formulas and per-enemy speed values",
+    "Original floor generation algorithm",
+    "Companion AI distance and action timing",
+    "Item identification and durability rules (out of scope for this slice)"
+  ],
+  "verified_rules": [
+    "Enemy ATB does not advance while the player is idle",
+    "Player actions are the sole source of enemy ATB progress in this implementation",
+    "Simulation state is the single source of truth for tests and gameplay"
+  ]
+}

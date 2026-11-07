@@ -1,0 +1,21 @@
+Since you need all assets across the board—playable characters, partner classes, enemy variations, and environmental dungeon tilesets—here is the comprehensive guide to tracking down and structuring these resources for your development build.
+
+Playable Characters & Companion Sprites
+
+For Chocobo (https://www.google.com/search?kgmid=%2Fm%2F0170fr&q=Chocobo), Mog (https://www.google.com/search?kgmid=%2Fg%2F11ldsvfw4m&q=Mog), Cid (https://www.google.com/search?kgmid=%2Fg%2F11h07nn1qq&q=Cid), and Shiroma (https://www.google.com/search?kgmid=%2Fg%2F11fk1clxbl&q=Shiroma), the sprite sheets contain essential directional movement loops, taking damage, down/knockout frames, and attacking poses.
+• Chocobo (https://www.google.com/search?kgmid=%2Fm%2F0170fr&q=Chocobo) & Mog (https://www.google.com/search?kgmid=%2Fg%2F122_9fy3&q=Mog) Art Assets: Take a look at the archived Final Fantasy Wiki Chocobo's Dungeon 2 Character Directory for isolated, high-transparency character files.
+• Expanded Animation Profiles: If you need cleaner, isolated grid sheets of Chocobo's alternative retro poses, the The Spriters Resource PlayStation Archives host fully structured alternative sheets (such as Dice de Chocobo) that match the exact visual style, proportions, and turn-based frame setups.
+
+Dungeon Tile & Environmental Sprites
+
+Chocobo's Dungeon 2 maps utilize a dynamic 2D grid structure layered over flat environments. The maps are categorized into distinct thematic textures:
+• Thematic Tile Groups: Key environmental textures include the Mysterious Dungeon, Cid's Tower, Snow Mountain, and the Sea Floor Dungeon.
+• Tile Formats: You can analyze the rendering behaviors, floor effects, and wall boundaries by looking over the raw Chocobo's Dungeon 2 Screenshot Vault on MobyGames to map out corner, wall, and hallway junctions.
+
+Enemies, Bosses & Summon Sprites
+
+The game handles enemies in "families" of three progressive tiers (e.g., Goblin (https://www.google.com/search?kgmid=%2Fg%2F11w1c7pksd&q=Goblin) → Dark Goblin), usually using color palette swaps for higher-level variations.
+• Monster Families: Sprite asset packages include families such as Goblins, Bombs, Skeletons (https://www.google.com/search?kgmid=%2Fm%2F01n10s&q=Skeletons), Tonberries (https://www.google.com/search?kgmid=%2Fg%2F121x25xf&q=Tonberries), Malboros (https://www.google.com/search?kgmid=%2Fg%2F11g0tl24bk&q=Malboros), and Behemoths (https://www.google.com/search?kgmid=%2Fm%2F018xq0&q=Behemoths). [1] (https://gamefaqs.gamespot.com/ps/196912-chocobos-dungeon-2/faqs/6496), [2] (https://tartarus.rpgclassics.com/chocodun2/enemies.shtml)
+• Bosses & Summons: Unique, multi-frame sheets are required for bosses like Skullhammer, Glass Goth (https://www.google.com/search?kgmid=%2Fg%2F11k547fhg0&q=Glass+Goth), and Ultros (https://www.google.com/search?kgmid=%2Fg%2F11gy6sc9zm&q=Ultros), as well as the standard grid summons (Ifrit (https://www.google.com/search?kgmid=%2Fm%2F02b4kw&q=Ifrit), Shiva (https://www.google.com/search?kgmid=%2Fg%2F11kt8sn1vh&q=Shiva), Ramuh (https://www.google.com/search?kgmid=%2Fg%2F11ffv2tmjn&q=Ramuh), Bahamut). [1] (https://finalfantasy.fandom.com/wiki/Category:Chocobo%27s_Dungeon_2_Character_Images), [2] (https://gamefaqs.gamespot.com/ps/196912-chocobos-dungeon-2/faqs/6496)
+• Concept Reference Material: For clean look-up guides on how each enemy tier is visually designed, review the compiled Chocobo's Dungeon 2 Concept Art Guide.
+Are you setting up these assets for map design/autotiling within a specific engine (like Godot or Unity), or are you focusing on handling the color palette swaps for the enemy levels?

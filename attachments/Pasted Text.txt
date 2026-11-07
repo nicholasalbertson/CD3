@@ -1,0 +1,138 @@
+@@ -3,2 +3,3 @@
+ const TILE: float = 1.45
++const PSX_SHADER = preload("res://shaders/psx_material.gdshader")
+ var camera: Camera3D
+@@ -30,2 +31,8 @@
+ var stone_cache: Dictionary = {}
++var psx_material_cache: Dictionary = {}
++var shader_variants: Dictionary = {}
++var internal_resolution = Vector2(320, 200)
++var jitter_strength: float = 0.65
++var affine_strength: float = 1.0
++var preview_mode: bool = false
+ static var shadow_material: ShaderMaterial
+@@ -42,3 +49,3 @@
+ 	world_environment.background_mode = Environment.BG_COLOR
+-	world_environment.background_color = Color("101a29")
++	world_environment.background_color = Color.BLACK
+ 	world_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+@@ -46,4 +53,4 @@
+ 	world_environment.ambient_light_energy = 0.32
+-	world_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+-	world_environment.fog_enabled = true
++	world_environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
++	world_environment.fog_enabled = false
+ 	world_environment.fog_light_color = Color("172d40")
+@@ -51,3 +58,3 @@
+ 	world_environment.fog_density = 0.009
+-	world_environment.adjustment_enabled = true
++	world_environment.adjustment_enabled = false
+ 	world_environment.adjustment_contrast = 1.08
+@@ -62,3 +69,4 @@
+ 	sun.light_energy = 0.85
+-	sun.shadow_enabled = true
++	sun.shadow_enabled = false
++	sun.visible = false
+ 	sun.directional_shadow_max_distance = 45.0
+@@ -71,2 +79,3 @@
+ 	rim.light_energy = 0.25
++	rim.visible = false
+ 	add_child(rim)
+@@ -74,3 +83,4 @@
+ 	camera.name = "Dungeon_camera"
+-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
++	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
++	camera.fov = 31.5
+ 	camera.size = 11.4
+@@ -124,4 +134,4 @@
+ 		sphere.height = 1.0
+-		sphere.radial_segments = 24
+-		sphere.rings = 12
++		sphere.radial_segments = 16
++		sphere.rings = 8
+ 		mesh_cache.sphere = sphere
+@@ -470,2 +480,4 @@
+ 			crystals(world_position(cell), rng)
++	apply_psx_materials(self)
++	update_retro_lighting()
+ 
+@@ -506,2 +518,62 @@
+ 
++func retro_material(source: StandardMaterial3D) -> ShaderMaterial:
++	var key: int = source.get_instance_id()
++	if psx_material_cache.has(key):
++		return psx_material_cache[key]
++	var transparent: bool = source.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
++	var two_sided: bool = source.cull_mode == BaseMaterial3D.CULL_DISABLED
++	var variant: String = "%s|%s" % [transparent, two_sided]
++	if not shader_variants.has(variant):
++		var shader: Shader = PSX_SHADER
++		if transparent or two_sided:
++			shader = Shader.new()
++			shader.code = PSX_SHADER.code.replace("render_mode unshaded, cull_back;", "render_mode unshaded, cull_disabled;" if two_sided else "render_mode unshaded, cull_back;")
++			if transparent:
++				shader.code = shader.code.replace("// PSX_ALPHA_VARIANT: transparent effects insert ALPHA here; opaque assets do not.", "ALPHA = albedo_color.a;")
++		shader_variants[variant] = shader
++	var mat = ShaderMaterial.new()
++	mat.shader = shader_variants[variant]
++	mat.set_shader_parameter("albedo_color", source.albedo_color)
++	mat.set_shader_parameter("use_texture", source.albedo_texture != null)
++	if source.albedo_texture != null:
++		mat.set_shader_parameter("albedo_texture", source.albedo_texture)
++	mat.set_shader_parameter("use_vertex_color", source.vertex_color_use_as_albedo)
++	mat.set_shader_parameter("snap_resolution", internal_resolution)
++	mat.set_shader_parameter("jitter_strength", jitter_strength)
++	mat.set_shader_parameter("affine_strength", affine_strength)
++	if source.emission_enabled:
++		mat.set_shader_parameter("emission_color", source.emission)
++		mat.set_shader_parameter("emission_strength", source.emission_energy_multiplier)
++	psx_material_cache[key] = mat
++	set_material_lights(mat)
++	return mat
++
++func apply_psx_materials(node: Node) -> void:
++	if (node is MeshInstance3D or node is MultiMeshInstance3D) and node.material_override is StandardMaterial3D:
++		node.material_override = retro_material(node.material_override)
++	for child in node.get_children():
++		apply_psx_materials(child)
++
++func set_material_lights(mat: ShaderMaterial) -> void:
++	var positions = PackedVector3Array()
++	for light in lights:
++		positions.append(light.global_position)
++	while positions.size() < 5:
++		positions.append(Vector3.ZERO)
++	mat.set_shader_parameter("point_light_positions", positions)
++	mat.set_shader_parameter("point_light_count", mini(lights.size(), 5))
++
++func update_retro_lighting() -> void:
++	for mat in psx_material_cache.values():
++		set_material_lights(mat)
++
++func set_retro_options(resolution: Vector2, jitter: float = 0.65, affine: float = 1.0) -> void:
++	internal_resolution = resolution
++	jitter_strength = clampf(jitter, 0.0, 1.0)
++	affine_strength = clampf(affine, 0.0, 1.0)
++	for mat in psx_material_cache.values():
++		mat.set_shader_parameter("snap_resolution", resolution)
++		mat.set_shader_parameter("jitter_strength", jitter_strength)
++		mat.set_shader_parameter("affine_strength", affine_strength)
++
+ func clear_effects() -> void:
+@@ -576,2 +648,3 @@
+ 	light.light_energy = 0.85
++	light.visible = false
+ 	light.omni_range = 4.6
+@@ -604,2 +677,3 @@
+ 	light.light_energy = 1.2
++	light.visible = false
+ 	light.omni_range = 3.8
+@@ -662,2 +736,3 @@
+ 		var part = orb(self, pos, Vector3.ONE * 0.065, color, 0.4, 1.1)
++		part.material_override = retro_material(part.material_override)
+ 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+@@ -669,2 +744,4 @@
+ 		return
++	if preview_mode:
++		delta = 1.0 / 60.0
+ 	clock += delta

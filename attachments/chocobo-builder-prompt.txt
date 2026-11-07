@@ -1,0 +1,9 @@
+Build the first playable Godot 4 GDScript slice of a Chocobo's Dungeon 2 recreation, using the supplied reference/ observations and documents. Read reference/ before implementing. Use simple original placeholder art and no paid asset generation. Implement the game in app/ and leave the supplied reference files intact.
+
+Scope: a small seedable dungeon, player, one enemy type, one companion, one usable item, stairs, and the essential HUD. Build a compact playable loop before adding town content, story scenes, a large item catalogue, or final art. Use an elevated camera suitable for matching the references; keep simulation coordinates separate from presentation.
+
+Implement the action-dependent ATB behavior specified in the reference material. Do not substitute a continuously advancing real-time combat timer. Record unresolved timing details as unknowns; do not describe estimated values as recovered from the original.
+
+Maintain app/MECHANICS.md and app/mechanics.json with sources and explicitly marked estimates. Use one authoritative simulation state for both gameplay and tests. Supply the screenshot command required by Craft Anything and --self-test <file.json> with measured move, act, and hud results, plus tests of idle behavior, action scheduling, collision, item effects, companion behavior, and floor transitions.
+
+Import and run the project headlessly with the installed Godot editor, fix script errors, then compare a fresh rendered frame with the reference screenshots. Report what was verified, what differs, and which rules remain estimated. Passing self-tests is not proof that the recreation matches the original. Stop after this first slice and summarize the next milestone.
