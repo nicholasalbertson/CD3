@@ -2,8 +2,12 @@ extends "res://visual_world.gd"
 ## Supplied CD2 artwork and brown cave surfaces. All simulation remains in simulation.gd.
 ## World dimensions and camera choices are presentation estimates from the references.
 const CAMERA_OFFSET = Vector3(0.5, 10.5, 8.8)
+const WALK_ANIM_FPS := 10.0 ## ESTIMATE presentation walk cycle rate
 var artwork: Dictionary = {}
 var artwork_materials: Array[ShaderMaterial] = []
+var anim_sets: Dictionary = {} ## key -> {idle:{dir:tex}, walk:{dir:[tex]}, frame:float, stem:String, folder:String}
+var anim_facing: Dictionary = {"Chocobo": Vector2i(0, -1), "Mog": Vector2i(1, 0), "Goblin": Vector2i(-1, 0)}
+var anim_moving: Dictionary = {"Chocobo": false, "Mog": false, "Goblin": false}
 var wall_cells_covered: int = 0
 var wall_segments: int = 0
 var cave_width: float = 0.0
@@ -13,13 +17,55 @@ func setup(sim) -> void:
 	camera.fov = 42.0
 	sync(sim, true)
 
-func make_character(key: String, path: String, height: float, shadow_size: float) -> Node3D:
+func _dir_name(facing: Vector2i) -> String:
+	if facing.x > 0:
+		return "east"
+	if facing.x < 0:
+		return "west"
+	if facing.y > 0:
+		return "south"
+	return "north"
+
+func _load_anim_set(folder: String, stem: String) -> Dictionary:
+	var dirs := ["north", "south", "east", "west"]
+	var idle := {}
+	var walk := {}
+	for d in dirs:
+		var idle_path := "%s/idle/%s_idle_%s.png" % [folder, stem, d]
+		if ResourceLoader.exists(idle_path):
+			idle[d] = load(idle_path)
+		var frames: Array = []
+		for i in range(4):
+			var wp := "%s/walk/%s_walk_%s_%02d.png" % [folder, stem, d, i]
+			if ResourceLoader.exists(wp):
+				frames.append(load(wp))
+		if frames.size() > 0:
+			walk[d] = frames
+	var primary := "%s/%s.png" % [folder, stem]
+	var fallback: Texture2D = load(primary) if ResourceLoader.exists(primary) else null
+	for d in dirs:
+		if not idle.has(d) and fallback:
+			idle[d] = fallback
+		if not walk.has(d) and walk.size() > 0:
+			walk[d] = walk.values()[0]
+		elif not walk.has(d) and idle.has(d):
+			walk[d] = [idle[d]]
+	return {"idle": idle, "walk": walk, "frame": 0.0, "stem": stem, "folder": folder}
+
+func make_character(key: String, path: String, height: float, shadow_size: float, stem: String = "") -> Node3D:
 	var root = Node3D.new()
 	root.name = key
 	shadow(root, shadow_size)
 	var texture: Texture2D = load(path)
+	var folder := path.get_base_dir()
+	if stem.is_empty():
+		stem = path.get_file().get_basename()
+	anim_sets[key] = _load_anim_set(folder, stem)
+	var idle: Dictionary = anim_sets[key]["idle"]
+	if idle.has("south"):
+		texture = idle["south"]
 	var quad = QuadMesh.new()
-	quad.size = Vector2(height * texture.get_width() / texture.get_height(), height)
+	quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
 	# Bottom vertices sit above ground, independent of camera pitch and animation.
 	quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
 	var mat = ShaderMaterial.new()
@@ -33,6 +79,7 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	mat.set_shader_parameter("alpha_cutoff", 0.12)
 	mat.set_shader_parameter("fog_start", 1000.0)
 	mat.set_shader_parameter("fog_end", 2000.0)
+	mat.set_shader_parameter("flip_h", false)
 	var sprite = instance(root, quad, Vector3.ZERO, mat)
 	sprite.name = "Artwork"
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -41,13 +88,13 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	return root
 
 func make_chocobo() -> Node3D:
-	return make_character("Chocobo", "res://assets/characters/chocobo/chocobo.png", 1.85, 1.05)
+	return make_character("Chocobo", "res://assets/characters/chocobo/chocobo.png", 1.85, 1.05, "chocobo")
 
 func make_moogle() -> Node3D:
-	return make_character("Mog", "res://assets/characters/mog/mog.png", 1.55, 0.8)
+	return make_character("Mog", "res://assets/characters/mog/mog.png", 1.55, 0.8, "mog")
 
 func make_goblin() -> Node3D:
-	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9)
+	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9, "goblin")
 
 func stone_material(_base: Color, wall: bool) -> StandardMaterial3D:
 	var key = "%d|%s" % [current_floor, wall]
@@ -181,19 +228,60 @@ func make_portal(pos: Vector3) -> void:
 
 func sync(sim, instant: bool = false) -> void:
 	var rebuilt: bool = current_floor != sim.floor_number or current_seed != sim.run_seed
+	var prev_hero := hero_target
+	var prev_mog := companion_target
+	var prev_gob := goblin_target
 	super.sync(sim, instant)
 	if instant or rebuilt:
 		focus = camera_focus(hero_target)
 		camera.position = focus + CAMERA_OFFSET
 		camera.look_at(focus)
-	if sim.facing.x != 0:
-		artwork.Chocobo.material_override.set_shader_parameter("flip_h", sim.facing.x > 0)
+	anim_facing["Chocobo"] = sim.facing
+	anim_moving["Chocobo"] = hero_target.distance_to(prev_hero) > 0.01
+	if companion_target.distance_to(prev_mog) > 0.01:
+		var d: Vector3 = companion_target - prev_mog
+		anim_facing["Mog"] = Vector2i(signi(d.x), signi(d.z))
+		if absi(anim_facing["Mog"].x) >= absi(anim_facing["Mog"].y):
+			anim_facing["Mog"].y = 0
+		else:
+			anim_facing["Mog"].x = 0
+		anim_moving["Mog"] = true
+	if goblin_target.distance_to(prev_gob) > 0.01:
+		var gd: Vector3 = goblin_target - prev_gob
+		anim_facing["Goblin"] = Vector2i(signi(gd.x), signi(gd.z))
+		if absi(anim_facing["Goblin"].x) >= absi(anim_facing["Goblin"].y):
+			anim_facing["Goblin"].y = 0
+		else:
+			anim_facing["Goblin"].x = 0
+		anim_moving["Goblin"] = true
 
 func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
 	super.set_retro_options(resolution, jitter, affine)
 	for mat in artwork_materials:
 		mat.set_shader_parameter("snap_resolution", resolution)
 		mat.set_shader_parameter("jitter_strength", jitter * 0.35)
+
+func _apply_dir_frame(key: String, delta: float) -> void:
+	if not anim_sets.has(key) or not artwork.has(key):
+		return
+	var anim: Dictionary = anim_sets[key]
+	var facing: Vector2i = anim_facing.get(key, Vector2i(0, 1))
+	var moving: bool = anim_moving.get(key, false)
+	var dname := _dir_name(facing)
+	var idle: Dictionary = anim["idle"]
+	var walk: Dictionary = anim["walk"]
+	var tex: Texture2D = null
+	if moving and walk.has(dname) and (walk[dname] as Array).size() > 0:
+		anim["frame"] = float(anim["frame"]) + delta * WALK_ANIM_FPS
+		var frames: Array = walk[dname]
+		tex = frames[int(anim["frame"]) % frames.size()]
+	else:
+		anim["frame"] = 0.0
+		if idle.has(dname):
+			tex = idle[dname]
+	if tex:
+		artwork[key].material_override.set_shader_parameter("albedo_texture", tex)
+		artwork[key].material_override.set_shader_parameter("flip_h", false)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hero):
@@ -205,6 +293,15 @@ func _process(delta: float) -> void:
 	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
 	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
 	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	if hero.position.distance_to(hero_target) < 0.04:
+		anim_moving["Chocobo"] = false
+	if companion.position.distance_to(companion_target) < 0.04:
+		anim_moving["Mog"] = false
+	if goblin.position.distance_to(goblin_target) < 0.04:
+		anim_moving["Goblin"] = false
+	_apply_dir_frame("Chocobo", delta)
+	_apply_dir_frame("Mog", delta)
+	_apply_dir_frame("Goblin", delta)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
 	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving

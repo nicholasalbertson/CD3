@@ -145,6 +145,7 @@ func to_dict() -> Dictionary:
 		"floor": floor_num,
 		"player_pos": player_pos,
 		"player_hp": player_hp,
+		"facing": facing,
 		"enemy_pos": enemy_pos,
 		"enemy_hp": enemy_hp,
 		"enemy_atb": enemy_atb,

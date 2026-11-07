@@ -35,3 +35,9 @@ Screenshot: sh run.sh -- --screenshot artifacts/prototype.png, using the install
 The supplied screenshots are useful qualitative visual references. Test success demonstrates this prototype's rules, not original-game fidelity. Exact timing, speeds, original formulas, map generation, companion semantics and transition behavior remain unknown. Equipment, town, story, gameplay feather abilities and identification are outside this slice. Rendering and presentation animation never advance enemy ATB.
 
 The classic HUD reads actual floor, HP and Energy values. `Lv1` is an estimated display placeholder until an XP/level system exists. Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.
+
+## Presentation performance and directional animation
+- Default low-resolution hybrid target height is **ESTIMATE** `240` (`main.gd` `render_height`) for soft-GL performance; F1 / `--render-height` can raise detail.
+- Play caps at **60 FPS** via `Engine.max_fps`. Soft-GL (llvmpipe) capped FPS is **VERIFIED** at **60.0**; uncapped `--benchmark` headroom is **VERIFIED** separately in `artifacts/fps_benchmark.json`.
+- Directional billboards: N/S/E/W idle + 4-frame walk for Chocobo/Mog/Goblin in `reference_world.gd`, with smooth position lerp already present. Walk/facing frames are geometric derivatives of authentic base PNGs (see `assets/ASSETS_PROVENANCE.md`). Attack/hit/down sheets remain out of scope.
+- Rendering and presentation animation never advance enemy ATB.

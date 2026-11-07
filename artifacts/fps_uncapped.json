@@ -1,0 +1,9 @@
+{
+	"avg_fps": 142.305662787791,
+	"frames": 427,
+	"render_height": 240,
+	"renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+	"seconds": 3.00058333333334,
+	"status": "VERIFIED",
+	"target_fps": 60
+}

@@ -142,7 +142,9 @@ func merge_colored_children(parent: Node3D) -> void:
 	for piece in pieces:
 		var tint: Color = piece.material_override.albedo_color
 		# Compatibility shaders output sRGB; Forward/Mobile uniforms are linear.
-		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		# Godot 4.3 lacks RenderingServer.get_current_rendering_method(); use project setting.
+		var render_method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+		if render_method != "gl_compatibility":
 			tint = tint.srgb_to_linear()
 		var normal_basis = piece.transform.basis.inverse().transposed()
 		for s in range(piece.mesh.get_surface_count()):

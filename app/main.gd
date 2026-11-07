@@ -21,12 +21,20 @@ var map_open: bool = false
 var message_time: float = 0.0
 var psx_jitter: float = 0.35
 var psx_affine: float = 0.65
-var render_height: int = 360
+var render_height: int = 240 ## ESTIMATE soft-GL target height for ~60 FPS
 var capture_frames: int = 12
 var capture_start_ms: int = 0
 var screenshot_path: String = ""
 var test_path: String = ""
 var render_frames: int = 0
+var fps_label: Label
+var fps_accum: float = 0.0
+var fps_frames: int = 0
+var benchmark_secs: float = -1.0
+var benchmark_left: float = -1.0
+var benchmark_count: int = 0
+var benchmark_warmup: float = 0.0
+var benchmark_path: String = ""
 
 class HudSurface:
 	extends Node2D
@@ -39,6 +47,8 @@ func _ready() -> void:
 	var seed_value: int = 42
 	var preview_floor: int = 1
 	var preview_combat: bool = false
+	var want_uncapped: bool = "--benchmark" in args
+	Engine.max_fps = 0 if want_uncapped else 60
 	for i in range(args.size()):
 		if i + 1 < args.size():
 			match args[i]:
@@ -50,8 +60,16 @@ func _ready() -> void:
 				"--psx-affine": psx_affine = clampf(float(args[i + 1]), 0, 1)
 				"--render-height": render_height = clampi(int(args[i + 1]), 120, 480)
 				"--benchmark-frames": capture_frames = maxi(12, int(args[i + 1]))
+				"--benchmark":
+					benchmark_left = float(args[i + 1]) if args[i + 1].is_valid_float() else 3.0
+					if i + 2 < args.size() and not args[i + 2].begins_with("--"):
+						benchmark_path = args[i + 2]
 		if args[i] == "--visual-combat": preview_combat = true
 		if args[i] == "--visual-dialogue": dialogue_open = true
+		if args[i] == "--benchmark" and benchmark_left < 0.0:
+			benchmark_left = 3.0
+	if benchmark_path.is_empty():
+		benchmark_path = "user://fps_benchmark.json"
 	sim.start(seed_value)
 	if preview_floor > 1:
 		sim.floor_number = preview_floor
@@ -111,6 +129,7 @@ func make_ui() -> void:
 	hud = make_label(ui_root, Vector2(30, 5), "", 48, HUD_FONT)
 	hud.size = Vector2(1220, 65)
 	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	fps_label = make_label(ui_root, Vector2(24, 70), "FPS --", 20)
 	log_label = make_label(ui_root, Vector2(54, 670), "", 17)
 	log_label.visible = false
 	var hint = Button.new()
@@ -221,9 +240,45 @@ func refresh() -> void:
 func _process(delta: float) -> void:
 	message_time = maxf(0, message_time - delta)
 	if log_label != null: log_label.visible = message_time > 0 and not dialogue_open
+	fps_accum += delta
+	fps_frames += 1
+	if fps_accum >= 0.5 and fps_label != null:
+		fps_label.text = "FPS %.1f  rh=%d" % [fps_frames / fps_accum, render_height]
+		fps_accum = 0.0
+		fps_frames = 0
+	if benchmark_left > 0.0:
+		if benchmark_warmup < 0.75:
+			benchmark_warmup += delta
+		else:
+			benchmark_secs = maxf(0.0, benchmark_secs) + delta
+			benchmark_count += 1
+			benchmark_left -= delta
+			if benchmark_left <= 0.0:
+				_finish_fps_benchmark()
 	if not screenshot_path.is_empty():
 		render_frames += 1
 		if render_frames == capture_frames: capture.call_deferred()
+
+func _finish_fps_benchmark() -> void:
+	var avg: float = 0.0 if benchmark_secs <= 0.0 else float(benchmark_count) / benchmark_secs
+	var payload := {
+		"avg_fps": avg,
+		"frames": benchmark_count,
+		"seconds": benchmark_secs,
+		"target_fps": 60,
+		"render_height": render_height,
+		"status": "VERIFIED" if avg >= 59.0 else "BELOW_TARGET",
+		"renderer": RenderingServer.get_video_adapter_name(),
+	}
+	var path := benchmark_path
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null and not path.begins_with("user://"):
+		f = FileAccess.open(ProjectSettings.globalize_path(path) if path.begins_with("res://") else path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(payload, "\t"))
+		f.close()
+	print("BENCHMARK_RESULTS: ", JSON.stringify(payload))
+	get_tree().quit()
 
 func capture() -> void:
 	await RenderingServer.frame_post_draw
