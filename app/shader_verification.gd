@@ -91,7 +91,8 @@ func run() -> void:
 	var arrays = mesh.surface_get_arrays(0)
 	var vertex_colors = PackedColorArray()
 	vertex_colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
-	vertex_colors.fill(paint if RenderingServer.get_current_rendering_method() == "gl_compatibility" else paint.srgb_to_linear())
+	var render_method := str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "gl_compatibility"))
+	vertex_colors.fill(paint if render_method == "gl_compatibility" else paint.srgb_to_linear())
 	arrays[Mesh.ARRAY_COLOR] = vertex_colors
 	var colored_mesh = ArrayMesh.new()
 	colored_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

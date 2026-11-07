@@ -1,21 +1,22 @@
 {
   "capped": {
-    "avg_fps": 60.0,
-    "mode": "fixed_fps_60",
-    "status": "VERIFIED",
+    "avg_fps": 60.0000000000001,
+    "frames": 181,
+    "render_height": 240,
     "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
-    "scaling_3d_scale": 0.25
+    "seconds": 3.01666666666666,
+    "status": "VERIFIED",
+    "target_fps": 60
   },
   "uncapped": {
-    "avg_fps": 166.711223043971,
-    "frames": 501,
+    "avg_fps": 142.305662787791,
+    "frames": 427,
+    "render_height": 240,
     "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
-    "scaling_3d_scale": 0.25,
-    "seconds": 3.00519659595957,
+    "seconds": 3.00058333333334,
     "status": "VERIFIED",
-    "target_fps": 60,
-    "warmup_secs": 0.75
+    "target_fps": 60
   },
   "target_fps": 60,
-  "note": "Play uses Engine.max_fps=60; uncapped --benchmark shows headroom."
+  "note": "Hybrid path; Engine.max_fps=60 in play; --benchmark uncapped."
 }
