@@ -1,44 +1,43 @@
-# Chocobo's Dungeon 2 — First Slice Mechanics
+# Chocobo Dungeon prototype mechanics
 
-## Sources
-- Square's original manual (mirrored scan), especially pages 8–12 and 16–25: action-dependent enemy ATB. Idling does not advance enemy bars; player actions add progress; a full bar allows the enemy an action.
-- This document. All numeric values below that are not directly quoted from the manual are marked **ESTIMATE** or **UNKNOWN**.
+This is a Godot prototype with authored cave geometry and supplied character artwork/texture crops from the Cursor presentation archive and Update.zip. These presentation changes do not change simulation rules. Source inventory records 15 ISO9660 entries, including boot executable SLUS_008.14;1. Disc and PS-X EXE headers were inspected read-only, and ALLBIN was scanned for conventional texture containers; no gameplay formulas were recovered. Reference images and parallel prototypes do not establish original numeric mechanics.
 
-## Authoritative Simulation
-One simulation state object drives both gameplay and tests. Presentation (sprites, camera, HUD) reads from it; it does not advance the simulation.
+## Documented rule
+Source: ../supplied-material/mechanics-reference.md, supplied summary of Square's original manual printed page 12. Enemy ATB stops during idle; player movement, attacks and item use advance it; a full bar gives the enemy an action. Relative speed matters in the documented game, but its formula is unknown. This slice uses one enemy speed.
 
-## ATB (Action-Dependent)
-- Enemy ATB progress is **not** a continuous real-time timer.
-- Progress is added only when the player performs a recognized action (move, attack, use item).
-- Idle frames do not change enemy ATB.
-- When an enemy's ATB reaches 100, it may act on the next opportunity.
-- **UNKNOWN**: exact increment per action type, per enemy type, and any speed/agility formulas. Values used in this slice are **ESTIMATE** placeholders (see mechanics.json).
+## Estimated values and rules
+Every number below is an unmeasured prototype estimate, not an original-game value. They are enumerated with source labels in mechanics.json.
 
-## Movement & Collision
-- Grid-based. Occupied cells block movement.
-- Player and companion cannot occupy the same cell as an enemy.
-- **ESTIMATE**: tile size and movement cost are implementation choices for this slice.
+| Parameter | Estimate |
+| --- | --- |
+| Grid / floors | 13 × 11, three floors |
+| Random interior wall chance | 0.18; keep a connected route |
+| Starting HP / Energy / bottles | 20 / 100 / 1 |
+| Dew healing / player damage | 10 / 6 HP |
+| Goblin HP / damage | 12 / 3 HP |
+| ATB threshold | 100 |
+| Move / attack / heal / deliberate wait | +25 / +40 / +50 / +25 |
+| Energy cost | 1 per accepted action; at zero, lose 1 HP per action |
 
-## Item (Potion)
-- One usable item: Potion. Restores a fixed amount of HP.
-- **ESTIMATE**: heal amount and inventory rules are placeholders.
+Idle, facing, blocked movement, failed healing and invalid stair use cost nothing. An empty strike is an action. Bumping an enemy strikes instead of entering its cell. Enemy ATB retains overflow at threshold; death clears its bar. One full bar gives a cardinal pathfinding step, or an attack when adjacent. No continuously advancing combat timer exists.
 
-## Companion
-- One companion that follows the player at a short delay and can assist on a simple schedule.
-- **UNKNOWN**: original companion AI, distance rules, and action timing. Behavior here is a minimal placeholder.
+Production order: player effect, follower, energy depletion, enemy progress/action, defeat. The follower takes the last vacated cell, or swaps when entered; the enemy cannot enter occupied cells. All these choices, including pathfinding tie order, are estimates.
 
-## Floor Transition
-- Stairs advance to a new seedable floor. Player HP and inventory persist; enemy state is regenerated.
-- **UNKNOWN**: original floor-generation algorithm and state carried between floors.
+Moving over the dew bottle collects it. H consumes one bottle and heals up to 10 HP, capped at 20. Full-health use is rejected. E on stairs preserves run HP, Energy, bottles, seed and total turns; positions, enemy and item reset. Transition itself is free. Exit floor three to win; zero HP ends the run. R resets this seed; N increments it. Layout is seedable with a reserved connected route.
 
-## HUD
-- Displays player HP, enemy ATB, inventory count, and floor number.
-- Screenshot command (for Craft Anything): see `self_test.gd` header.
+## Validation
+Gameplay and tests both call simulation.gd::act. The tests assert real positions, HP, counts, terminal states and scheduler thresholds, including idle, overflow, collision, healing, pickup, following, same-seed replay, generation connectivity across 150 floors, floor persistence and victory. The HUD test checks the same formatter used by the visible HUD.
 
-## Presentation (assets / billboards)
-- Billboard world size for character quads is **ESTIMATE** `Vector2(0.8, 1.0)` — chosen for readability in this slice, not measured from the original.
-- Floor/wall nearest-filtered textures are crops from authentic screenshots; UV mapping and tile world size remain implementation choices (**ESTIMATE**).
-- Internal 3D render scale **ESTIMATE** `0.25` (PSX-like low-res upsample) plus MultiMesh walls / single floor plane for soft-GL performance.
-- Frame rate on llvmpipe (software GL): **VERIFIED** **60.0 FPS** when capped (`Engine.max_fps` / `--fixed-fps 60`); uncapped headroom **VERIFIED** ~**167 FPS** (`--benchmark`). Prior 16.5 FPS figure is obsolete after the perf pass.
-- Directional animation: 4 facings (N/S/E/W) × idle + 4-frame walk, driven by `sim.facing` / movement deltas, with smooth cell-to-cell position lerp (**ESTIMATE** `MOVE_LERP_SPEED=10`, `WALK_FPS=10`). Walk/facing variants are geometric derivatives of authentic base PNGs (flip/bob/lean), not original multi-angle rips — documented in `ASSETS_PROVENANCE.md`.
-- `sim_state.gd` exposes `facing` in `to_dict()` for presentation only; ATB / combat rules unchanged.
+Build: sh build.sh (Godot import, gameplay/renderer tests, smoke, screenshot and GPU shader checks).
+Self-test: sh run.sh --headless -- --self-test artifacts/self-test.json.
+Screenshot: sh run.sh -- --screenshot artifacts/prototype.png, using the installed ARM Godot. Rendering needs a graphics display; headless Godot alone cannot produce a rendered frame.
+
+The supplied screenshots are useful qualitative visual references. Test success demonstrates this prototype's rules, not original-game fidelity. Exact timing, speeds, original formulas, map generation, companion semantics and transition behavior remain unknown. Equipment, town, story, gameplay feather abilities and identification are outside this slice. Rendering and presentation animation never advance enemy ATB.
+
+The classic HUD reads actual floor, HP and Energy values. `Lv1` is an estimated display placeholder until an XP/level system exists. Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.
+
+## Presentation performance and directional animation
+- Default low-resolution hybrid target height is **ESTIMATE** `240` (`main.gd` `render_height`) for soft-GL performance; F1 / `--render-height` can raise detail.
+- Play caps at **60 FPS** via `Engine.max_fps`. Soft-GL (llvmpipe) capped FPS is **VERIFIED** at **60.0**; uncapped `--benchmark` headroom is **VERIFIED** separately in `artifacts/fps_benchmark.json`.
+- Directional billboards: N/S/E/W idle + 4-frame walk for Chocobo/Mog/Goblin in `reference_world.gd`, with smooth position lerp already present. Walk/facing frames are geometric derivatives of authentic base PNGs (see `assets/ASSETS_PROVENANCE.md`). Attack/hit/down sheets remain out of scope.
+- Rendering and presentation animation never advance enemy ATB.

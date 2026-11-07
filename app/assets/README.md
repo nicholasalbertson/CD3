@@ -1,85 +1,18 @@
-# Asset Layout — Chocobo's Dungeon 2 Slice
+# Active presentation assets
 
-Place extracted or original placeholder assets here.  
-All paths are relative to `app/`.
+The active renderer is `reference_world.gd`. It loads explicit paths, never the first image in a folder:
 
-## characters/
-Directional frames or low-poly models for playable units and companions.
+- `characters/chocobo/chocobo.png`: supplied 207 × 228 RGBA artwork.
+- `characters/mog/mog.png`: supplied 147 × 242 RGBA artwork.
+- `enemies/goblins/goblin.png`: supplied 130 × 197 RGBA artwork.
+- `tiles/mysterious_dungeon/floor.png`, `wall.png`: supplied screenshot crops.
 
-```
-characters/
-├── chocobo/
-│   ├── idle/
-│   ├── walk/
-│   ├── attack/
-│   ├── hit/
-│   └── down/
-├── mog/
-│   ├── idle/
-│   ├── walk/
-│   └── talk/
-├── cid/
-└── shiroma/
-```
+These PNGs are copied unchanged from the user's Cursor presentation archive. Unlike the older concept images in the repository, these character files have a real alpha channel. Quad proportions follow each image's dimensions, and bottom vertices anchor to the ground. No checkerboard removal, new painted frames or AI-generated art was used in this pass.
 
-Recommended naming: `chocobo_walk_south_01.png` (or `.glb` / `.tres` for 3D).
+`ASSETS_PROVENANCE.md` is the supplied provenance record. It identifies the Wiki image pages and screenshot crops; its source/license status is preserved. These are supplied game-art references, not newly authored character models or recovered disc meshes.
 
-## tiles/
-Thematic dungeon tilesets. Each theme should contain:
+All three playable floors currently use the brown reference cave art. Earlier generated crystal/ember textures and normal maps remain as inactive source material. Current PSX materials use vertex lighting, without PBR normal mapping. The optional `bake_tiles.gd` authoring utility now writes into `assets/generated_tiles/` so it cannot overwrite the supplied active crops.
 
-```
-tiles/mysterious_dungeon/
-├── floor.png
-├── wall_straight.png
-├── wall_corner.png
-├── wall_end.png
-└── stairs.png
-```
+The older geometric model builders remain in `visual_world.gd` as reusable helpers and a comparison baseline. Current character rendering does not use their limb nodes or dummy stand-ins.
 
-Same pattern for `cids_tower/`, `snow_mountain/`, `sea_floor/`.
-
-## enemies/
-One folder per family. Support palette swaps for higher tiers.
-
-```
-enemies/goblins/
-├── goblin.png          # base
-├── dark_goblin.png     # palette swap or separate sheet
-└── frames/             # optional multi-frame
-```
-
-Families: `goblins`, `bombs`, `skeletons`, `tonberries`, `malboros`, `behemoths`.
-
-## bosses/ and summons/
-Unique multi-frame sheets.
-
-```
-bosses/skullhammer/
-summons/ifrit/
-```
-
-## ui/
-HUD elements, dialogue boxes, icons.
-
-```
-ui/
-├── hud_font.png
-├── dialogue_box.png
-├── icons/
-└── buttons/
-```
-
-## materials/ and shaders/
-Godot materials and the PSX shader.
-
-```
-shaders/psx_material.gdshader   # already present at app/shaders/
-materials/
-```
-
-## Integration notes
-- Keep the authoritative simulation in `scripts/sim_state.gd`.
-- Presentation (meshes or billboards) reads positions from the simulation.
-- Apply `psx_material.gdshader` to 3D meshes for vertex jitter + affine mapping.
-- For 2D billboards, use nearest filtering and the post-process shader on the SubViewport.
-- Record any new measured values in `MECHANICS.md` and `mechanics.json` as ESTIMATE or VERIFIED.
+HUD/dialogue fonts are unmodified DejaVu Serif Bold and DejaVu Sans Mono. Their embedded copyright/license notices are preserved in `fonts/LICENSE.txt`.

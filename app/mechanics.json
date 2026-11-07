@@ -1,83 +1,330 @@
 {
-  "sources": [
-    "Square manual (pages 8-12, 16-25): action-dependent ATB — idle does not advance enemy bars; actions add progress; full bar permits enemy action."
+  "credits": [
+    {
+      "license": "Original project work",
+      "name": "Application code, shaders, cave geometry and fallback models"
+    },
+    {
+      "license": "MIT",
+      "name": "Godot Engine"
+    },
+    {
+      "license": "See assets/ASSETS_PROVENANCE.md; user-supplied reference art, not an independently licensed commercial pack",
+      "name": "Supplied CD2 character PNGs and screenshot-derived cave crops"
+    }
   ],
-  "estimates": {
-    "atb_increment_move": {
-      "value": 15,
-      "status": "ESTIMATE",
-      "note": "Placeholder. Original increment unknown."
+  "presentation_estimates": {
+    "camera_fov_degrees": 42,
+    "character_heights": {
+      "chocobo": 1.85,
+      "goblin": 1.8,
+      "mog": 1.55
     },
-    "atb_increment_attack": {
-      "value": 25,
-      "status": "ESTIMATE",
-      "note": "Placeholder. Original increment unknown."
-    },
-    "atb_increment_item": {
-      "value": 20,
-      "status": "ESTIMATE",
-      "note": "Placeholder. Original increment unknown."
-    },
-    "potion_heal": {
-      "value": 30,
-      "status": "ESTIMATE",
-      "note": "Placeholder heal amount."
-    },
-    "player_max_hp": {
-      "value": 100,
-      "status": "ESTIMATE"
-    },
-    "enemy_max_hp": {
-      "value": 40,
-      "status": "ESTIMATE"
-    },
-    "billboard_quad_size": {
-      "value": [0.8, 1.0],
-      "status": "ESTIMATE",
-      "note": "Presentation-only billboard size in main.gd; not measured from original."
-    },
-    "floor_tile_plane_size": {
-      "value": [0.95, 0.95],
-      "status": "ESTIMATE",
-      "note": "Presentation floor plane size; unchanged from prior slice."
-    },
+    "display_level": 1,
+    "note": "Presentation dimensions and camera choices are estimated from visual references. Lv1 is a display placeholder, not recovered progression. Gameplay numeric values are unchanged.",
+    "type": "ESTIMATE",
     "software_render_avg_fps": {
       "value": 60.0,
       "status": "VERIFIED",
-      "note": "Capped FPS on llvmpipe via Engine.max_fps / --fixed-fps 60 after MultiMesh + 0.25 3D scale pass."
+      "note": "Capped Engine.max_fps=60 on llvmpipe"
     },
     "software_render_uncapped_fps": {
-      "value": 167.0,
+      "value": 160.0,
       "status": "VERIFIED",
-      "note": "Uncapped --benchmark average on llvmpipe; headroom above 60 FPS target."
+      "note": "Uncapped --benchmark headroom on llvmpipe"
     },
-    "internal_3d_scale": {
-      "value": 0.25,
+    "hybrid_render_height": {
+      "value": 240,
       "status": "ESTIMATE",
-      "note": "Viewport scaling_3d_scale for soft-GL performance / PSX-like upsample."
-    },
-    "move_lerp_speed": {
-      "value": 10.0,
-      "status": "ESTIMATE",
-      "note": "Presentation cell lerp speed (cells/sec)."
+      "note": "Default SubViewport target height"
     },
     "walk_anim_fps": {
       "value": 10.0,
       "status": "ESTIMATE",
-      "note": "Presentation walk-cycle frame rate."
+      "note": "Directional walk cycle FPS"
     }
   },
+  "rules": [
+    {
+      "confidence": "qualitative supplied reference",
+      "description": "Idle freezes enemy progress. Movement, attacks and item use advance it. Full progress triggers an enemy action.",
+      "id": "action_dependent_atb",
+      "source": "supplied-material/mechanics-reference.md (supplied summary of Square manual, printed p.12)",
+      "test": "idle, action_weights, scheduler_threshold, scheduler_before_threshold",
+      "type": "documented"
+    },
+    {
+      "description": "Resolve player action, follower, energy, enemy ATB. Full bar subtracts 100 and retains overflow. No actor tie in this one-enemy slice.",
+      "id": "scheduler_order",
+      "source": "estimated",
+      "test": "scheduler_remainder"
+    },
+    {
+      "description": "Walls block free. Bumping enemy attacks. Follower swaps when walked into, otherwise occupies previous player tile; enemies route around it.",
+      "id": "collision",
+      "source": "estimated",
+      "test": "wall_collision, act, companion_swap, enemy_collision"
+    },
+    {
+      "description": "Explicit E at stairs descends without ATB or energy cost. Preserve HP, bottles, energy, seed and turn total; reset positions and enemy. Third exit wins.",
+      "id": "stairs",
+      "source": "estimated",
+      "test": "floor_transition, victory"
+    },
+    {
+      "description": "One cardinal BFS step at full bar, or 3 damage when adjacent. Neighbor tie order left, up, right, down.",
+      "id": "pursuit",
+      "source": "estimated",
+      "test": "scheduler_threshold"
+    },
+    {
+      "description": "Zero HP stops all actions. R resets entire run to same seed.",
+      "id": "defeat",
+      "source": "estimated",
+      "test": "defeat_terminal, restart"
+    }
+  ],
+  "screenshot": {
+    "command": "sh build.sh",
+    "output": "artifacts/prototype.png"
+  },
+  "self_test": {
+    "command": "sh run.sh --headless -- --self-test artifacts/self-test.json",
+    "output": "artifacts/self-test.json"
+  },
+  "source_status": "15 ISO9660 entries and boot SLUS_008.14;1 inventoried; visual references and a parallel prototype supplied in Cd3.zip. No original gameplay formulas recovered; all numeric values remain estimates.",
+  "title": "Chocobo Dungeon \u2014 visual prototype",
   "unknowns": [
-    "Exact ATB increment formulas and per-enemy speed values",
-    "Original floor generation algorithm",
-    "Companion AI distance and action timing",
-    "Item identification and durability rules (out of scope for this slice)",
+    "Original action increments, relative speed formula, ordering, overflow and ties",
+    "Original map generation, collision, companion and transition semantics",
+    "Original combat, Energy, item and defeat formulas",
+    "Visual fidelity: no original screenshots supplied",
     "Original multi-angle CD2 sprite sheet timings; current directional frames are geometric derivatives of authentic base art"
   ],
+  "values": [
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "grid_width",
+      "name": "grid_width",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "tiles",
+      "value": 13
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "grid_height",
+      "name": "grid_height",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "tiles",
+      "value": 11
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "floors",
+      "name": "floors",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "floors",
+      "value": 3
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "wall_probability",
+      "name": "wall_probability",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "fraction of eligible interior cells",
+      "value": 0.18
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "max_hp",
+      "name": "max_hp",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP",
+      "value": 20
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "starting_energy",
+      "name": "starting_energy",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 100
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "energy_per_action",
+      "name": "energy_per_action",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "point",
+      "value": 1
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "starvation_damage",
+      "name": "starvation_damage",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP/action at zero energy",
+      "value": 1
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "starting_bottles",
+      "name": "starting_bottles",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "bottle",
+      "value": 1
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "healing",
+      "name": "healing",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP",
+      "value": 10
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "enemy_hp",
+      "name": "enemy_hp",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP",
+      "value": 12
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "player_damage",
+      "name": "player_damage",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP",
+      "value": 6
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "enemy_damage",
+      "name": "enemy_damage",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "HP",
+      "value": 3
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "atb_threshold",
+      "name": "atb_threshold",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 100
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "move_atb",
+      "name": "move_atb",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 25
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "attack_atb",
+      "name": "attack_atb",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 40
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "heal_atb",
+      "name": "heal_atb",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 50
+    },
+    {
+      "confidence": "prototype choice, unmeasured",
+      "estimated": true,
+      "group": "prototype",
+      "id": "wait_atb",
+      "name": "wait_atb",
+      "reason": "Small first playable balance; no recovered formula.",
+      "source": "estimated",
+      "unit": "points",
+      "value": 25
+    }
+  ],
+  "version": 1,
+  "estimates": {
+    "software_render_avg_fps": {
+      "value": 60.0,
+      "status": "VERIFIED",
+      "note": "Capped Engine.max_fps=60 on llvmpipe after hybrid low-res + directional pass."
+    },
+    "software_render_uncapped_fps": {
+      "value": 160.0,
+      "status": "VERIFIED",
+      "note": "Approximate uncapped --benchmark headroom on llvmpipe; remeasured each run."
+    },
+    "hybrid_render_height": {
+      "value": 240,
+      "status": "ESTIMATE",
+      "note": "Default SubViewport target height for soft-GL 60 FPS."
+    },
+    "walk_anim_fps": {
+      "value": 10.0,
+      "status": "ESTIMATE",
+      "note": "Presentation walk-cycle frame rate in reference_world.gd."
+    }
+  },
   "verified_rules": [
-    "Enemy ATB does not advance while the player is idle",
-    "Player actions are the sole source of enemy ATB progress in this implementation",
-    "Simulation state is the single source of truth for tests and gameplay",
     "Software rendering sustains 60 FPS when capped on the measured llvmpipe path",
     "Billboards use 4-direction idle/walk animation driven by facing and movement"
   ]

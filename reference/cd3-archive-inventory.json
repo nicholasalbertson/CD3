@@ -1,0 +1,190 @@
+{
+   "extracted_bytes" : 2817173,
+   "files" : [
+      {
+         "bytes" : 90,
+         "path" : ".grok/status",
+         "sha256" : "6a1cc216951b809b4cb0e8b9a74598a6f815e60b27229008d9dd91d645158361"
+      },
+      {
+         "bytes" : 3473,
+         "path" : "artifacts/CODEX_HANDOFF.md",
+         "sha256" : "c8b1a28dad2e630355efa96b6656c61abecd7769d581d46f1f5c50de674df255"
+      },
+      {
+         "bytes" : 1706,
+         "path" : "artifacts/PSX_SETUP_NOTES.md",
+         "sha256" : "a449e7abbe4a9457ca48e1c0950f3bf12ac1ce851e348aac614e0c15f1d54aab"
+      },
+      {
+         "bytes" : 1984,
+         "path" : "artifacts/app/MECHANICS.md",
+         "sha256" : "64e33291e13cf153fa7d4742e6ffbeac7ccf3554cc2a78373122872291fb3cf9"
+      },
+      {
+         "bytes" : 924,
+         "path" : "artifacts/app/README.md",
+         "sha256" : "f7e3dab24c247cb82b9a3928796faa75dc7bddbf3a8660d3c51511c00ac09099"
+      },
+      {
+         "bytes" : 2009,
+         "path" : "artifacts/app/assets/README.md",
+         "sha256" : "da21065f2d9147c72ce231834396a1aedf05cc7c08eed2062ee10d6060eecf24"
+      },
+      {
+         "bytes" : 171,
+         "path" : "artifacts/app/assets/characters/chocobo/README.txt",
+         "sha256" : "fd0e02bef038fcb5ef8e39947164473f8b461ec4794b7a6975718a480f207e65"
+      },
+      {
+         "bytes" : 71,
+         "path" : "artifacts/app/assets/characters/mog/README.txt",
+         "sha256" : "f86efad539430badafecd25d66f1c394fa8e1baa60176fb1a0f568d62f2c0ecb"
+      },
+      {
+         "bytes" : 137,
+         "path" : "artifacts/app/assets/enemies/goblins/README.txt",
+         "sha256" : "c87772a67a0b4fb95062e77bedd8e748f0da5db783e8a3536dfa9d4d1892f16a"
+      },
+      {
+         "bytes" : 164,
+         "path" : "artifacts/app/assets/tiles/mysterious_dungeon/README.txt",
+         "sha256" : "2997aaf3b9f148cbf94eb94647a8ea092e287052cef086ebfe7c0bac1cdb9dad"
+      },
+      {
+         "bytes" : 198,
+         "path" : "artifacts/app/icon.svg",
+         "sha256" : "d133a0ba2901f3cb5e38fce39a4d801fc260536dc36925b020e9f1b1ca555efb"
+      },
+      {
+         "bytes" : 1384,
+         "path" : "artifacts/app/mechanics.json",
+         "sha256" : "187e5a479cdb9f24c5b5ae0d17ff51e7ede63869be858020929317fe65395e0d"
+      },
+      {
+         "bytes" : 420,
+         "path" : "artifacts/app/project.godot",
+         "sha256" : "f6a323ec4d6fd800ec4e594f9e7671b5739428c52d2cc96a28d9d45a12f04c33"
+      },
+      {
+         "bytes" : 654,
+         "path" : "artifacts/app/scenes/main.tscn",
+         "sha256" : "e445870e1b78ccba40ca694574cc5f7a5c9a970845be2bd3875208d0ca805f42"
+      },
+      {
+         "bytes" : 6322,
+         "path" : "artifacts/app/scripts/main.gd",
+         "sha256" : "12ea25617272f0e8d56deb443e717b62ed32f169d6bf555b921b7533d519b45d"
+      },
+      {
+         "bytes" : 3851,
+         "path" : "artifacts/app/scripts/sim_state.gd",
+         "sha256" : "bc765721c2858b0e88526b2c22766a5bb1f1c52a441857331aa08b3cae409a8b"
+      },
+      {
+         "bytes" : 2891,
+         "path" : "artifacts/app/shaders/psx_material.gdshader",
+         "sha256" : "5a36eb2432527d0aa40c78c7f7cb40fb5364c615cefc2083cff1b5e73669d90d"
+      },
+      {
+         "bytes" : 2891,
+         "path" : "artifacts/psx_material.gdshader",
+         "sha256" : "5a36eb2432527d0aa40c78c7f7cb40fb5364c615cefc2083cff1b5e73669d90d"
+      },
+      {
+         "bytes" : 1882,
+         "path" : "artifacts/psx_post_process.gdshader",
+         "sha256" : "81097ed9f5f967022d04b51670669960ca1ed4b1fac2b41d8c62f6ced953610d"
+      },
+      {
+         "bytes" : 282787,
+         "path" : "artifacts/rendered/5R66p.jpg",
+         "sha256" : "d2836fe45427f005097a5255882c3b95121c5d6724d8a715df2c1473fa323591"
+      },
+      {
+         "bytes" : 159888,
+         "path" : "artifacts/rendered/DWHAs.jpg",
+         "sha256" : "df00551b0c971ab2b8cefd7a293347c79ef3ed01f943709000da6f6ad99e37b6"
+      },
+      {
+         "bytes" : 250876,
+         "path" : "artifacts/rendered/JkCb6.jpg",
+         "sha256" : "805ed6d09a45d93c1a4396f28aab2b859f202cf83a0875c7a4d3d5ec025b7906"
+      },
+      {
+         "bytes" : 221140,
+         "path" : "artifacts/rendered/WsIRe.jpg",
+         "sha256" : "cb4170658dd60654d4da91fb33881a4abf0f818ee216188b8a7816a0159b534c"
+      },
+      {
+         "bytes" : 116843,
+         "path" : "artifacts/searched_images/rVTYx.jpg",
+         "sha256" : "fa7bd61f72ca0c78eb7dc8acec407f767033f1faa37d7497ba593bf60ad5a5a8"
+      },
+      {
+         "bytes" : 197928,
+         "path" : "attachments/22CD7644-2202-4398-8C9C-2F4964B981DB.jpg",
+         "sha256" : "f2b0b440e25219f184329c1e8ff250151c82a2424196f99c8cbce2887fd3a5a9"
+      },
+      {
+         "bytes" : 284423,
+         "path" : "attachments/E4E20791-6E1E-4BB3-B414-37BD7CB047E9.jpg",
+         "sha256" : "57dc55a3b751b32471404da0a4799e6e603d18aaab643f5612fc1ee2e7bc34b4"
+      },
+      {
+         "bytes" : 3111,
+         "path" : "attachments/Hybrid PSX-Style Game Architecture.txt",
+         "sha256" : "f23eb35ad2333e4a6dc8ea58c1b75f2083bb6b0e9cc83b04a84986d7ba903524"
+      },
+      {
+         "bytes" : 169362,
+         "path" : "attachments/IMG_9092.jpg",
+         "sha256" : "6f55b2f6b170e591eb2f0a48de3620991baa2f1c82a4e6efe278072a980c0881"
+      },
+      {
+         "bytes" : 219348,
+         "path" : "attachments/IMG_9716.jpg",
+         "sha256" : "b896524ac8a6fc00ddbeb930518c6f2b65575b999c8e04dc28a908789a90dfe2"
+      },
+      {
+         "bytes" : 227125,
+         "path" : "attachments/IMG_9717.jpg",
+         "sha256" : "db9b6b42dc8191d2f0f8c714e9e9944b8f03eb2c7fe2ab299b4caf374ba0a7d9"
+      },
+      {
+         "bytes" : 231772,
+         "path" : "attachments/IMG_9718.jpg",
+         "sha256" : "5305d4a5d336f9a5afb48785b6f8464230eefa62f818f46b6612b78e86e9e237"
+      },
+      {
+         "bytes" : 161827,
+         "path" : "attachments/IMG_9720.jpg",
+         "sha256" : "05b4507da7ef84d360b114d6b758b01cbe31b44e247644de98ede4b4fb22459c"
+      },
+      {
+         "bytes" : 240065,
+         "path" : "attachments/IMG_9721.jpg",
+         "sha256" : "dc28ea1011d1232ca195879149531add2c5d3e6d72eec408d6fd5aec17b32dfa"
+      },
+      {
+         "bytes" : 3650,
+         "path" : "attachments/Pasted Text-2.txt",
+         "sha256" : "47186c245e783cb1eed3d0db74df2bc9417556095212f71cf17bccecd126a380"
+      },
+      {
+         "bytes" : 5507,
+         "path" : "attachments/Pasted Text.txt",
+         "sha256" : "157c08608c56ec80ff6a40c20aa0c72ddbfef5a455892a60c18c5401a20cb74c"
+      },
+      {
+         "bytes" : 1704,
+         "path" : "attachments/chocobo-builder-prompt.txt",
+         "sha256" : "a0bdb19e295d7ca761db94bcfe28c2c894f066399d6da25c6d15fc172680f0ac"
+      },
+      {
+         "bytes" : 8595,
+         "path" : "attachments/chocobo-recreation-plan.md",
+         "sha256" : "b9f365881e8ba9b7df0b11523bdad84f56a2dfc93fc3e5d54d2baefe26f4c7b7"
+      }
+   ]
+}

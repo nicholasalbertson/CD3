@@ -1,6 +1,8 @@
-.env
-.env.*
-.github_repo
-.godot/
 node_modules/
 .project_id
+.github_repo
+.env
+.env.*
+.godot/
+.runtime/
+__pycache__/

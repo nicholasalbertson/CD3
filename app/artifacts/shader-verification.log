@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 128 bits)
+
+PASS affine_mapping_changes_oblique_texture { "changed_pixels": 10775 }
+PASS screen_space_snapping_changes_rasterization { "changed_pixels": 457 }
+PASS raster_snapping_preserves_world_transforms {  }
+PASS fractional_camera_translation_updates_snapped_output {  }
+PASS batched_vertex_colors_preserve_material_albedo { "changed_pixels": 0 }
+PASS rgb555_palette_is_quantized { "output_levels": [99, 107] }
+PASS bayer_dither_repeats_every_four_pixels {  }
+PASS rgb565_has_independent_six_bit_green {  }
+SHADER_VERIFICATION 8 passed=true

@@ -1,0 +1,122 @@
+{
+  "checks": [
+    {
+      "name": "zero_length_limb_skipped",
+      "passed": true
+    },
+    {
+      "name": "downward_taper_orientation",
+      "passed": true
+    },
+    {
+      "name": "upward_taper_orientation",
+      "passed": true
+    },
+    {
+      "name": "zero_axis_bevel_is_finite",
+      "passed": true
+    },
+    {
+      "name": "custom_mesh_uses_godot_front_face_winding",
+      "passed": true
+    },
+    {
+      "name": "particle_gravity_persists",
+      "passed": true
+    },
+    {
+      "name": "particle_position_uses_updated_velocity",
+      "passed": true
+    },
+    {
+      "name": "animation_does_not_advance_simulation",
+      "passed": true
+    },
+    {
+      "name": "runtime_uses_supplied_floor_crop",
+      "passed": true
+    },
+    {
+      "name": "floor_change_detaches_effects",
+      "passed": true
+    },
+    {
+      "name": "same_floor_reuses_stone_textures",
+      "passed": true
+    },
+    {
+      "name": "new_seed_reuses_stone_textures",
+      "passed": true
+    },
+    {
+      "name": "later_floors_reuse_supplied_cave_art",
+      "passed": true
+    },
+    {
+      "name": "restored_state_has_no_hit_flash",
+      "passed": true
+    },
+    {
+      "name": "continuous_floor_has_no_artificial_grid_gaps",
+      "passed": true
+    },
+    {
+      "name": "cave_walls_cover_blocked_cells_in_continuous_runs",
+      "passed": true
+    },
+    {
+      "name": "character_uses_actual_billboard_art",
+      "passed": true
+    },
+    {
+      "name": "artwork_has_real_alpha_and_original_aspect",
+      "passed": true
+    },
+    {
+      "name": "billboard_feet_remain_above_floor",
+      "passed": true
+    },
+    {
+      "name": "retro_controls_leave_gameplay_transforms_precise",
+      "passed": true
+    },
+    {
+      "name": "camera_allows_perspective_affine_warp",
+      "passed": true
+    },
+    {
+      "name": "classic_world_resolution_is_independent",
+      "passed": true
+    },
+    {
+      "name": "post_process_runs_inside_low_resolution_world",
+      "passed": true
+    },
+    {
+      "name": "four_three_sixteen_nine_and_ultrawide_keep_aspect",
+      "passed": true
+    },
+    {
+      "name": "reference_camera_keeps_characters_in_frame_across_aspects",
+      "passed": true
+    },
+    {
+      "name": "detail_mode_uses_640_by_400",
+      "passed": true
+    },
+    {
+      "name": "feathers_share_two_sided_material",
+      "passed": true
+    },
+    {
+      "name": "shadows_share_shader_material",
+      "passed": true
+    },
+    {
+      "name": "cave_geometry_matches_collision_on_150_maps",
+      "passed": true
+    }
+  ],
+  "engine": "4.7.2-stable (official)",
+  "passed": true
+}
