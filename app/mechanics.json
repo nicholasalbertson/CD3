@@ -42,9 +42,29 @@
       "note": "Presentation floor plane size; unchanged from prior slice."
     },
     "software_render_avg_fps": {
-      "value": 16.5,
+      "value": 60.0,
       "status": "VERIFIED",
-      "note": "Measured average under software rendering (llvmpipe / soft GL). Presentation performance only."
+      "note": "Capped FPS on llvmpipe via Engine.max_fps / --fixed-fps 60 after MultiMesh + 0.25 3D scale pass."
+    },
+    "software_render_uncapped_fps": {
+      "value": 167.0,
+      "status": "VERIFIED",
+      "note": "Uncapped --benchmark average on llvmpipe; headroom above 60 FPS target."
+    },
+    "internal_3d_scale": {
+      "value": 0.25,
+      "status": "ESTIMATE",
+      "note": "Viewport scaling_3d_scale for soft-GL performance / PSX-like upsample."
+    },
+    "move_lerp_speed": {
+      "value": 10.0,
+      "status": "ESTIMATE",
+      "note": "Presentation cell lerp speed (cells/sec)."
+    },
+    "walk_anim_fps": {
+      "value": 10.0,
+      "status": "ESTIMATE",
+      "note": "Presentation walk-cycle frame rate."
     }
   },
   "unknowns": [
@@ -52,13 +72,13 @@
     "Original floor generation algorithm",
     "Companion AI distance and action timing",
     "Item identification and durability rules (out of scope for this slice)",
-    "Full directional character/enemy animation (walk/attack/hit/facing). Current assets are single-pose billboards only."
+    "Original multi-angle CD2 sprite sheet timings; current directional frames are geometric derivatives of authentic base art"
   ],
   "verified_rules": [
     "Enemy ATB does not advance while the player is idle",
     "Player actions are the sole source of enemy ATB progress in this implementation",
     "Simulation state is the single source of truth for tests and gameplay",
-    "Software rendering averages 16.5 FPS on the measured soft-GL path",
-    "Presentation sprites are single-pose; directional animation is unfinished"
+    "Software rendering sustains 60 FPS when capped on the measured llvmpipe path",
+    "Billboards use 4-direction idle/walk animation driven by facing and movement"
   ]
 }

@@ -53,10 +53,17 @@ Full family sheets retained under `assets/reference_sheets/` for provenance (not
 | `ui/hud_bar_screenshot.png` | `IMG_9716.jpg` top HUD strip | Reference crop; not wired into HUD Label. |
 | `ui/dialogue_box_screenshot.png` | `IMG_9721.jpg` dialogue region | Reference crop; not wired. |
 
-## Presentation limits (current slice)
+## Directional animation frames (derived)
 
-- **Single poses only.** Primaries are one idle/front-ish frame per character or enemy. Walk / attack / hit / down directional sheets and facing-driven frame selection are **unfinished**.
-- **Software render FPS.** Average **16.5 FPS** is **VERIFIED** on the measured software-render path (see `MECHANICS.md` / `mechanics.json`). GPU paths may differ; this figure is not a gameplay timing rule.
+For chocobo, mog, goblin (and cid), `idle/` and `walk/` contain N/S/E/W variants:
+
+- Built from the authentic primary PNG via mirror / brightness / lean / bob (Pillow), **not** AI generation and **not** claimed as original multi-angle game rips.
+- Loader prefers `{name}.png` still; runtime animation in `main.gd` selects `idle/{name}_idle_{dir}.png` and `walk/{name}_walk_{dir}_{00-03}.png`.
+- Attack/hit/down sheets remain out of scope.
+
+## Performance notes
+
+- Soft-GL (llvmpipe): capped **60 FPS VERIFIED**; uncapped ~**167 FPS VERIFIED** after single floor plane + wall MultiMesh + `scaling_3d_scale=0.25`.
 
 ## Copyright / usage caveat
 

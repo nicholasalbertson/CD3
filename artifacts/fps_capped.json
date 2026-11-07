@@ -1,0 +1,10 @@
+{
+	"avg_fps": 60.0000000000001,
+	"frames": 181,
+	"renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+	"scaling_3d_scale": 0.25,
+	"seconds": 3.01666666666666,
+	"status": "VERIFIED",
+	"target_fps": 60,
+	"warmup_secs": 0.75
+}

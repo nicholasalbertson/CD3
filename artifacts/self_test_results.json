@@ -2,6 +2,11 @@
 	"act": {
 		"performed": true
 	},
+	"anim_sets": {
+		"companion": true,
+		"enemy": true,
+		"player": true
+	},
 	"collision": {
 		"blocked": true
 	},
@@ -20,5 +25,9 @@
 	"move": {
 		"atb_advanced": true,
 		"success": true
+	},
+	"multimesh": {
+		"floor": true,
+		"wall": true
 	}
 }

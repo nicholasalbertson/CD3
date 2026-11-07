@@ -1,0 +1,21 @@
+{
+  "capped": {
+    "avg_fps": 60.0,
+    "mode": "fixed_fps_60",
+    "status": "VERIFIED",
+    "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "scaling_3d_scale": 0.25
+  },
+  "uncapped": {
+    "avg_fps": 166.711223043971,
+    "frames": 501,
+    "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "scaling_3d_scale": 0.25,
+    "seconds": 3.00519659595957,
+    "status": "VERIFIED",
+    "target_fps": 60,
+    "warmup_secs": 0.75
+  },
+  "target_fps": 60,
+  "note": "Play uses Engine.max_fps=60; uncapped --benchmark shows headroom."
+}

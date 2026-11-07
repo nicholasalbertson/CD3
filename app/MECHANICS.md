@@ -38,6 +38,7 @@ One simulation state object drives both gameplay and tests. Presentation (sprite
 ## Presentation (assets / billboards)
 - Billboard world size for character quads is **ESTIMATE** `Vector2(0.8, 1.0)` — chosen for readability in this slice, not measured from the original.
 - Floor/wall nearest-filtered textures are crops from authentic screenshots; UV mapping and tile world size remain implementation choices (**ESTIMATE**).
-- Software (CPU) rendering average frame rate is **VERIFIED** at **16.5 FPS** on the measured software-render path (llvmpipe / soft GL). This is a presentation performance observation, not a simulation rule.
-- Supplied character/enemy artwork uses **single poses** (one idle/front-ish frame per unit). Full directional walk/attack/hit animation sheets and facing-driven frame selection remain **unfinished**.
-- No simulation numeric values were changed for the asset pass. `scripts/sim_state.gd` is unchanged.
+- Internal 3D render scale **ESTIMATE** `0.25` (PSX-like low-res upsample) plus MultiMesh walls / single floor plane for soft-GL performance.
+- Frame rate on llvmpipe (software GL): **VERIFIED** **60.0 FPS** when capped (`Engine.max_fps` / `--fixed-fps 60`); uncapped headroom **VERIFIED** ~**167 FPS** (`--benchmark`). Prior 16.5 FPS figure is obsolete after the perf pass.
+- Directional animation: 4 facings (N/S/E/W) × idle + 4-frame walk, driven by `sim.facing` / movement deltas, with smooth cell-to-cell position lerp (**ESTIMATE** `MOVE_LERP_SPEED=10`, `WALK_FPS=10`). Walk/facing variants are geometric derivatives of authentic base PNGs (flip/bob/lean), not original multi-angle rips — documented in `ASSETS_PROVENANCE.md`.
+- `sim_state.gd` exposes `facing` in `to_dict()` for presentation only; ATB / combat rules unchanged.
