@@ -12,7 +12,17 @@ Open `project.godot` in Godot 4.7.2, or run `sh run.sh`.
 - Tab / the Mog button: controls in a blue dialogue panel. M: map.
 - F1: classic/detail world rendering. Text and dialogue remain sharp.
 
-Default output is 1280 × 720, with a 640 × 360 world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD reads actual prototype HP/Energy; `Lv1` is a display placeholder until progression is implemented.
+### Mobile / iOS
+
+Touch UI appears on touchscreens, portrait windows, or narrow phone-sized windows (force with `--touch`):
+
+- D-pad / center swipe: move. FACE + pad: turn in place.
+- ⚔ attack · ✚ heal · ⬇ stairs · … wait · MAP / HELP / RETRY.
+- Keyboard shortcuts still work when a hardware keyboard is attached.
+
+The project prefers stretch-expand, keeps the screen awake, emulates mouse↔touch, uses ETC2/ASTC for mobile textures, and ships an iOS export preset (`export_presets.cfg`). Safe-area insets keep the HUD and pads clear of notches. Sign and bundle IDs are placeholders — set your team ID before exporting from Godot on macOS.
+
+Default output is 1280 × 720, with a low-res hybrid world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD reads actual prototype HP/Energy; `Lv1` is a display placeholder until progression is implemented.
 
 ## Verify and capture
 

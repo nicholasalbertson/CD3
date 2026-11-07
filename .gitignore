@@ -6,3 +6,4 @@ node_modules/
 .godot/
 .runtime/
 __pycache__/
+.tools/
