@@ -1,0 +1,57 @@
+{
+  "checks": [
+    {
+      "detail": {
+        "changed_pixels": 10775
+      },
+      "name": "affine_mapping_changes_oblique_texture",
+      "passed": true
+    },
+    {
+      "detail": {
+        "changed_pixels": 457
+      },
+      "name": "screen_space_snapping_changes_rasterization",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "raster_snapping_preserves_world_transforms",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "fractional_camera_translation_updates_snapped_output",
+      "passed": true
+    },
+    {
+      "detail": {
+        "changed_pixels": 0
+      },
+      "name": "batched_vertex_colors_preserve_material_albedo",
+      "passed": true
+    },
+    {
+      "detail": {
+        "output_levels": [
+          99,
+          107
+        ]
+      },
+      "name": "rgb555_palette_is_quantized",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "bayer_dither_repeats_every_four_pixels",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "rgb565_has_independent_six_bit_green",
+      "passed": true
+    }
+  ],
+  "engine": "4.7.2-stable (official)",
+  "passed": true
+}

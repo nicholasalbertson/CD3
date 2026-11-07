@@ -53,11 +53,6 @@ Full family sheets retained under `assets/reference_sheets/` for provenance (not
 | `ui/hud_bar_screenshot.png` | `IMG_9716.jpg` top HUD strip | Reference crop; not wired into HUD Label. |
 | `ui/dialogue_box_screenshot.png` | `IMG_9721.jpg` dialogue region | Reference crop; not wired. |
 
-## Presentation limits (current slice)
-
-- **Single poses only.** Primaries are one idle/front-ish frame per character or enemy. Walk / attack / hit / down directional sheets and facing-driven frame selection are **unfinished**.
-- **Software render FPS.** Average **16.5 FPS** is **VERIFIED** on the measured software-render path (see `MECHANICS.md` / `mechanics.json`). GPU paths may differ; this figure is not a gameplay timing rule.
-
 ## Copyright / usage caveat
 
 Square Enix (and related rights holders) own Chocobo's Dungeon 2 art. Final Fantasy Wiki hosts images under its site terms for commentary/documentation; that is **not** evidence of a redistributable license for this repository. These files are included solely to support a non-commercial presentation prototype. Remove or replace before any public redistribution if you lack a license.

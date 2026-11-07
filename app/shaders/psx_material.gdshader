@@ -1,91 +1,84 @@
 shader_type spatial;
-
 render_mode unshaded, cull_back;
 
-// ============================================================
-// PSX Material Shader (compatible with retro_material integration)
-// - Screen-space vertex jitter
-// - Affine texture mapping
-// - Optional texture, vertex color, emission
-// - Simple point light approximation (up to 5)
-// ============================================================
-
-uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform bool use_texture = false;
-uniform sampler2D albedo_texture : source_color, filter_nearest, repeat_enable;
-uniform bool use_vertex_color = false;
-
-uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-uniform float emission_strength : hint_range(0.0, 16.0) = 0.0;
-
-uniform bool enable_affine = true;
-uniform float affine_strength : hint_range(0.0, 1.0) = 1.0;
-
-uniform bool enable_jitter = true;
+// Raster precision is reduced only after the high-precision object/view transform.
+uniform vec2 snap_resolution = vec2(320.0, 200.0);
 uniform float jitter_strength : hint_range(0.0, 1.0) = 0.65;
-uniform ivec2 snap_resolution = ivec2(320, 200);
-
-uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.5;
-
-// Point lights (filled by set_material_lights)
-uniform int point_light_count = 0;
+uniform float affine_strength : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D albedo_texture : source_color, hint_default_white, filter_nearest, repeat_enable;
+uniform sampler2D top_texture : source_color, hint_default_white, filter_nearest, repeat_enable;
+uniform bool use_top_texture = false;
+uniform vec4 albedo_color : source_color = vec4(1.0);
+uniform bool use_texture = false;
+uniform bool use_vertex_color = false;
+uniform bool vertex_lit = true;
+// Upright artwork is anchored at its model origin, facing the camera in view space.
+uniform bool billboard = false;
+uniform bool flip_h = false;
+uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.05;
+// These are linear lighting intensities, rather than sRGB paint colors.
+uniform vec3 ambient_color = vec3(0.32, 0.37, 0.46);
+uniform vec3 key_color = vec3(0.72, 0.77, 0.86);
+uniform vec3 light_direction = vec3(-0.45, 0.8, 0.35);
 uniform vec3 point_light_positions[5];
+uniform int point_light_count : hint_range(0, 5) = 0;
+uniform vec3 emission_color : source_color = vec3(0.0);
+uniform float emission_strength = 0.0;
+uniform float fog_start = 21.0;
+uniform float fog_end = 42.0;
 
-varying vec3 v_affine;
-varying vec3 v_world_pos;
-varying vec3 v_vertex_color;
-varying vec3 v_normal_world;
+varying vec3 affine_uv_w;
+varying vec3 vertex_illumination;
+varying vec3 vertex_tint;
+varying float view_distance;
+varying float top_surface;
 
 void vertex() {
-	vec4 world_pos = MODEL_MATRIX * vec4(VERTEX, 1.0);
-	v_world_pos = world_pos.xyz;
-	v_normal_world = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	v_vertex_color = COLOR.rgb;
-
-	vec4 view_pos = VIEW_MATRIX * world_pos;
-	vec4 clip_pos = PROJECTION_MATRIX * view_pos;
-
-	if (enable_jitter) {
-		vec2 grid = vec2(snap_resolution) * (1.0 - jitter_strength * 0.5);
-		grid = max(grid, vec2(1.0));
-		vec2 ndc = clip_pos.xy / clip_pos.w;
-		ndc = floor(ndc * grid + 0.5) / grid;
-		clip_pos.xy = ndc * clip_pos.w;
+	vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (billboard) {
+		view_position = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+		view_position.xy += VERTEX.xy * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 	}
+	vec4 clip_position = PROJECTION_MATRIX * view_position;
+	float safe_w = max(abs(clip_position.w), 0.00001);
+	vec2 ndc = clip_position.xy / safe_w;
+	vec2 resolution = max(snap_resolution, vec2(2.0));
+	vec2 pixel = (ndc * 0.5 + 0.5) * resolution;
+	vec2 snapped_ndc = (floor(pixel + 0.5) / resolution) * 2.0 - 1.0;
+	clip_position.xy = mix(ndc, snapped_ndc, jitter_strength) * safe_w;
+	POSITION = clip_position;
 
-	POSITION = clip_pos;
-	float w = clip_pos.w;
-	v_affine = vec3(UV * w, w);
+	// Default varying interpolation is perspective-correct. Multiplying UV by W
+	// before interpolation and dividing by interpolated W cancels that correction.
+	affine_uv_w = vec3(UV * safe_w, safe_w);
+	vertex_tint = use_vertex_color ? COLOR.rgb : vec3(1.0);
+	view_distance = length(view_position.xyz);
+	vec3 normal_world = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	top_surface = abs(NORMAL.y) > 0.7 ? 1.0 : 0.0;
+	float diffuse = max(dot(normal_world, normalize(light_direction)), 0.0);
+	vec3 illumination = ambient_color + key_color * diffuse;
+	vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	for (int i = 0; i < 5; i++) {
+		if (i >= point_light_count) { break; }
+		vec3 to_light = point_light_positions[i] - world_position;
+		float distance_to_light = length(to_light);
+		float attenuation = max(0.0, 1.0 - distance_to_light / 4.6);
+		float lambert = max(0.15, dot(normal_world, to_light / max(distance_to_light, 0.001)));
+		illumination += vec3(1.0, 0.56, 0.23) * attenuation * attenuation * lambert * 0.9;
+	}
+	vertex_illumination = vertex_lit ? illumination : vec3(1.0);
 }
 
 void fragment() {
-	vec2 uv = UV;
-	if (enable_affine && affine_strength > 0.0) {
-		vec2 affine_uv = v_affine.xy / max(v_affine.z, 0.0001);
-		uv = mix(UV, affine_uv, affine_strength);
-	}
-
-	vec3 base = albedo_color.rgb;
-	if (use_texture) {
-		base *= texture(albedo_texture, uv).rgb;
-	}
-	if (use_vertex_color) {
-		base *= v_vertex_color;
-	}
-
-	// Simple additive point lights (no specular, PSX-style)
-	vec3 lit = base * 0.15; // ambient floor
-	for (int i = 0; i < point_light_count && i < 5; i++) {
-		vec3 to_light = point_light_positions[i] - v_world_pos;
-		float dist = length(to_light);
-		float atten = 1.0 / (1.0 + dist * dist * 0.35);
-		float ndotl = max(dot(normalize(v_normal_world), normalize(to_light)), 0.0);
-		lit += base * ndotl * atten * 1.4;
-	}
-
-	vec3 emission = emission_color.rgb * emission_strength;
-	ALBEDO = lit + emission;
-	ALPHA = albedo_color.a;
+	vec2 affine_uv = affine_uv_w.xy / max(affine_uv_w.z, 0.00001);
+	vec2 uv = mix(UV, affine_uv, affine_strength);
+	if (flip_h) { uv.x = 1.0 - uv.x; }
+	vec4 texel = use_texture ? texture(albedo_texture, uv) : vec4(1.0);
+	if (use_top_texture && top_surface > 0.5) { texel = texture(top_texture, uv); }
+	if (texel.a * albedo_color.a < alpha_cutoff) { discard; }
+	vec3 color = texel.rgb * albedo_color.rgb * vertex_tint * vertex_illumination;
+	color += emission_color * emission_strength;
+	float fog_amount = clamp((view_distance - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
+	ALBEDO = mix(color, vec3(0.0), fog_amount * 0.85);
 	// PSX_ALPHA_VARIANT: transparent effects insert ALPHA here; opaque assets do not.
-	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 }

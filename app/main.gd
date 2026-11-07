@@ -1,0 +1,268 @@
+extends Node2D
+const Simulation = preload("res://simulation.gd")
+const Tests = preload("res://tests.gd")
+const WorldArt = preload("res://reference_world.gd")
+const HybridViewport = preload("res://hybrid_viewport.gd")
+const HUD_FONT = preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
+const DIALOGUE_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
+var sim = Simulation.new()
+var art
+var render_surface
+var ui_layer: CanvasLayer
+var ui_root: Node2D
+var hud: Label
+var log_label: Label
+var hint_button: Button
+var dialogue_root: Node2D
+var dialogue_text: Label
+var victory_label: Label
+var dialogue_open: bool = false
+var map_open: bool = false
+var message_time: float = 0.0
+var psx_jitter: float = 0.35
+var psx_affine: float = 0.65
+var render_height: int = 360
+var capture_frames: int = 12
+var capture_start_ms: int = 0
+var screenshot_path: String = ""
+var test_path: String = ""
+var render_frames: int = 0
+
+class HudSurface:
+	extends Node2D
+	var presenter: Node
+	func _draw() -> void:
+		presenter.draw_hud(self)
+
+func _ready() -> void:
+	var args = OS.get_cmdline_user_args()
+	var seed_value: int = 42
+	var preview_floor: int = 1
+	var preview_combat: bool = false
+	for i in range(args.size()):
+		if i + 1 < args.size():
+			match args[i]:
+				"--seed": seed_value = int(args[i + 1])
+				"--screenshot", "--screenshot-output", "--render-screenshot": screenshot_path = args[i + 1]
+				"--self-test": test_path = args[i + 1]
+				"--visual-floor": preview_floor = clampi(int(args[i + 1]), 1, 3)
+				"--psx-jitter": psx_jitter = clampf(float(args[i + 1]), 0, 1)
+				"--psx-affine": psx_affine = clampf(float(args[i + 1]), 0, 1)
+				"--render-height": render_height = clampi(int(args[i + 1]), 120, 480)
+				"--benchmark-frames": capture_frames = maxi(12, int(args[i + 1]))
+		if args[i] == "--visual-combat": preview_combat = true
+		if args[i] == "--visual-dialogue": dialogue_open = true
+	sim.start(seed_value)
+	if preview_floor > 1:
+		sim.floor_number = preview_floor
+		sim.generate_floor()
+	if preview_combat:
+		sim.player = Vector2i(5, 3)
+		sim.follower = Vector2i(4, 3)
+		sim.enemy = Vector2i(6, 3)
+		sim.hp = 14
+		sim.enemy_hp = 6
+		sim.enemy_atb = 65
+		sim.item = Vector2i(-1, -1)
+		sim.bottles = 2
+	render_surface = HybridViewport.new()
+	render_surface.target_height = render_height
+	render_surface.z_index = -100
+	add_child(render_surface)
+	render_surface.configure(get_viewport_rect().size)
+	art = WorldArt.new()
+	render_surface.world_viewport.add_child(art)
+	art.setup(sim)
+	art.preview_mode = not screenshot_path.is_empty()
+	ui_layer = CanvasLayer.new()
+	ui_layer.name = "HighResolutionUI"
+	ui_layer.layer = 2
+	add_child(ui_layer)
+	ui_root = HudSurface.new()
+	ui_root.presenter = self
+	ui_root.name = "ClassicHUD"
+	ui_layer.add_child(ui_root)
+	make_ui()
+	get_viewport().size_changed.connect(layout_surface)
+	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
+	layout_surface()
+	refresh()
+	capture_start_ms = Time.get_ticks_msec()
+	if not test_path.is_empty():
+		var ok: bool = Tests.new().run(test_path, self)
+		get_tree().quit(0 if ok else 1)
+
+func make_label(parent: Node, pos: Vector2, text: String, font_size: int, typeface: Font = DIALOGUE_FONT) -> Label:
+	var label = Label.new()
+	label.position = pos
+	label.text = text
+	label.add_theme_font_override("font", typeface)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color("f4f0ee"))
+	label.add_theme_color_override("font_outline_color", Color("17100e"))
+	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+func make_ui() -> void:
+	hud = make_label(ui_root, Vector2(30, 5), "", 48, HUD_FONT)
+	hud.size = Vector2(1220, 65)
+	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	log_label = make_label(ui_root, Vector2(54, 670), "", 17)
+	log_label.visible = false
+	var hint = Button.new()
+	hint_button = hint
+	hint.text = "Mog / Controls [Tab]"
+	hint.position = Vector2(1030, 680)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_override("font", DIALOGUE_FONT)
+	var empty = StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus"]:
+		hint.add_theme_stylebox_override(state, empty)
+	hint.modulate = Color(0.8, 0.8, 0.8, 0.7)
+	hint.focus_mode = Control.FOCUS_NONE
+	hint.pressed.connect(toggle_dialogue)
+	hint.visible = screenshot_path.is_empty()
+	ui_root.add_child(hint)
+	dialogue_root = HudSurface.new()
+	dialogue_root.name = "MogDialogue"
+	dialogue_root.presenter = self
+	ui_root.add_child(dialogue_root)
+	make_label(dialogue_root, Vector2(137, 527), "Mog", 25)
+	dialogue_text = make_label(dialogue_root, Vector2(137, 563), "", 23)
+	dialogue_text.size = Vector2(1000, 105)
+	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	victory_label = make_label(ui_root, Vector2(320, 260), "", 32)
+	victory_label.size = Vector2(640, 140)
+	victory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func presentation_hud_text() -> String:
+	# Level is a display placeholder until an XP/level system is implemented.
+	return "%dF           Lv1            HP  %d/%d            %d%%" % [sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy]
+
+func toggle_dialogue() -> void:
+	dialogue_open = not dialogue_open
+	refresh()
+
+func layout_surface() -> void:
+	var display_size = get_viewport_rect().size
+	render_surface.resize_surface(display_size)
+	var scale_value: float = minf(display_size.x / 1280.0, display_size.y / 720.0)
+	ui_root.scale = Vector2.ONE * scale_value
+	ui_root.position = Vector2((display_size.x - 1280.0 * scale_value) * 0.5, 0)
+	var logical_height: float = display_size.y / scale_value
+	dialogue_root.position.y = logical_height - 720.0
+	log_label.position.y = logical_height - 50.0
+	hint_button.position.y = logical_height - 38.0
+	victory_label.position.y = logical_height * 0.4
+	art.set_retro_options(Vector2(render_surface.internal_resolution), psx_jitter, psx_affine)
+
+func sync_render_resolution() -> void:
+	if not is_instance_valid(art): return
+	var resolution = Vector2(render_surface.world_viewport.size)
+	art.set_retro_options(resolution, psx_jitter, psx_affine)
+	render_surface.post_process.size = resolution
+	render_surface.post_process.material.set_shader_parameter("render_resolution", resolution)
+
+func restart(new_seed: bool) -> void:
+	sim.start(sim.run_seed + (1 if new_seed else 0))
+	art.sync(sim, true)
+	refresh()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP: art.camera.fov = maxf(30, art.camera.fov - 2)
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: art.camera.fov = minf(52, art.camera.fov + 2)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	var direction = Vector2i.ZERO
+	match event.keycode:
+		KEY_W, KEY_UP: direction = Vector2i.UP
+		KEY_S, KEY_DOWN: direction = Vector2i.DOWN
+		KEY_A, KEY_LEFT: direction = Vector2i.LEFT
+		KEY_D, KEY_RIGHT: direction = Vector2i.RIGHT
+		KEY_SPACE: do_action("attack")
+		KEY_H: do_action("heal")
+		KEY_PERIOD: do_action("wait")
+		KEY_E, KEY_ENTER: do_action("stairs")
+		KEY_R: restart(false)
+		KEY_N: restart(true)
+		KEY_TAB: toggle_dialogue()
+		KEY_M:
+			map_open = not map_open
+			ui_root.queue_redraw()
+		KEY_F1:
+			render_surface.target_height = 180 if render_surface.target_height > 180 else 360
+			layout_surface()
+	if direction != Vector2i.ZERO: do_action("face" if event.shift_pressed else "move", direction)
+	get_viewport().set_input_as_handled()
+
+func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
+	var accepted: bool = sim.act(action, direction)
+	if accepted and action != "move":
+		message_time = 2.5
+	refresh()
+
+func refresh() -> void:
+	hud.text = presentation_hud_text()
+	dialogue_root.visible = dialogue_open
+	dialogue_text.text = "WASD / arrows: move   Space: strike   H: heal\nE: descend   R: retry   N: new seed   M: map\nShift + direction: face   F1: detail   Tab: close"
+	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
+	log_label.visible = message_time > 0 and not dialogue_open
+	victory_label.text = "DUNGEON CLEARED\nR to return · N for a new seed" if sim.status == "won" else "CHOCOBO HAS FALLEN\nR to try again" if sim.status == "lost" else ""
+	art.sync(sim)
+	ui_root.queue_redraw()
+	dialogue_root.queue_redraw()
+
+func _process(delta: float) -> void:
+	message_time = maxf(0, message_time - delta)
+	if log_label != null: log_label.visible = message_time > 0 and not dialogue_open
+	if not screenshot_path.is_empty():
+		render_frames += 1
+		if render_frames == capture_frames: capture.call_deferred()
+
+func capture() -> void:
+	await RenderingServer.frame_post_draw
+	var picture = get_viewport().get_texture().get_image()
+	var path = ProjectSettings.globalize_path(screenshot_path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var result = picture.save_png(path)
+	var elapsed: int = Time.get_ticks_msec() - capture_start_ms
+	var report = {"engine": Engine.get_version_info().string, "image": path.get_file(), "internal_resolution": [render_surface.world_viewport.size.x, render_surface.world_viewport.size.y], "output_resolution": [picture.get_width(), picture.get_height()], "draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "last_fps_sample": Engine.get_frames_per_second(), "capture_frames": render_frames, "elapsed_ms": elapsed, "average_fps_including_capture": float(render_frames) * 1000 / maxi(1, elapsed), "seed": sim.run_seed, "floor": sim.floor_number, "jitter": psx_jitter, "affine": psx_affine, "dialogue": dialogue_open}
+	var file = FileAccess.open(path.get_basename() + ".json", FileAccess.WRITE)
+	file.store_string(JSON.stringify(report, "  "))
+	file.close()
+	print("SCREENSHOT ", path, " result=", result, " ", JSON.stringify(report))
+	get_tree().quit(0 if result == OK else 1)
+
+func draw_hud(canvas: Node2D) -> void:
+	if canvas == dialogue_root:
+		if not dialogue_open: return
+		var outer = StyleBoxFlat.new()
+		outer.bg_color = Color("d8d1b1")
+		outer.set_corner_radius_all(10)
+		canvas.draw_style_box(outer, Rect2(112, 515, 1056, 190))
+		var inner = StyleBoxFlat.new()
+		inner.bg_color = Color(0.055, 0.045, 0.39, 0.94)
+		inner.border_color = Color("a0a5dc")
+		inner.set_border_width_all(2)
+		inner.set_corner_radius_all(7)
+		canvas.draw_style_box(inner, Rect2(117, 520, 1046, 180))
+		canvas.draw_colored_polygon(PackedVector2Array([Vector2(628, 684), Vector2(650, 684), Vector2(639, 695)]), Color("eee4af"))
+		return
+	if not map_open: return
+	var map_y: float = get_viewport_rect().size.y / ui_root.scale.y - 250.0
+	canvas.draw_rect(Rect2(1025, map_y, 210, 195), Color(0, 0, 0, 0.7))
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			var cell = Vector2i(x, y)
+			var color = Color("554637") if sim.is_wall(cell) else Color("a29a7f")
+			if cell == sim.player: color = Color("f7d93c")
+			if cell == sim.follower: color = Color.WHITE
+			if cell == sim.stairs: color = Color("b5c8f5")
+			if cell == sim.enemy and sim.enemy_alive(): color = Color("d66c58")
+			canvas.draw_rect(Rect2(1041 + x * 13, map_y + 12 + y * 15, 11, 13), color)

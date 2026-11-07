@@ -1,28 +1,31 @@
-# Chocobo's Dungeon 2 — First Slice (Low-Poly Presentation)
+# CD3 — reference-art presentation
 
-Elevated camera, black background, stone floor + rock walls, low-poly character placeholders (yellow Chocobo body, red companion, blue enemy), top HUD in the original style.
+The current presentation uses the transparent Chocobo, Mog and goblin PNGs and the brown dungeon textures supplied in `CD3-cursor-cd2-presentation-assets-b5e0.zip`. The later `Update.zip` and three gameplay photos guided the camera, continuous cave walls, white top HUD and blue Mog panel. Gameplay remains the same three-floor prototype.
 
-Simulation and action-dependent ATB rules are unchanged. All timing numbers remain ESTIMATES.
+## Play
 
-## Run
-```bash
-godot --path app
+Open `project.godot` in Godot 4.7.2, or run `sh run.sh`.
+
+- WASD / arrows: move. Shift + direction: face. Space: strike.
+- H: heal. Period: wait. E / Enter: descend while on stairs.
+- R: retry. N: change seed. Scroll: zoom.
+- Tab / the Mog button: controls in a blue dialogue panel. M: map.
+- F1: classic/detail world rendering. Text and dialogue remain sharp.
+
+Default output is 1280 × 720, with a 640 × 360 world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD reads actual prototype HP/Energy; `Lv1` is a display placeholder until progression is implemented.
+
+## Verify and capture
+
+```sh
+sh build.sh --tests-only
+sh build.sh
+sh run.sh -- --visual-floor 2 --visual-combat --screenshot artifacts/reference-combat.png
+sh run.sh -- --visual-dialogue --screenshot artifacts/reference-dialogue.png
+sh run.sh --resolution 960x720 -- --screenshot artifacts/reference-4x3.png
 ```
 
-## Headless screenshot
-```bash
-godot --headless --path app --quit-after 1 -- --screenshot user://screenshot.png
-```
+The full build includes import, gameplay/render assertions, headless startup, a rendered preview and actual GPU shader checks. Rendering needs a graphics display. `GODOT_BIN` can choose another Godot executable; no npm/Python installation is required.
 
-## Self-test
-```bash
-godot --headless --path app -- --self-test results.json
-```
+Current reports are in `artifacts/self-test.json`, `render-regressions.json`, `shader-verification.json` and `reference-benchmark.json`. `prototype.png` shows the current presentation; `before-reference-match.png` preserves the previous geometric presentation. See `VALIDATION.md` for measured results.
 
-## PSX shader
-`shaders/psx_material.gdshader` is included. Assign it as a ShaderMaterial on the floor/wall/character meshes for vertex jitter + affine mapping if you want the stronger PS1 look.
-
-## Next
-- Replace primitive meshes with proper low-poly models.
-- Add torch lights and floor texture detail.
-- Measure real ATB increments from reference play.
+The supplied artwork contains one pose per active character, so this pass preserves the source art, supports mirrored facing and movement bobbing, and does not invent directional animation frames. The original town scene, complete animation sets, original layouts and exact gameplay formulas remain outside this slice. All numeric gameplay values remain estimates. Asset provenance is in `assets/ASSETS_PROVENANCE.md`.

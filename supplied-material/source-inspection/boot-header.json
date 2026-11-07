@@ -1,0 +1,10 @@
+{
+   "entry_point" : "0x800864f8",
+   "file" : "SLUS_008.14;1",
+   "file_bytes" : 755712,
+   "format" : "PS-X EXE",
+   "initial_gp" : "0x00000000",
+   "load_address" : "0x80010000",
+   "note" : "Header metadata only; no gameplay formulas recovered",
+   "payload_bytes" : 753664
+}
