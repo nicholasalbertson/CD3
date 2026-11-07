@@ -1,0 +1,3 @@
+f5bd5191a783c229956b111aef2ddddc8b820012cdd10fd42c73acf34a47712a  /config/Desktop/Chocobos Dungeon 2 (USA).zip
+0d88753e0e7f591f6a7558cd6f3330448a0e118c86e0740a7be01aac079f57b7  /config/Desktop/Chocobo's Dungeon 2 (USA).bin
+16a403288e3248490b2d6d2c5b2200ac0c538d0066a50868b79f8b7b2f1ccbbe  /config/Desktop/Chocobo's Dungeon 2 (USA).cue

@@ -1,0 +1,110 @@
+{
+  "checks": [
+    {
+      "name": "zero_length_limb_skipped",
+      "passed": true
+    },
+    {
+      "name": "downward_taper_orientation",
+      "passed": true
+    },
+    {
+      "name": "upward_taper_orientation",
+      "passed": true
+    },
+    {
+      "name": "zero_axis_bevel_is_finite",
+      "passed": true
+    },
+    {
+      "name": "custom_mesh_uses_godot_front_face_winding",
+      "passed": true
+    },
+    {
+      "name": "particle_gravity_persists",
+      "passed": true
+    },
+    {
+      "name": "particle_position_uses_updated_velocity",
+      "passed": true
+    },
+    {
+      "name": "animation_does_not_advance_simulation",
+      "passed": true
+    },
+    {
+      "name": "runtime_uses_authored_texture_assets",
+      "passed": true
+    },
+    {
+      "name": "floor_change_detaches_effects",
+      "passed": true
+    },
+    {
+      "name": "same_floor_reuses_stone_textures",
+      "passed": true
+    },
+    {
+      "name": "new_seed_reuses_stone_textures",
+      "passed": true
+    },
+    {
+      "name": "second_theme_has_separate_texture_cache",
+      "passed": true
+    },
+    {
+      "name": "restored_state_has_no_hit_flash",
+      "passed": true
+    },
+    {
+      "name": "tiles_use_one_colored_multimesh",
+      "passed": true
+    },
+    {
+      "name": "static_scenery_is_batched",
+      "passed": true
+    },
+    {
+      "name": "character_meshes_merge_without_losing_articulation",
+      "passed": true
+    },
+    {
+      "name": "retro_controls_leave_gameplay_transforms_precise",
+      "passed": true
+    },
+    {
+      "name": "camera_allows_perspective_affine_warp",
+      "passed": true
+    },
+    {
+      "name": "classic_world_resolution_is_independent",
+      "passed": true
+    },
+    {
+      "name": "post_process_runs_inside_low_resolution_world",
+      "passed": true
+    },
+    {
+      "name": "four_three_sixteen_nine_and_ultrawide_keep_aspect",
+      "passed": true
+    },
+    {
+      "name": "detail_mode_uses_640_by_400",
+      "passed": true
+    },
+    {
+      "name": "feathers_share_two_sided_material",
+      "passed": true
+    },
+    {
+      "name": "shadows_share_shader_material",
+      "passed": true
+    },
+    {
+      "name": "torches_clear_walls_and_actors_150_maps",
+      "passed": true
+    }
+  ],
+  "engine": "4.7.2-stable (official)",
+  "passed": true
+}

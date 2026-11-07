@@ -1,0 +1,43 @@
+
+System Architecture & Objective
+
+The target project is a hybrid PSX-style 3D game built in Godot 4, combining classic 32-bit hardware constraints with selective modern enhancements []. The visual direction blends a retro 3D gameplay layer with a crisp, high-resolution modern UI layer.
+Main Scene (Root Node)
+├── CanvasLayer (High-Res modern UI Layer, e.g., 1080p/4K)
+└── SubViewportContainer (Fills screen, applies full-screen dithering/CRT effects)
+    └── SubViewport (Low-Res 3D Render Layer, e.g., 320x240 or 640x480) [4]
+        ├── WorldEnvironment (Pure black ambient background, minimal lighting)
+        ├── 3D Level / GridMap
+        └── Character Nodes (Smooth modern movement, retro mesh output)
+
+Core Tasks for Codex
+
+
+1. Implement the 3D PSX Material Shader
+
+Create a reusable 3D spatial shader (psx_material.gdshader) to be applied to game assets. The shader must enforce:
+• Vertex Jittering: Snap vertex positions to a configurable low-resolution grid in screen space to mimic precision limitations []. Ensure object translation/movement math remains high-precision and smooth under the hood [].
+• Affine Texture Mapping: Disable modern perspective-correct texture interpolation, causing textures to warp across triangles at steep angles [].
+• Shading: Support standard diffuse textures with unshaded or basic vertex-lit color calculations (no smooth modern PBR specular highlights).
+
+2. Implement the Full-Screen Post-Processing Shader
+
+Create a 2D canvas item shader (psx_post_process.gdshader) attached to a screen-reading ColorRect inside the SubViewportContainer:
+• Color Depth Reduction: Clamp color channels to simulate a 15-bit or 16-bit color depth palette.
+• Dithering: Apply an ordered spatial dither matrix (e.g., 4×4 Bayer matrix) to smooth color gradients using a retro pattern.
+• Optional FX: Add subtle, performance-friendly CRT scanline overlays.
+
+3. Scene Architecture Setup Script
+
+Provide an editor tool script or a clean configuration reference to auto-generate the Sub-Viewport structure. The rendering loop must decouple the 3D viewport scale from the master screen layout so that:
+• The 3D viewport stays locked at a low internal resolution (e.g., 320x240) with nearest texture filtering.
+• The game scales to arbitrary widescreen aspect ratios (16:9, 21:9) smoothly [].
+• The master CanvasLayer remains unaffected, allowing vectors and text nodes to render with perfect, modern anti-aliasing.
+
+Verification Checklist
+
+• Vertices visibly snap/jitter during camera or object translation [].
+• Textures show geometric distortion (affine warping) relative to the view angle [].
+• Text UI overlays remain pixel-perfect and sharp, showing no pixelation or blur from the sub-viewport stretch.
+• Framerate runs at an unconstrained, modern 60+ FPS without introducing visual artifacts into the retro jitter simulation [].
+Codex, please generate the complete code files for psx_material.gdshader and psx_post_process.gdshader according to these architectural rules. Which shader file would you like to write first?

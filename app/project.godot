@@ -1,0 +1,18 @@
+; Authored 3D visual reconstruction. Godot 4.7.2.
+config_version=5
+
+[application]
+config/name="Chocobo Dungeon — Visual Reconstruction"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+anti_aliasing/quality/msaa_3d=1
+environment/defaults/default_clear_color=Color(0.025, 0.045, 0.065, 1)

@@ -1,0 +1,30 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS zero_length_limb_skipped
+PASS downward_taper_orientation
+PASS upward_taper_orientation
+PASS zero_axis_bevel_is_finite
+PASS custom_mesh_uses_godot_front_face_winding
+PASS particle_gravity_persists
+PASS particle_position_uses_updated_velocity
+PASS animation_does_not_advance_simulation
+PASS runtime_uses_authored_texture_assets
+PASS floor_change_detaches_effects
+PASS same_floor_reuses_stone_textures
+PASS new_seed_reuses_stone_textures
+PASS second_theme_has_separate_texture_cache
+PASS restored_state_has_no_hit_flash
+PASS tiles_use_one_colored_multimesh
+PASS static_scenery_is_batched
+PASS character_meshes_merge_without_losing_articulation
+PASS retro_controls_leave_gameplay_transforms_precise
+PASS camera_allows_perspective_affine_warp
+PASS classic_world_resolution_is_independent
+PASS post_process_runs_inside_low_resolution_world
+PASS four_three_sixteen_nine_and_ultrawide_keep_aspect
+ASPECT_RATIO_MEASUREMENTS [{ "display": "(1440.0, 1080.0)", "internal": "(240, 180)" }, { "display": "(1920.0, 1080.0)", "internal": "(320, 180)" }, { "display": "(2520.0, 1080.0)", "internal": "(420, 180)" }]
+PASS detail_mode_uses_640_by_400
+PASS feathers_share_two_sided_material
+PASS shadows_share_shader_material
+PASS torches_clear_walls_and_actors_150_maps
+RENDER_REGRESSIONS 26 passed=true

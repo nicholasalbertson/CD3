@@ -1,0 +1,269 @@
+{
+  "title": "Chocobo Dungeon — visual prototype",
+  "version": 1,
+  "source_status": "15 ISO9660 entries and boot SLUS_008.14;1 inventoried; visual references and a parallel prototype supplied in Cd3.zip. No original gameplay formulas recovered; all numeric values remain estimates.",
+  "rules": [
+    {
+      "id": "action_dependent_atb",
+      "source": "supplied-material/mechanics-reference.md (supplied summary of Square manual, printed p.12)",
+      "type": "documented",
+      "confidence": "qualitative supplied reference",
+      "description": "Idle freezes enemy progress. Movement, attacks and item use advance it. Full progress triggers an enemy action.",
+      "test": "idle, action_weights, scheduler_threshold, scheduler_before_threshold"
+    },
+    {
+      "id": "scheduler_order",
+      "source": "estimated",
+      "description": "Resolve player action, follower, energy, enemy ATB. Full bar subtracts 100 and retains overflow. No actor tie in this one-enemy slice.",
+      "test": "scheduler_remainder"
+    },
+    {
+      "id": "collision",
+      "source": "estimated",
+      "description": "Walls block free. Bumping enemy attacks. Follower swaps when walked into, otherwise occupies previous player tile; enemies route around it.",
+      "test": "wall_collision, act, companion_swap, enemy_collision"
+    },
+    {
+      "id": "stairs",
+      "source": "estimated",
+      "description": "Explicit E at stairs descends without ATB or energy cost. Preserve HP, bottles, energy, seed and turn total; reset positions and enemy. Third exit wins.",
+      "test": "floor_transition, victory"
+    },
+    {
+      "id": "pursuit",
+      "source": "estimated",
+      "description": "One cardinal BFS step at full bar, or 3 damage when adjacent. Neighbor tie order left, up, right, down.",
+      "test": "scheduler_threshold"
+    },
+    {
+      "id": "defeat",
+      "source": "estimated",
+      "description": "Zero HP stops all actions. R resets entire run to same seed.",
+      "test": "defeat_terminal, restart"
+    }
+  ],
+  "values": [
+    {
+      "id": "grid_width",
+      "name": "grid_width",
+      "value": 13,
+      "unit": "tiles",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "grid_height",
+      "name": "grid_height",
+      "value": 11,
+      "unit": "tiles",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "floors",
+      "name": "floors",
+      "value": 3,
+      "unit": "floors",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "wall_probability",
+      "name": "wall_probability",
+      "value": 0.18,
+      "unit": "fraction of eligible interior cells",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "max_hp",
+      "name": "max_hp",
+      "value": 20,
+      "unit": "HP",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "starting_energy",
+      "name": "starting_energy",
+      "value": 100,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "energy_per_action",
+      "name": "energy_per_action",
+      "value": 1,
+      "unit": "point",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "starvation_damage",
+      "name": "starvation_damage",
+      "value": 1,
+      "unit": "HP/action at zero energy",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "starting_bottles",
+      "name": "starting_bottles",
+      "value": 1,
+      "unit": "bottle",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "healing",
+      "name": "healing",
+      "value": 10,
+      "unit": "HP",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "enemy_hp",
+      "name": "enemy_hp",
+      "value": 12,
+      "unit": "HP",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "player_damage",
+      "name": "player_damage",
+      "value": 6,
+      "unit": "HP",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "enemy_damage",
+      "name": "enemy_damage",
+      "value": 3,
+      "unit": "HP",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "atb_threshold",
+      "name": "atb_threshold",
+      "value": 100,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "move_atb",
+      "name": "move_atb",
+      "value": 25,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "attack_atb",
+      "name": "attack_atb",
+      "value": 40,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "heal_atb",
+      "name": "heal_atb",
+      "value": 50,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    },
+    {
+      "id": "wait_atb",
+      "name": "wait_atb",
+      "value": 25,
+      "unit": "points",
+      "source": "estimated",
+      "estimated": true,
+      "group": "prototype",
+      "confidence": "prototype choice, unmeasured",
+      "reason": "Small first playable balance; no recovered formula."
+    }
+  ],
+  "unknowns": [
+    "Original action increments, relative speed formula, ordering, overflow and ties",
+    "Original map generation, collision, companion and transition semantics",
+    "Original combat, Energy, item and defeat formulas",
+    "Visual fidelity: no original screenshots supplied"
+  ],
+  "self_test": {
+    "command": "sh run.sh --headless -- --self-test artifacts/self-test.json",
+    "output": "artifacts/self-test.json"
+  },
+  "screenshot": {
+    "command": "sh build.sh",
+    "output": "artifacts/prototype.png"
+  },
+  "credits": [
+    {
+      "name": "Original prototype visuals and implementation",
+      "license": "Original project work; no original game assets copied"
+    },
+    {
+      "name": "Godot Engine",
+      "license": "MIT"
+    }
+  ]
+}

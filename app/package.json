@@ -1,0 +1,10 @@
+{
+  "name": "lantern-hollow",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "sh build.sh --tests-only",
+    "screenshot": "sh build.sh"
+  }
+}

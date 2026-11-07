@@ -1,0 +1,100 @@
+{
+   "boot_file" : "SLUS_008.14;1",
+   "entries" : [
+      {
+         "bytes" : 123893760,
+         "directory" : false,
+         "lba" : 393,
+         "path" : "ALLBIN.BIN;1"
+      },
+      {
+         "bytes" : 45187072,
+         "directory" : false,
+         "lba" : 167190,
+         "path" : "MOVIE000.STR;1"
+      },
+      {
+         "bytes" : 7094272,
+         "directory" : false,
+         "lba" : 163726,
+         "path" : "MOVIE001.STR;1"
+      },
+      {
+         "bytes" : 11534336,
+         "directory" : false,
+         "lba" : 158094,
+         "path" : "MOVIE002.STR;1"
+      },
+      {
+         "bytes" : 27688960,
+         "directory" : false,
+         "lba" : 144574,
+         "path" : "MOVIE003.STR;1"
+      },
+      {
+         "bytes" : 38092800,
+         "directory" : false,
+         "lba" : 125974,
+         "path" : "MOVIE004.STR;1"
+      },
+      {
+         "bytes" : 9945088,
+         "directory" : false,
+         "lba" : 121118,
+         "path" : "MOVIE005.STR;1"
+      },
+      {
+         "bytes" : 37519360,
+         "directory" : false,
+         "lba" : 102798,
+         "path" : "MOVIE006.STR;1"
+      },
+      {
+         "bytes" : 5799936,
+         "directory" : false,
+         "lba" : 99966,
+         "path" : "MOVIE007.STR;1"
+      },
+      {
+         "bytes" : 21118976,
+         "directory" : false,
+         "lba" : 89654,
+         "path" : "MOVIE008.STR;1"
+      },
+      {
+         "bytes" : 18083840,
+         "directory" : false,
+         "lba" : 80824,
+         "path" : "MOVIE009.STR;1"
+      },
+      {
+         "bytes" : 15548416,
+         "directory" : false,
+         "lba" : 73232,
+         "path" : "MOVIE010.STR;1"
+      },
+      {
+         "bytes" : 25280512,
+         "directory" : false,
+         "lba" : 60888,
+         "path" : "MOVIE011.STR;1"
+      },
+      {
+         "bytes" : 755712,
+         "directory" : false,
+         "lba" : 24,
+         "path" : "SLUS_008.14;1"
+      },
+      {
+         "bytes" : 60,
+         "directory" : false,
+         "lba" : 23,
+         "path" : "SYSTEM.CNF;1"
+      }
+   ],
+   "input" : "/config/Desktop/Chocobo's Dungeon 2 (USA).bin",
+   "mode" : "MODE2/2352",
+   "raw_bytes" : 445478208,
+   "sectors" : 189404,
+   "volume" : ""
+}
