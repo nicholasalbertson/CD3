@@ -1,38 +1,44 @@
-# Validation — 2026-11-07
+# Validation — reference visual pass, 2026-11-07
 
-## Current execution evidence
+## Executed checks
 
-The final local `sh build.sh` completed successfully using Godot 4.7.2.stable.official.ed1daf0bf on ARM Linux. The build rejects logged script/parse errors as well as nonzero exit codes.
+The current `sh build.sh` passed with Godot 4.7.2.stable.official.ed1daf0bf on ARM Linux. The script rejects logged script/parse errors even if the engine exits successfully.
 
-| Check | Result / saved evidence |
+| Check | Result / evidence |
 | --- | --- |
-| Editor import | Passed; `artifacts/import.log` |
-| Gameplay and live UI | 28 assertions passed; `artifacts/self-test.json` |
-| Renderer and resizing | 26 assertions passed; `artifacts/render-regressions.json` |
-| Actual GPU shader output | 8 assertions passed; `artifacts/shader-verification.json` |
-| Headless startup | Passed; `artifacts/smoke.log` |
-| Rendered screenshot | Passed; `artifacts/prototype.png`, `.json`, `screenshot.log` |
+| Editor import | Passed; artifacts/import.log |
+| Gameplay and live UI | 31 assertions passed; artifacts/self-test.json |
+| Renderer and framing | 29 assertions passed; artifacts/render-regressions.json |
+| Actual GPU shader output | 8 assertions passed; artifacts/shader-verification.json |
+| Headless startup | Passed; artifacts/smoke.log |
+| Current preview | Passed; artifacts/prototype.png and prototype.json |
 
-The walkthrough reaches victory through production action functions across all three floors. Idle animation does not advance the simulation. Renderer checks cover particle integration, vertical/degenerate limbs, mesh winding, restoration flashes, effect cleanup, texture caching, saved texture loading, character/static batching, shared materials and torch clearance over 150 seeded maps.
+The three-floor walkthrough runs through production action functions. The classic HUD is checked against actual HP, Energy and floor changes. Dialogue uses the parent viewport and does not spend an action. The renderer checks real image transparency, source aspect ratios, ground anchors, precise transforms, continuous floor coverage and wall geometry matching collision on 150 seeded maps. Camera framing is checked at 4:3, 16:9 and 21:9 so the narrow view does not clip Mog at the starting position.
 
-The actual 256 × 192 GPU probe compares perspective and affine renders: 10,775 pixels change. Full screen-space snapping changes 457 pixels, and fractional camera translation changes the snapped output while precise transforms remain intact. Baked character vertex colors match equivalent material albedo with zero differing pixels on this backend. RGB555, RGB565's separate green precision, and the repeating 4 × 4 Bayer dither pass image-based checks. Probe images are saved beside the JSON report.
+The 256 × 192 GPU probe compares perspective and affine output (10,775 changed pixels), unsnapped and fully snapped output (457 changed pixels), fractional camera translation, baked color equivalence and RGB555/RGB565/Bayer behavior. Default billboard and wall-top uniforms are disabled in this independent shader probe; the actual game captures verify their integrated output.
 
-## Resolution and visual review
+## Visual review
 
-The current preview was opened and visually reviewed. Default world resolution is 640 × 400, displayed at 1280 × 800 with a separate sharp HUD. Classic mode uses 320 × 200. Measured resize tests preserve aspect at 4:3, 16:9 and 21:9; classic mode uses 240 × 180, 320 × 180 and 420 × 180 for 1080-pixel-high logical displays respectively. Project stretch aspect is set to expand. An actual 1680 × 720 capture shows a 933 × 400 world and sharp parent HUD; the 933-pixel width comes from the logical canvas size before window scaling. The live HUD ancestry test verifies that it draws in the parent viewport, outside the low-resolution post-process.
+The following fresh Godot images were opened and reviewed:
 
-Cd3.zip references were reviewed. Mog now uses shorter ears, a golden pom and red scarf/wings; the first dungeon uses a darker slate palette. The authored bird/goblin and beveled masonry still differ from the original's models, animation and irregular cave surfaces. The archive also contains presentation studies and a soundtrack-cover image; these are not treated as original gameplay or directional animation sheets. A full original-or-better fidelity claim would be premature.
+- prototype.png: default 1280 × 720 dungeon, 640 × 360 world.
+- reference-combat.png: floor 2 combat framing with supplied art.
+- reference-dialogue.png: cream-bordered blue Mog panel and white text.
+- reference-4x3.png: 960 × 720 output, 426 × 320 world; full character framing, HUD at top and dialogue at bottom.
+- reference-wide.png: 1680 × 720 output, 840 × 360 world; expanded field without stretched sprites.
+
+The active character and floor/wall files match the supplied PNGs byte-for-byte; their hashes are in ../reference/visual-match.md. Source artwork is not rescaled or repainted on disk. The camera-facing shader preserves aspect and anchors the bottom vertices. It avoids Update.zip's oversized sprites and overwritten height offsets. Continuous wall rectangles avoid a row of repeated rounded pillars, and the floor has no added black grid gaps.
+
+The supplied photos guide the palette, camera and UI style. This is not a pixel-perfect reconstruction of their map layout, town scene, fonts or character animation. The available art is one pose per character. Mirroring/bobbing does not create missing directional frames. The HUD shows prototype numbers; Lv1 is a display placeholder.
 
 ## Performance
 
-This computer reports Mesa llvmpipe (LLVM 19.1.7, 128-bit), a software renderer. The 120-frame detail benchmark is recorded in `artifacts/hybrid-detail.json` and `benchmark-detail.log`; it measures the 640 × 400 world at a 1280 × 800 output. The final run took 19,732 ms, averaging 6.08 FPS including capture, with 202 draw calls. Its last engine FPS sample was 7. This is far below the requested 60+ FPS target; no hardware-GPU result is available.
+The current host reports Mesa llvmpipe (LLVM 19.1.7, 128-bit) software rendering. The final 120-frame report is artifacts/reference-benchmark.json: 7,288 ms, averaging **16.47 FPS including capture**, 23 draw calls, last engine sample 17 FPS. Output is 1280 × 720 and world resolution 640 × 360. The earlier geometric presentation measured 6.08 FPS and 202 draw calls at 1280 × 800 / 640 × 400, so the figures also reflect the changed resolution and content; they are not an isolated shader benchmark.
 
-The previous unbatched PBR presentation required roughly 709 draw calls. The current renderer batches all 143 floor tiles into one colored MultiMesh, groups static masonry, merges colored character parts, caches textures/materials and runs post-processing at internal resolution. These changes reduce work but do not prove 60 FPS on other hardware. Startup/import work and software-driver shader compilation can also dominate short captures; a 120-frame report is more useful than the 12-frame build screenshot.
+This host still does not achieve 60 FPS. No hardware-GPU benchmark is available. Short 12-frame captures include startup/compilation and are less representative than the 120-frame report. Older hybrid-detail / hybrid-ember reports in artifacts/ are retained historical evidence, not the current presentation benchmark.
 
-## Source and Craft status
+## Source and integration status
 
-The source disc was inspected read-only. No recovered original gameplay formula or usable original model/tileset collection has been integrated. All application art is authored here. Cd3.zip was extracted into the separate source-study folder; its alternate prototype was compared, not substituted for the tested authoritative simulation. See `../reference/cd3-integration.md`.
+Character artwork and cave crops are supplied reference assets; their original provenance/usage notes are retained in assets/ASSETS_PROVENANCE.md. Original disc files, executables, BIOS and music are not included. Numeric gameplay rules remain estimates. No source files in the user's uploaded archives were changed.
 
-Craft Anything's historical `rebuild_check` selected the obsolete `Godot_v4.4.1-stable_linux.x86_64` path and failed to launch it. That checker is separate from this app's working ARM launcher and build script. The Craft automatic refinement loop remains stopped. No approval policy was weakened, and the Craft check is not claimed as passed.
-
-Reproduce with `sh build.sh`, or `sh build.sh --tests-only` without a graphics display. Numerical combat/ATB values remain estimates documented in `MECHANICS.md` and `mechanics.json`.
+The existing draft PR contains the current root app/ project. Historical repository artifacts/ and attachments/ remain available. This validation describes local execution, not GitHub CI. Craft Anything's separate historical engine-discovery check still selects an obsolete x86 Godot path; the app's working launcher/build use the installed ARM engine or GODOT_BIN.

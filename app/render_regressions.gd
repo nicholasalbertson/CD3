@@ -1,5 +1,5 @@
 extends SceneTree
-const VisualWorld = preload("res://visual_world.gd")
+const VisualWorld = preload("res://reference_world.gd")
 const Simulation = preload("res://simulation.gd")
 const HybridViewport = preload("res://hybrid_viewport.gd")
 var checks: Array[Dictionary] = []
@@ -48,7 +48,7 @@ func run() -> void:
 	check("animation_does_not_advance_simulation", simulation_before == sim.snapshot())
 	var particle = world.effects[0].node
 	var original_texture = world.tile_material.albedo_texture
-	check("runtime_uses_authored_texture_assets", original_texture.resource_path == "res://assets/tiles/mysterious_dungeon/floor.png")
+	check("runtime_uses_supplied_floor_crop", original_texture.resource_path == "res://assets/tiles/mysterious_dungeon/floor.png")
 	world.build_floor(sim)
 	check("floor_change_detaches_effects", world.effects.is_empty() and particle.get_parent() == null and particle.is_queued_for_deletion())
 	check("same_floor_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
@@ -58,17 +58,29 @@ func run() -> void:
 	sim.floor_number = 2
 	sim.generate_floor()
 	world.build_floor(sim)
-	check("second_theme_has_separate_texture_cache", original_texture != world.tile_material.albedo_texture and world.stone_cache.size() == 4)
+	check("later_floors_reuse_supplied_cave_art", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 4)
 	sim.floor_number = 1
 	sim.generate_floor()
 	sim.hp = 5
 	sim.enemy_hp = 6
 	world.sync(sim, true)
 	check("restored_state_has_no_hit_flash", world.effects.is_empty() and world.strike == 0.0 and world.squash == 0.0 and world.last_hp == 5 and world.last_enemy_hp == 6)
-	check("tiles_use_one_colored_multimesh", world.floor_batch.multimesh.instance_count == 143 and world.floor_batch.multimesh.use_colors and world.tile_material.vertex_color_use_as_albedo)
-	check("static_scenery_is_batched", world.static_meshes_batched > 50 and world.static_batches < world.static_meshes_batched)
+	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and world.floor_batch.multimesh.mesh.size.x >= world.TILE and not world.floor_batch.multimesh.use_colors)
+	check("cave_walls_cover_blocked_cells_in_continuous_runs", world.wall_cells_covered == sim.walls.size() and world.wall_segments < world.wall_cells_covered)
 	var hero_meshes = world.hero.find_children("*", "MeshInstance3D", true, false)
-	check("character_meshes_merge_without_losing_articulation", hero_meshes.size() < 20 and is_instance_valid(world.limbs.hero_head) and is_instance_valid(world.limbs.hero_wing_l))
+	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Chocobo.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())
+	var source_assets_ok: bool = true
+	var anchored: bool = true
+	for sprite in world.artwork.values():
+		var texture: Texture2D = sprite.material_override.get_shader_parameter("albedo_texture")
+		var image: Image = texture.get_image()
+		var quad: QuadMesh = sprite.mesh
+		source_assets_ok = source_assets_ok and image.get_pixel(0, 0).a < 0.01 and image.get_pixel(image.get_width() / 2, image.get_height() / 2).a > 0.8
+		source_assets_ok = source_assets_ok and is_equal_approx(quad.size.x / quad.size.y, float(image.get_width()) / image.get_height())
+		var bottom: float = quad.center_offset.y - quad.size.y * 0.5 + sprite.position.y
+		anchored = anchored and bottom > 0.0 and bottom < 0.1
+	check("artwork_has_real_alpha_and_original_aspect", source_assets_ok)
+	check("billboard_feet_remain_above_floor", anchored)
 	var precise_transform: Transform3D = world.hero.transform
 	world.set_retro_options(Vector2(640, 400), 1.0, 1.0)
 	check("retro_controls_leave_gameplay_transforms_precise", world.hero.transform == precise_transform)
@@ -81,20 +93,28 @@ func run() -> void:
 	check("classic_world_resolution_is_independent", hybrid.world_viewport.size == Vector2i(320, 200) and hybrid.post_process.size == Vector2(320, 200))
 	check("post_process_runs_inside_low_resolution_world", hybrid.post_process.get_viewport() == hybrid.world_viewport and hybrid.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
 	var ratios_ok: bool = true
+	var characters_framed: bool = true
 	var measured: Array[Dictionary] = []
+	world.reparent(hybrid.world_viewport)
 	for display_size in [Vector2(1440, 1080), Vector2(1920, 1080), Vector2(2520, 1080)]:
 		hybrid.resize_surface(display_size)
 		await process_frame
 		var internal: Vector2i = hybrid.world_viewport.size
+		world.sync(sim, true)
+		for actor in [world.hero, world.companion, world.goblin]:
+			var screen: Vector2 = world.camera.unproject_position(actor.position)
+			characters_framed = characters_framed and screen.x > 10 and screen.x < internal.x - 10
 		var expected: Vector2 = display_size / hybrid.stretch_shrink
 		ratios_ok = ratios_ok and absf(internal.x - expected.x) < 1.0 and absf(internal.y - expected.y) < 1.0 and internal.y <= 200
 		measured.append({"display": str(display_size), "internal": str(internal)})
 	check("four_three_sixteen_nine_and_ultrawide_keep_aspect", ratios_ok)
+	check("reference_camera_keeps_characters_in_frame_across_aspects", characters_framed)
 	print("ASPECT_RATIO_MEASUREMENTS ", measured)
 	hybrid.target_height = 400
 	hybrid.resize_surface(Vector2(1280, 800))
 	await process_frame
 	check("detail_mode_uses_640_by_400", hybrid.world_viewport.size == Vector2i(640, 400))
+	world.reparent(root)
 	hybrid.queue_free()
 	var f1 = world.feather(temporary, Vector3.ZERO, Vector3.UP, 0.1, Color.WHITE)
 	var f2 = world.feather(temporary, Vector3.ZERO, Vector3.UP * 2, 0.2, Color.WHITE)
@@ -102,19 +122,30 @@ func run() -> void:
 	world.shadow(temporary, 1.0)
 	world.shadow(temporary, 2.0)
 	check("shadows_share_shader_material", temporary.get_child(-1).material_override == temporary.get_child(-2).material_override)
-	var torch_positions_safe: bool = true
-	var preferred = [Vector2i(1, 2), Vector2i(5, 1), Vector2i(10, 2), Vector2i(1, 7), Vector2i(10, 8)]
+	var cave_masks_match: bool = true
+	var probe = VisualWorld.new()
+	probe.scenery = Node3D.new()
+	probe.add_child(probe.scenery)
+	probe.wall_material = StandardMaterial3D.new()
+	root.add_child(probe)
 	for seed_value in range(50):
 		for floor_value in range(1, 4):
 			sim.start(seed_value)
 			sim.floor_number = floor_value
 			sim.generate_floor()
-			var used: Dictionary = {}
-			for wanted in preferred:
-				var cell: Vector2i = world.torch_cell(sim, wanted, used)
-				torch_positions_safe = torch_positions_safe and cell.x >= 0 and not sim.is_wall(cell) and not used.has(cell) and cell not in [sim.player, sim.follower, sim.enemy, sim.item, sim.stairs]
-				used[cell] = true
-	check("torches_clear_walls_and_actors_150_maps", torch_positions_safe)
+			for child in probe.scenery.get_children(): child.free()
+			probe.build_cave_walls(sim)
+			var bounds: Array[AABB] = []
+			for child in probe.scenery.get_children(): bounds.append(child.transform * child.get_aabb())
+			for y in range(sim.SIZE.y):
+				for x in range(sim.SIZE.x):
+					var cell = Vector2i(x, y)
+					var has_wall: bool = false
+					for box in bounds:
+						has_wall = has_wall or box.has_point(probe.world_position(cell) + Vector3.UP * 0.1)
+					cave_masks_match = cave_masks_match and has_wall == sim.is_wall(cell)
+	check("cave_geometry_matches_collision_on_150_maps", cave_masks_match)
+	probe.free()
 	var passed: bool = true
 	for item in checks:
 		passed = passed and item.passed

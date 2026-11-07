@@ -1,36 +1,31 @@
-# Chocobo Dungeon visual prototype
+# CD3 — reference-art presentation
 
-A playable Godot 4.7.2 dungeon slice with authored Chocobo, Moogle and blue goblin models, three stone-dungeon themes, textured beveled geometry, torches, animated feathers, pickups and combat effects. The supplied hybrid PSX architecture is integrated: raster-only vertex snapping, affine textures, vertex lighting, RGB555/RGB565 dithering and a separate sharp HUD.
+The current presentation uses the transparent Chocobo, Mog and goblin PNGs and the brown dungeon textures supplied in `CD3-cursor-cd2-presentation-assets-b5e0.zip`. The later `Update.zip` and three gameplay photos guided the camera, continuous cave walls, white top HUD and blue Mog panel. Gameplay remains the same three-floor prototype.
 
-## Run
+## Play
 
-Open `project.godot` in Godot, or run `sh run.sh`. The launcher uses the installed ARM Godot. No package installation is required.
+Open `project.godot` in Godot 4.7.2, or run `sh run.sh`.
 
-- WASD / arrows move; bump the goblin to strike.
-- Shift + direction faces. Space strikes. H heals. Period waits.
-- E / Enter descends while on stairs. R retries; N changes the seed.
-- Scroll zooms. F1 toggles classic/detail rendering. The buttons also control gameplay.
-- Default output is 1280 × 800, with a 640 × 400 world and full-resolution UI. Classic mode uses 320 × 200. Widescreen changes world width without stretching characters.
+- WASD / arrows: move. Shift + direction: face. Space: strike.
+- H: heal. Period: wait. E / Enter: descend while on stairs.
+- R: retry. N: change seed. Scroll: zoom.
+- Tab / the Mog button: controls in a blue dialogue panel. M: map.
+- F1: classic/detail world rendering. Text and dialogue remain sharp.
 
-Enemy ATB advances only when the player acts. HP, Energy and bottles persist across three floors. All combat numbers remain estimates; the shaders do not change the simulation.
+Default output is 1280 × 720, with a 640 × 360 world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD reads actual prototype HP/Energy; `Lv1` is a display placeholder until progression is implemented.
 
-## Build and inspect
+## Verify and capture
 
 ```sh
-sh build.sh                 # Import, gameplay/render tests, smoke, screenshot, GPU shader checks
-sh build.sh --tests-only    # Checks that do not require a graphics display
-sh run.sh -- --seed 71
-sh run.sh -- --render-height 200 --psx-jitter 1 --psx-affine 1
-sh run.sh -- --visual-floor 2 --visual-combat --screenshot artifacts/crystal.png
+sh build.sh --tests-only
+sh build.sh
+sh run.sh -- --visual-floor 2 --visual-combat --screenshot artifacts/reference-combat.png
+sh run.sh -- --visual-dialogue --screenshot artifacts/reference-dialogue.png
+sh run.sh --resolution 960x720 -- --screenshot artifacts/reference-4x3.png
 ```
 
-The full build needs a display. It uses Mesa software rendering on this computer and checks logs for script errors even if Godot exits successfully.
+The full build includes import, gameplay/render assertions, headless startup, a rendered preview and actual GPU shader checks. Rendering needs a graphics display. `GODOT_BIN` can choose another Godot executable; no npm/Python installation is required.
 
-- `artifacts/prototype.png`: current rendered preview; `before-graphics.png`: original flat presentation.
-- `artifacts/self-test.json`: 28 gameplay/live-UI assertions.
-- `artifacts/render-regressions.json`: 26 renderer, cache, batching and aspect-ratio assertions.
-- `artifacts/shader-verification.json`: 8 actual GPU output checks, including affine/snapping comparisons and palette verification.
-- `HYBRID-RENDERING.md`: scene structure, shader parameters and reuse instructions.
-- `VALIDATION.md`: measured results, performance limitations and Craft integration status.
+Current reports are in `artifacts/self-test.json`, `render-regressions.json`, `shader-verification.json` and `reference-benchmark.json`. `prototype.png` shows the current presentation; `before-reference-match.png` preserves the previous geometric presentation. See `VALIDATION.md` for measured results.
 
-This remains a small reconstruction prototype. Models and textures are authored here; original disc assets have not been recovered into the app. Equipment, towns, story, the full item/enemy catalog and original numeric mechanics remain outstanding. The original-or-better visual target and 60 FPS target are not claimed as achieved.
+The supplied artwork contains one pose per active character, so this pass preserves the source art, supports mirrored facing and movement bobbing, and does not invent directional animation frames. The original town scene, complete animation sets, original layouts and exact gameplay formulas remain outside this slice. All numeric gameplay values remain estimates. Asset provenance is in `assets/ASSETS_PROVENANCE.md`.

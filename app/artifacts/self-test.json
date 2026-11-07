@@ -129,7 +129,7 @@
       "step": "enemy_collision"
     },
     {
-      "detail": "{\"checked_scene\":true,\"visible_label_text\":\"FLOOR 1 / 3   HP 20 / 20   ENERGY 99   DEW 1   ATB 25 / 100\"}",
+      "detail": "{\"checked_scene\":true,\"visible_label_text\":\"1F           Lv1            HP  20/20            99%\"}",
       "passed": true,
       "step": "hud"
     },
@@ -137,6 +137,21 @@
       "detail": "{\"ui_layer\":2}",
       "passed": true,
       "step": "hybrid_ui_is_outside_low_resolution_viewport"
+    },
+    {
+      "detail": "{\"visible_label_text\":\"2F           Lv1            HP  11/20            99%\"}",
+      "passed": true,
+      "step": "classic_hud_tracks_damage_and_floor"
+    },
+    {
+      "detail": "{\"visible\":true}",
+      "passed": true,
+      "step": "dialogue_keeps_sharp_parent_viewport"
+    },
+    {
+      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":2,\"follower\":[2,3],\"hp\":11,\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "passed": true,
+      "step": "dialogue_does_not_spend_game_actions"
     },
     {
       "detail": "{\"atb\":0,\"bottles\":4,\"enemy\":[7,3],\"enemy_actions\":3,\"enemy_hp\":0,\"energy\":55,\"floor\":3,\"follower\":[10,7],\"hp\":11,\"player\":[10,8],\"seed\":42,\"status\":\"won\",\"turns\":45}",
@@ -835,7 +850,7 @@
     {
       "details": {
         "checked_scene": true,
-        "visible_label_text": "FLOOR 1 / 3   HP 20 / 20   ENERGY 99   DEW 1   ATB 25 / 100"
+        "visible_label_text": "1F           Lv1            HP  20/20            99%"
       },
       "name": "hud",
       "passed": true
@@ -845,6 +860,48 @@
         "ui_layer": 2
       },
       "name": "hybrid_ui_is_outside_low_resolution_viewport",
+      "passed": true
+    },
+    {
+      "details": {
+        "visible_label_text": "2F           Lv1            HP  11/20            99%"
+      },
+      "name": "classic_hud_tracks_damage_and_floor",
+      "passed": true
+    },
+    {
+      "details": {
+        "visible": true
+      },
+      "name": "dialogue_keeps_sharp_parent_viewport",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 25,
+        "bottles": 1,
+        "enemy": [
+          7,
+          3
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 12,
+        "energy": 99,
+        "floor": 2,
+        "follower": [
+          2,
+          3
+        ],
+        "hp": 11,
+        "player": [
+          3,
+          3
+        ],
+        "seed": 42,
+        "status": "playing",
+        "turns": 1
+      },
+      "name": "dialogue_does_not_spend_game_actions",
       "passed": true
     },
     {

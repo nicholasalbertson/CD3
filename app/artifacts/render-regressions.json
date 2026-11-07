@@ -33,7 +33,7 @@
       "passed": true
     },
     {
-      "name": "runtime_uses_authored_texture_assets",
+      "name": "runtime_uses_supplied_floor_crop",
       "passed": true
     },
     {
@@ -49,7 +49,7 @@
       "passed": true
     },
     {
-      "name": "second_theme_has_separate_texture_cache",
+      "name": "later_floors_reuse_supplied_cave_art",
       "passed": true
     },
     {
@@ -57,15 +57,23 @@
       "passed": true
     },
     {
-      "name": "tiles_use_one_colored_multimesh",
+      "name": "continuous_floor_has_no_artificial_grid_gaps",
       "passed": true
     },
     {
-      "name": "static_scenery_is_batched",
+      "name": "cave_walls_cover_blocked_cells_in_continuous_runs",
       "passed": true
     },
     {
-      "name": "character_meshes_merge_without_losing_articulation",
+      "name": "character_uses_actual_billboard_art",
+      "passed": true
+    },
+    {
+      "name": "artwork_has_real_alpha_and_original_aspect",
+      "passed": true
+    },
+    {
+      "name": "billboard_feet_remain_above_floor",
       "passed": true
     },
     {
@@ -89,6 +97,10 @@
       "passed": true
     },
     {
+      "name": "reference_camera_keeps_characters_in_frame_across_aspects",
+      "passed": true
+    },
+    {
       "name": "detail_mode_uses_640_by_400",
       "passed": true
     },
@@ -101,7 +113,7 @@
       "passed": true
     },
     {
-      "name": "torches_clear_walls_and_actors_150_maps",
+      "name": "cave_geometry_matches_collision_on_150_maps",
       "passed": true
     }
   ],

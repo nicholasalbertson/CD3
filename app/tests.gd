@@ -136,11 +136,20 @@ func run(output: String, host: Node = null) -> bool:
 		host.sim.start(42)
 		host.refresh()
 		host.do_action("move", Vector2i.RIGHT)
-		hud_ok = hud_ok and host.hud.is_inside_tree() and host.hud.visible and host.hud.text == host.sim.hud_text() and host.atb.value == 25 and host.health.value == 20
+		hud_ok = hud_ok and host.hud.is_inside_tree() and host.hud.visible and host.hud.text == "1F           Lv1            HP  20/20            99%"
 		text = host.hud.text
 	check("hud", hud_ok and host != null, {"visible_label_text": text, "checked_scene": host != null})
 	if host != null:
 		check("hybrid_ui_is_outside_low_resolution_viewport", host.hud.get_viewport() == host.get_viewport() and host.hud.get_viewport() != host.render_surface.world_viewport and host.ui_layer.layer == 2, {"ui_layer": host.ui_layer.layer})
+		host.sim.hp = 11
+		host.sim.floor_number = 2
+		host.refresh()
+		check("classic_hud_tracks_damage_and_floor", host.hud.text == "2F           Lv1            HP  11/20            99%", {"visible_label_text": host.hud.text})
+		var before_dialogue = host.sim.snapshot()
+		host.toggle_dialogue()
+		check("dialogue_keeps_sharp_parent_viewport", host.dialogue_root.visible and host.dialogue_root.get_viewport() == host.hud.get_viewport(), {"visible": host.dialogue_root.visible})
+		host.toggle_dialogue()
+		check("dialogue_does_not_spend_game_actions", before_dialogue == host.sim.snapshot(), host.sim.snapshot())
 	s = fresh()
 	for f in range(3):
 		var safety = 0

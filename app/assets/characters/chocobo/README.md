@@ -1,5 +1,3 @@
 # Chocobo
 
-Active authored model: `visual_world.gd::make_chocobo()`. Rounded golden body/head, orange beak/legs, eyes, crest, feather wings/tail and clawed feet. Idle, movement and attack/hit presentation use articulated transforms. Source comparisons: Cd3 attachments IMG_9716, IMG_9717 and IMG_9720. These are visual references, not extracted meshes or animation frames.
-
-A future imported model should retain separate head, wings and feet, or provide equivalent animation tracks. Keep simulation coordinates and action-dependent scheduling in simulation.gd.
+Active asset: supplied `chocobo.png`, copied unchanged from the Cursor presentation archive. The current renderer uses an alpha-cutout, camera-facing quad at the original image aspect ratio, with its feet anchored to the floor. Movement retains precise simulation coordinates; horizontal facing can mirror the artwork. The source contains one pose, not a directional animation sheet. See `../../ASSETS_PROVENANCE.md` for source details.

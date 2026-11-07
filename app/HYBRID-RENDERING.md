@@ -1,71 +1,51 @@
-# Hybrid PSX rendering
+# Reference-art hybrid rendering
 
-Implemented from `../supplied-material/hybrid-psx-architecture.txt`. The complete reusable shaders are `shaders/psx_material.gdshader` and `shaders/psx_post_process.gdshader`.
+## Scene and responsibilities
 
-## Runtime scene
+`main.gd` owns the classic white HUD, optional blue Mog panel, keyboard controls and capture commands. The authoritative simulation remains in `simulation.gd`. The active `reference_world.gd` presentation derives from `visual_world.gd` to reuse geometry, material caches and effects; it replaces the geometric characters with explicit supplied artwork and builds brown cave geometry from the logical walls.
 
 ```text
-Main (Node2D, main.gd)
-├── Retro3D (SubViewportContainer, hybrid_viewport.gd, nearest filtering)
+Main (Node2D)
+├── Retro3D (SubViewportContainer, nearest scaling)
 │   └── LowResolutionWorld (SubViewport, own World3D, no MSAA)
-│       ├── VisualWorld (Node3D, visual_world.gd)
-│       │   ├── WorldEnvironment (black background)
-│       │   ├── Camera3D (perspective)
-│       │   ├── scenery / MultiMeshes
-│       │   └── articulated characters
-│       └── LowResolutionPostLayer (CanvasLayer, layer 128)
-│           └── PSXPostProcess (ColorRect, reads low-resolution screen)
-└── HighResolutionUI (CanvasLayer, layer 2, main viewport)
-    └── SharpHUD (text, buttons, bars, map, floating enemy UI)
+│       ├── ReferenceWorld (camera, cave, pickups, artwork quads)
+│       └── CanvasLayer 128 → screen-reading PSXPostProcess ColorRect
+└── HighResolutionUI (CanvasLayer 2 in the parent viewport)
+    ├── Classic white status text
+    ├── Optional map and action messages
+    └── Blue Mog panel
 ```
 
-The post-process rectangle is inside the nested viewport, which is itself inside the container. This processes the low-resolution framebuffer once, before nearest scaling. It avoids an expensive full-window shader pass and avoids sampling a viewport texture while writing to that same viewport. The HUD draws in the parent viewport and is never included in the post-process screen copy.
+The screen-reading pass runs inside the low-resolution viewport before scaling, so the HUD never enters its screen copy. At 1280 × 720, detail mode uses 640 × 360 and classic mode uses 320 × 180. F1 switches between them. Width follows the window aspect; text remains in the parent viewport. The exported target height and integer shrink behavior are implemented in `hybrid_viewport.gd`.
 
-## Configure or reuse
+The HUD anchors to the top and the dialogue panel to the bottom, including 4:3 windows. A centered safe width protects text at ultrawide sizes. M toggles the map; Tab opens the panel without spending a simulation action.
 
-`hybrid_viewport.gd` is an `@tool` script with an exported target height. Runtime setup is explicit:
+## Spatial shader
 
-```gdscript
-const HybridViewport = preload("res://hybrid_viewport.gd")
-var surface = HybridViewport.new()
-surface.target_height = 400
-add_child(surface)
-surface.configure(get_viewport_rect().size)
-surface.world_viewport.add_child(your_world)
-# On parent resize, call surface.resize_surface(get_viewport_rect().size).
-# Add your HUD to a separate CanvasLayer in the parent viewport.
+`shaders/psx_material.gdshader` provides diffuse textures, basic vertex lighting, raster-only vertex snapping, affine interpolation, cutout transparency and optional top-face texturing. Current defaults are jitter 0.35 and affine 0.65 for the cave. The checker-plane GPU probe still tests the full 0-to-1 effect ranges.
+
+`POSITION` is snapped only after precise model/view transforms. Texture UV×clip-W divided by its interpolated W cancels perspective correction. Ordinary meshes keep high-precision gameplay positions and the perspective camera gives the affine effect a nonconstant W.
+
+For character quads, `billboard=true` builds the visible XY coordinates in view space while keeping the model origin at the simulation's ground position. `QuadMesh.center_offset` places its bottom vertices 0.025 world units above that origin. The original image width/height ratio sets the quad proportions. This avoids the partial Update.zip conversion's overwritten height offsets and dummy limb animation nodes.
+
+Artwork is already shaded, so it uses `vertex_lit=false`, full color and cutout alpha. Transparent pixels discard before depth output; opaque sprites do not enter an unnecessary blended pass. `flip_h` can mirror horizontal facing. Artwork receives only subtle snapping and no affine distortion. One supplied pose per character is available; moving/bobbing it is not a claim of directional animation.
+
+The cave's contiguous floor uses one MultiMesh without artificial tile gaps. Greedy rectangle runs cover every blocked simulation cell, creating continuous beveled walls rather than repeated rounded pillars. Wall UVs repeat horizontally in world units, map vertically once, and use the supplied floor crop on top faces. Later floors reuse the reference brown art rather than the previous crystal/ember styling.
+
+## Post-process shader
+
+`shaders/psx_post_process.gdshader` reads the low-resolution screen with nearest sampling, applies RGB555/RGB565 quantization and a 4 × 4 Bayer pattern. It supports optional subtle scanlines and vignette. RGB555 has 32 channel values; RGB565 has 64 green values. No PBR specular highlights are introduced.
+
+## Capture and verification
+
+```sh
+sh build.sh
+sh run.sh -- --visual-floor 2 --visual-combat --screenshot artifacts/reference-combat.png
+sh run.sh -- --visual-dialogue --screenshot artifacts/reference-dialogue.png
+sh run.sh --resolution 960x720 -- --screenshot artifacts/reference-4x3.png
+sh run.sh -- --benchmark-frames 120 --screenshot artifacts/reference-benchmark.png
 ```
 
-At 1280 × 800, detail mode renders 640 × 400; classic mode renders 320 × 200. The integer shrink factor is `ceil(display_height / target_height)`. Height stays at or below the target; width follows the display aspect. For example classic mode measures 320 × 180 at 1920 × 1080 and 420 × 180 at 2520 × 1080. Dimensions can differ by less than one internal pixel due to integer rounding. Increasing desktop resolution does not force the world to render at desktop resolution. Non-divisible window dimensions may yield a one-pixel difference in scaled pixel widths.
+`--psx-jitter`, `--psx-affine` and `--render-height` override presentation settings. Screenshot animation uses a fixed 1/60 step for reproducibility; normal play uses elapsed time, while enemy ATB advances only on simulation actions.
 
-The master UI uses its own centered 1280 × 800 safe area. Godot renders its text and vector controls at the window resolution. World-to-UI markers convert from internal camera coordinates to the parent UI coordinates. Input goes directly to the simulation; neither resolution nor jitter quantizes movement, collision or camera transforms.
-
-## Material controls
-
-Assign `psx_material.gdshader` to a ShaderMaterial. Bind `albedo_texture` and enable `use_texture`, or set `albedo_color`. `use_vertex_color` supports merged meshes and MultiMesh tinting. The current app converts its shared StandardMaterial3D source descriptions to cached shader materials; active 3D assets use the PSX shader rather than PBR lighting.
-
-| Parameter | Purpose / default |
-| --- | --- |
-| `snap_resolution` | Internal viewport dimensions, synchronized on resize |
-| `jitter_strength` | 0 disables snapping; 1 fully snaps final clip-space XY; default 0.65 |
-| `affine_strength` | 0 perspective-correct; 1 affine; default 1 |
-| `vertex_lit` | Basic ambient, directional and up to five local lights; false is unshaded |
-| `alpha_cutoff` | Cutout textures; opaque shader avoids ALPHA entirely |
-| `emission_color/strength` | Torches, crystals and motes |
-| `fog_start/end` | Black distance fade, default 21 / 42 world units |
-
-The UV×clip-W varying divided by its interpolated W cancels perspective correction. It needs a perspective camera to produce visible warping; orthographic projection has constant W. Screen snapping changes only `POSITION`, after model/view transforms. Normals provide vertex lighting, without specular highlights or tangent-space PBR normal mapping. A cached transparent shader variant handles the portal/effects. Character vertex-color baking accounts for the Compatibility backend's sRGB output.
-
-## Post-process controls
-
-The ColorRect covers the internal viewport. `render_resolution` matches its dimensions. The shader reads screen-pixel centers with nearest sampling, applies a 4 × 4 Bayer matrix and quantizes to RGB555 (32 values per channel) or RGB565 (64 green values). `rgb565` selects the latter. `dither_strength` defaults to 0.7, `scanline_strength` to 0.025, and `vignette_strength` to 0.12. Set the last two to zero for a clean quantized image. These are a stylized approximation, not cycle-accurate PlayStation hardware emulation.
-
-F1 toggles the viewport detail level. Command-line options `--render-height`, `--psx-jitter` and `--psx-affine` make comparisons reproducible. Screenshot animation advances with a fixed 1/60 presentation step; normal play uses real elapsed time. Enemy ATB still advances only on simulation actions.
-
-## Verification
-
-`build.sh` checks the live HUD's viewport ancestry, independent world resolution, 4:3/16:9/21:9 resizing, mesh winding, limb orientation, restored-state effects, particle gravity, texture/material sharing and safe torch placement over 150 maps.
-
-With a display, `shader_verification.gd` renders an oblique checker plane through the actual shaders. Affine mapping changes 10,775 pixels; full snapping changes 457 pixels in the 256 × 192 probe. Fractional camera translation changes the snapped output without modifying model transforms. The probe also checks baked color equivalence, 5/6-bit quantization and the four-pixel repeating Bayer pattern. Its images and JSON report are saved under `artifacts/`.
-
-The 60+ FPS target needs a hardware-GPU benchmark. This host currently uses Mesa llvmpipe software rendering and runs well below 60 FPS. See `VALIDATION.md`; shader correctness is verified independently of that performance target.
+Renderer checks cover the real supplied alpha channels, original artwork proportions, ground anchors, continuous floor, complete wall coverage, precise transforms, caches, effects and aspect ratios. The actual GPU checks compare affine/snapped output and verify palette/dither behavior. The full local build and images are documented in VALIDATION.md.

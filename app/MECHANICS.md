@@ -1,6 +1,6 @@
 # Chocobo Dungeon prototype mechanics
 
-This is a Godot prototype with authored geometry. Source inventory records 15 ISO9660 entries, including boot executable SLUS_008.14;1. Disc and PS-X EXE headers were inspected read-only, and ALLBIN was scanned for conventional texture containers; no gameplay formulas were recovered. Cd3.zip now supplies visual references and a parallel prototype handoff. Neither those images nor that prototype establish original numeric mechanics.
+This is a Godot prototype with authored cave geometry and supplied character artwork/texture crops from the Cursor presentation archive and Update.zip. These presentation changes do not change simulation rules. Source inventory records 15 ISO9660 entries, including boot executable SLUS_008.14;1. Disc and PS-X EXE headers were inspected read-only, and ALLBIN was scanned for conventional texture containers; no gameplay formulas were recovered. Reference images and parallel prototypes do not establish original numeric mechanics.
 
 ## Documented rule
 Source: ../supplied-material/mechanics-reference.md, supplied summary of Square's original manual printed page 12. Enemy ATB stops during idle; player movement, attacks and item use advance it; a full bar gives the enemy an action. Relative speed matters in the documented game, but its formula is unknown. This slice uses one enemy speed.
@@ -33,3 +33,5 @@ Self-test: sh run.sh --headless -- --self-test artifacts/self-test.json.
 Screenshot: sh run.sh -- --screenshot artifacts/prototype.png, using the installed ARM Godot. Rendering needs a graphics display; headless Godot alone cannot produce a rendered frame.
 
 The supplied screenshots are useful qualitative visual references. Test success demonstrates this prototype's rules, not original-game fidelity. Exact timing, speeds, original formulas, map generation, companion semantics and transition behavior remain unknown. Equipment, town, story, gameplay feather abilities and identification are outside this slice. Rendering and presentation animation never advance enemy ATB.
+
+The classic HUD reads actual floor, HP and Energy values. `Lv1` is an estimated display placeholder until an XP/level system exists. Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.

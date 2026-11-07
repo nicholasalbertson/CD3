@@ -6,10 +6,15 @@ uniform vec2 snap_resolution = vec2(320.0, 200.0);
 uniform float jitter_strength : hint_range(0.0, 1.0) = 0.65;
 uniform float affine_strength : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D albedo_texture : source_color, hint_default_white, filter_nearest, repeat_enable;
+uniform sampler2D top_texture : source_color, hint_default_white, filter_nearest, repeat_enable;
+uniform bool use_top_texture = false;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform bool use_texture = false;
 uniform bool use_vertex_color = false;
 uniform bool vertex_lit = true;
+// Upright artwork is anchored at its model origin, facing the camera in view space.
+uniform bool billboard = false;
+uniform bool flip_h = false;
 uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.05;
 // These are linear lighting intensities, rather than sRGB paint colors.
 uniform vec3 ambient_color = vec3(0.32, 0.37, 0.46);
@@ -26,9 +31,14 @@ varying vec3 affine_uv_w;
 varying vec3 vertex_illumination;
 varying vec3 vertex_tint;
 varying float view_distance;
+varying float top_surface;
 
 void vertex() {
 	vec4 view_position = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (billboard) {
+		view_position = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+		view_position.xy += VERTEX.xy * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	}
 	vec4 clip_position = PROJECTION_MATRIX * view_position;
 	float safe_w = max(abs(clip_position.w), 0.00001);
 	vec2 ndc = clip_position.xy / safe_w;
@@ -44,6 +54,7 @@ void vertex() {
 	vertex_tint = use_vertex_color ? COLOR.rgb : vec3(1.0);
 	view_distance = length(view_position.xyz);
 	vec3 normal_world = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	top_surface = abs(NORMAL.y) > 0.7 ? 1.0 : 0.0;
 	float diffuse = max(dot(normal_world, normalize(light_direction)), 0.0);
 	vec3 illumination = ambient_color + key_color * diffuse;
 	vec3 world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -61,7 +72,9 @@ void vertex() {
 void fragment() {
 	vec2 affine_uv = affine_uv_w.xy / max(affine_uv_w.z, 0.00001);
 	vec2 uv = mix(UV, affine_uv, affine_strength);
+	if (flip_h) { uv.x = 1.0 - uv.x; }
 	vec4 texel = use_texture ? texture(albedo_texture, uv) : vec4(1.0);
+	if (use_top_texture && top_surface > 0.5) { texel = texture(top_texture, uv); }
 	if (texel.a * albedo_color.a < alpha_cutoff) { discard; }
 	vec3 color = texel.rgb * albedo_color.rgb * vertex_tint * vertex_illumination;
 	color += emission_color * emission_strength;

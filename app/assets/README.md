@@ -1,14 +1,18 @@
-# Authored asset library
+# Active presentation assets
 
-This layout follows the useful parts of Cd3.zip's handoff. The archive's asset directories contained only placeholder READMEs; it did not supply finished character models or tile textures.
+The active renderer is `reference_world.gd`. It loads explicit paths, never the first image in a folder:
 
-The live world loads the actual authored PNGs in `tiles/mysterious_dungeon/`, `tiles/crystal_depths/` and `tiles/ember_sanctuary/`. Each contains 256 × 256 floor/wall albedo and normal maps. These were generated here with deterministic noise and grout relief, not extracted from a screenshot or disc. Current PSX materials use the albedo and vertex lighting; normal maps are available for other material styles.
+- `characters/chocobo/chocobo.png`: supplied 207 × 228 RGBA artwork.
+- `characters/mog/mog.png`: supplied 147 × 242 RGBA artwork.
+- `enemies/goblins/goblin.png`: supplied 130 × 197 RGBA artwork.
+- `tiles/mysterious_dungeon/floor.png`, `wall.png`: supplied screenshot crops.
 
-Regenerate after changing the authoring colors or texture algorithm:
+These PNGs are copied unchanged from the user's Cursor presentation archive. Unlike the older concept images in the repository, these character files have a real alpha channel. Quad proportions follow each image's dimensions, and bottom vertices anchor to the ground. No checkerboard removal, new painted frames or AI-generated art was used in this pass.
 
-```sh
-/config/Applications/Godot/Godot_v4.7.2-stable_linux.arm64 --headless --path . --script res://bake_tiles.gd
-/config/Applications/Godot/Godot_v4.7.2-stable_linux.arm64 --headless --path . --editor --import
-```
+`ASSETS_PROVENANCE.md` is the supplied provenance record. It identifies the Wiki image pages and screenshot crops; its source/license status is preserved. These are supplied game-art references, not newly authored character models or recovered disc meshes.
 
-Character geometry remains procedurally authored in `visual_world.gd`: `make_chocobo()`, `make_moogle()`, `make_goblin()`. The renderer merges colored surfaces per articulated part while retaining separate head, wing and foot transforms. The character folders document those entry points and replacement requirements. No Cid, Shiroma, bosses, summons or complete enemy-family assets are claimed.
+All three playable floors currently use the brown reference cave art. Earlier generated crystal/ember textures and normal maps remain as inactive source material. Current PSX materials use vertex lighting, without PBR normal mapping. The optional `bake_tiles.gd` authoring utility now writes into `assets/generated_tiles/` so it cannot overwrite the supplied active crops.
+
+The older geometric model builders remain in `visual_world.gd` as reusable helpers and a comparison baseline. Current character rendering does not use their limb nodes or dummy stand-ins.
+
+HUD/dialogue fonts are unmodified DejaVu Serif Bold and DejaVu Sans Mono. Their embedded copyright/license notices are preserved in `fonts/LICENSE.txt`.

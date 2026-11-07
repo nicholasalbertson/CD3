@@ -8,7 +8,8 @@ func _initialize() -> void:
 	var passed: bool = true
 	for floor_index in range(3):
 		world.current_floor = floor_index + 1
-		var folder = "res://assets/tiles/" + WorldArt.TILE_THEMES[floor_index]
+		# Keep generated experiments separate from the supplied reference artwork.
+		var folder = "res://assets/generated_tiles/" + WorldArt.TILE_THEMES[floor_index]
 		DirAccess.make_dir_recursive_absolute(folder)
 		for wall in [false, true]:
 			var paint: Color = WorldArt.WALL_COLORS[floor_index] if wall else WorldArt.FLOOR_COLORS[floor_index]

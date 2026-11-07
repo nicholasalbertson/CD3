@@ -1,21 +1,22 @@
 {
-  "affine": 1.0,
-  "average_fps_including_capture": 1.46127618119825,
+  "affine": 0.65,
+  "average_fps_including_capture": 8.25877494838266,
   "capture_frames": 12,
-  "draw_calls": 202.0,
-  "elapsed_ms": 8212,
+  "dialogue": false,
+  "draw_calls": 23.0,
+  "elapsed_ms": 1453,
   "engine": "4.7.2-stable (official)",
   "floor": 1,
   "image": "prototype.png",
   "internal_resolution": [
     640,
-    400
+    360
   ],
-  "jitter": 0.65,
-  "last_fps_sample": 4.0,
+  "jitter": 0.35,
+  "last_fps_sample": 9.0,
   "output_resolution": [
     1280,
-    800
+    720
   ],
   "seed": 42
 }

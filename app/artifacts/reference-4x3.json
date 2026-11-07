@@ -1,0 +1,22 @@
+{
+  "affine": 0.65,
+  "average_fps_including_capture": 13.215859030837,
+  "capture_frames": 12,
+  "dialogue": true,
+  "draw_calls": 33.0,
+  "elapsed_ms": 908,
+  "engine": "4.7.2-stable (official)",
+  "floor": 1,
+  "image": "reference-4x3.png",
+  "internal_resolution": [
+    426,
+    320
+  ],
+  "jitter": 0.35,
+  "last_fps_sample": 10.0,
+  "output_resolution": [
+    960,
+    720
+  ],
+  "seed": 42
+}

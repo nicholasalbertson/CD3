@@ -1,11 +1,11 @@
 # Credits and provenance
 
-Application code, shaders, interface, procedural stone textures and geometric character/environment models were authored for this project. Character designs reference Chocobo's Dungeon 2; names and designs belong to their respective owners. No original game executable, disc image, BIOS, extracted model, extracted texture, music or screenshot is bundled in the playable app. This is a fan reconstruction prototype, not an official release.
+The active Chocobo, Mog and goblin character PNGs and brown cave texture crops were supplied in `CD3-cursor-cd2-presentation-assets-b5e0.zip` and repeated in `Update.zip`. They are copied unchanged. Their supplied provenance, source image URLs, processing descriptions and usage status are preserved in `assets/ASSETS_PROVENANCE.md`. Square Enix and the respective rights holders own the original game art. This is a fan development/research prototype, not an official release.
 
-The user supplied the source-disc ZIP/BIN/CUE, `Hybrid PSX-Style Game Architecture.txt` and `Cd3.zip`. Read-only disc structure reports are under `../supplied-material/source-inspection/`. A separate source study found only one conventional TIM texture candidate in ALLBIN; no usable character/environment asset set was recovered. Cd3's screenshots and handoff are preserved in `../reference/cd3-integration.md`; its asset folders contained placeholders. Source originals were not changed.
+Application code, shader integration, cave geometry, the classic HUD/dialogue layout and fallback geometric models were authored for this project. No original executable, disc image, ROM, BIOS or music is included in the playable app. Supplied character artwork is not a recovered rigged model or animation set.
 
-Earlier visual comparison reference: https://assets.st-note.com/img/1767789612-7OoIKkrSRpd1qcjwn20YuE3g.png . Additional supplied gameplay references are in `../attachments/`. They informed the yellow bird, pale companion, blue enemy and gray stone direction. A visual reference does not establish original numerical mechanics or full fidelity.
+The user's three latest gameplay photos are under `../reference/photos/`. The presentation archive and `Update.zip` are preserved locally outside the app. `../reference/visual-match.md` records the integration and verification. Earlier source-disc reports remain in `../supplied-material/source-inspection/`; no original gameplay formulas were recovered.
 
-The action-dependent enemy ATB rule is documented in Square's original manual, printed page 12, summarized in `../supplied-material/mechanics-reference.md`. All numeric balance values remain estimates.
+Godot Engine: MIT license, https://godotengine.org/license/ . The bundled unmodified DejaVu Serif Bold and DejaVu Sans Mono font notices were extracted from the fonts' embedded metadata and preserved in `assets/fonts/LICENSE.txt`.
 
-Godot Engine: MIT license, https://godotengine.org/license/ . Bundled fallback font notices: https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt .
+All numeric mechanics remain estimated, as documented in MECHANICS.md and mechanics.json. The qualitative action-dependent ATB rule is sourced in `../supplied-material/mechanics-reference.md`.

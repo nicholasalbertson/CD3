@@ -1,5 +1,3 @@
-# Goblin family
+# Goblin
 
-Active base model: `visual_world.gd::make_goblin()`. Blue body, red eyes, cloth/belt and club. One base enemy is playable. Higher tiers and palette swaps remain unimplemented.
-
-Current estimated simulation values: HP 12, damage 3, threshold 100. The authoritative values and provenance remain in simulation.gd and mechanics.json. Reference screenshots show visual variants, but do not establish numerical balance or speed.
+Active asset: supplied `goblin.png`, the red-capped character artwork in the Cursor presentation archive. It replaces the earlier authored blue model in the active presentation. One enemy remains playable; its estimated HP/damage/ATB values are unchanged in simulation.gd and mechanics.json. The artwork is one pose, not a complete directional animation set. See `../../ASSETS_PROVENANCE.md`.

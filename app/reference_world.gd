@@ -1,0 +1,231 @@
+extends "res://visual_world.gd"
+## Supplied CD2 artwork and brown cave surfaces. All simulation remains in simulation.gd.
+## World dimensions and camera choices are presentation estimates from the references.
+const CAMERA_OFFSET = Vector3(0.5, 10.5, 8.8)
+var artwork: Dictionary = {}
+var artwork_materials: Array[ShaderMaterial] = []
+var wall_cells_covered: int = 0
+var wall_segments: int = 0
+var cave_width: float = 0.0
+
+func setup(sim) -> void:
+	super.setup(sim)
+	camera.fov = 42.0
+	sync(sim, true)
+
+func make_character(key: String, path: String, height: float, shadow_size: float) -> Node3D:
+	var root = Node3D.new()
+	root.name = key
+	shadow(root, shadow_size)
+	var texture: Texture2D = load(path)
+	var quad = QuadMesh.new()
+	quad.size = Vector2(height * texture.get_width() / texture.get_height(), height)
+	# Bottom vertices sit above ground, independent of camera pitch and animation.
+	quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
+	var mat = ShaderMaterial.new()
+	mat.shader = PSX_SHADER
+	mat.set_shader_parameter("albedo_texture", texture)
+	mat.set_shader_parameter("use_texture", true)
+	mat.set_shader_parameter("vertex_lit", false)
+	mat.set_shader_parameter("billboard", true)
+	mat.set_shader_parameter("affine_strength", 0.0)
+	mat.set_shader_parameter("jitter_strength", 0.2)
+	mat.set_shader_parameter("alpha_cutoff", 0.12)
+	mat.set_shader_parameter("fog_start", 1000.0)
+	mat.set_shader_parameter("fog_end", 2000.0)
+	var sprite = instance(root, quad, Vector3.ZERO, mat)
+	sprite.name = "Artwork"
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	artwork[key] = sprite
+	artwork_materials.append(mat)
+	return root
+
+func make_chocobo() -> Node3D:
+	return make_character("Chocobo", "res://assets/characters/chocobo/chocobo.png", 1.85, 1.05)
+
+func make_moogle() -> Node3D:
+	return make_character("Mog", "res://assets/characters/mog/mog.png", 1.55, 0.8)
+
+func make_goblin() -> Node3D:
+	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9)
+
+func stone_material(_base: Color, wall: bool) -> StandardMaterial3D:
+	var key = "%d|%s" % [current_floor, wall]
+	if stone_cache.has(key):
+		return stone_cache[key]
+	var mat = StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor"))
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	stone_cache[key] = mat
+	return mat
+
+func build_floor(sim) -> void:
+	clear_effects()
+	current_floor = sim.floor_number
+	current_seed = sim.run_seed
+	cave_width = (sim.SIZE.x - 1) * TILE
+	if is_instance_valid(scenery):
+		remove_child(scenery)
+		scenery.queue_free()
+	flames.clear()
+	lights.clear()
+	motes.clear()
+	scenery = Node3D.new()
+	scenery.name = "BrownCave"
+	add_child(scenery)
+	tile_material = stone_material(Color.WHITE, false)
+	wall_material = stone_material(Color.WHITE, true)
+	var plane = PlaneMesh.new()
+	plane.size = Vector2.ONE * (TILE + 0.006)
+	var tiles = MultiMesh.new()
+	tiles.transform_format = MultiMesh.TRANSFORM_3D
+	tiles.mesh = plane
+	tiles.instance_count = sim.SIZE.x * sim.SIZE.y
+	floor_batch = MultiMeshInstance3D.new()
+	floor_batch.name = "ContinuousFloor"
+	floor_batch.multimesh = tiles
+	floor_batch.material_override = tile_material
+	scenery.add_child(floor_batch)
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			var cell = Vector2i(x, y)
+			var pos = world_position(cell)
+			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos))
+	build_cave_walls(sim)
+	make_portal(world_position(sim.stairs))
+	bottle = make_bottle()
+	scenery.add_child(bottle)
+	bottle.position = world_position(sim.item)
+	batch_static_scenery()
+	apply_psx_materials(self)
+	for mat in psx_material_cache.values():
+		mat.set_shader_parameter("ambient_color", Vector3(0.25, 0.24, 0.23))
+		mat.set_shader_parameter("key_color", Vector3(0.64, 0.61, 0.57))
+		mat.set_shader_parameter("light_direction", Vector3(0.1, 0.85, 0.5))
+		mat.set_shader_parameter("point_light_count", 0)
+		mat.set_shader_parameter("fog_start", 14.0)
+		mat.set_shader_parameter("fog_end", 32.0)
+	var cave_material: ShaderMaterial = retro_material(wall_material)
+	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
+	cave_material.set_shader_parameter("use_top_texture", true)
+
+func build_cave_walls(sim) -> void:
+	# Merge occupied rectangles so a continuous cave edge does not become a row
+	# of round pillars. Every blocked cell still has visible wall geometry.
+	var covered: Dictionary = {}
+	wall_segments = 0
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			var cell = Vector2i(x, y)
+			if not sim.is_wall(cell) or covered.has(cell): continue
+			var width: int = 1
+			while x + width < sim.SIZE.x and sim.is_wall(Vector2i(x + width, y)) and not covered.has(Vector2i(x + width, y)):
+				width += 1
+			var rows: int = 1
+			var extend: bool = y < sim.SIZE.y - 1
+			while extend and y + rows < sim.SIZE.y - 1:
+				for dx in range(width):
+					var next = Vector2i(x + dx, y + rows)
+					if not sim.is_wall(next) or covered.has(next):
+						extend = false
+						break
+				if extend: rows += 1
+			for dy in range(rows):
+				for dx in range(width): covered[Vector2i(x + dx, y + dy)] = true
+			var height: float = 0.58 if y == sim.SIZE.y - 1 else 1.65
+			var dimensions = Vector3(width * TILE + 0.03, height, rows * TILE + 0.03)
+			var center = Vector3((x + (width - 1) * 0.5) * TILE, height * 0.5 - 0.02, (y + (rows - 1) * 0.5) * TILE)
+			instance(scenery, cave_wall_mesh(dimensions), center, wall_material)
+			wall_segments += 1
+	wall_cells_covered = covered.size()
+
+func cave_wall_mesh(dimensions: Vector3) -> ArrayMesh:
+	var key = "cave_wall_" + str(dimensions)
+	if mesh_cache.has(key): return mesh_cache[key]
+	var source: ArrayMesh = bevel_mesh(dimensions, 0.28)
+	var arrays = source.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs = PackedVector2Array()
+	for i in range(points.size()):
+		var p: Vector3 = points[i]
+		var normal: Vector3 = normals[i]
+		if absf(normal.y) > 0.7:
+			uvs.append(Vector2(p.x / TILE, p.z / TILE))
+		elif absf(normal.x) > 0.7:
+			uvs.append(Vector2(p.z / TILE, 0.5 - p.y / dimensions.y))
+		else:
+			uvs.append(Vector2(p.x / TILE, 0.5 - p.y / dimensions.y))
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh_cache[key] = mesh
+	return mesh
+
+func camera_focus(position_value: Vector3) -> Vector3:
+	var viewport_size = get_viewport().get_visible_rect().size
+	var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
+	var half_width: float = CAMERA_OFFSET.length() * tan(deg_to_rad(camera.fov) * 0.5) * aspect
+	var left_limit: float = maxf(TILE * 2.5, half_width - TILE * 1.1)
+	var right_limit: float = cave_width - left_limit
+	var x: float = clampf(position_value.x, left_limit, right_limit) if left_limit < right_limit else cave_width * 0.5
+	return Vector3(x, 0, clampf(position_value.z - 0.45, TILE * 2.5, TILE * 7.5))
+
+func make_portal(pos: Vector3) -> void:
+	var root = Node3D.new()
+	root.name = "StoneStairs"
+	root.position = pos
+	scenery.add_child(root)
+	for i in range(4):
+		block(root, Vector3(0, 0.04 + i * 0.045, 0.36 - i * 0.22), Vector3(0.92, 0.08, 0.28), wall_material, 0.025)
+
+func sync(sim, instant: bool = false) -> void:
+	var rebuilt: bool = current_floor != sim.floor_number or current_seed != sim.run_seed
+	super.sync(sim, instant)
+	if instant or rebuilt:
+		focus = camera_focus(hero_target)
+		camera.position = focus + CAMERA_OFFSET
+		camera.look_at(focus)
+	if sim.facing.x != 0:
+		artwork.Chocobo.material_override.set_shader_parameter("flip_h", sim.facing.x > 0)
+
+func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
+	super.set_retro_options(resolution, jitter, affine)
+	for mat in artwork_materials:
+		mat.set_shader_parameter("snap_resolution", resolution)
+		mat.set_shader_parameter("jitter_strength", jitter * 0.35)
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(hero):
+		return
+	if preview_mode:
+		delta = 1.0 / 60.0
+	clock += delta
+	var moving: float = clampf(hero.position.distance_to(hero_target), 0.0, 1.0)
+	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
+	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
+	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	strike = maxf(0.0, strike - delta * 4.0)
+	squash = maxf(0.0, squash - delta * 5.0)
+	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
+	artwork.Chocobo.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
+	artwork.Mog.position.y = absf(sin(clock * 2.8)) * 0.015
+	artwork.Goblin.position.y = absf(sin(clock * 2.0)) * 0.01
+	var wanted_focus = camera_focus(hero.position)
+	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))
+	camera.position = focus + CAMERA_OFFSET
+	for i in range(effects.size() - 1, -1, -1):
+		var effect = effects[i]
+		effect.life -= delta
+		if effect.life <= 0:
+			effect.node.queue_free()
+			effects.remove_at(i)
+		else:
+			var velocity: Vector3 = effect.velocity
+			velocity.y -= delta * 3.2
+			effect.velocity = velocity
+			effect.node.position += velocity * delta
+			effect.node.scale = Vector3.ONE * maxf(0.05, effect.life / 0.65)
+
+func enemy_screen_position() -> Vector2:
+	return camera.unproject_position(goblin.position + Vector3(0, 1.9, 0))

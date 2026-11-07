@@ -1,3 +1,3 @@
 # Mog
 
-Active authored model: `visual_world.gd::make_moogle()`. Cd3 references IMG_9092, IMG_9716 and IMG_9721 informed the short ears, pale body, red scarf/wings and golden pom. Its movement follows the authoritative companion position; idle bobbing does not advance ATB.
+Active asset: supplied `mog.png`, copied unchanged from the Cursor presentation archive. The quad preserves its image proportions and real transparency. A small idle bob never moves the feet below the floor or advances enemy ATB. Tab opens the blue Mog controls panel. This is a presentation interaction, not an original story/dialogue system.
