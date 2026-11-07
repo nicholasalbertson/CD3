@@ -1,0 +1,9 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+ASSET_PRIMARY: res://assets/characters/chocobo/chocobo.png
+ASSET_PRIMARY: res://assets/characters/mog/mog.png
+ASSET_PRIMARY: res://assets/enemies/goblins/goblin.png
+SELF_TEST_RESULTS: {"act":{"performed":true},"collision":{"blocked":true},"floor_transition":{"advanced":true},"hud":{"has_hp":true},"idle":{"atb_unchanged":true},"item":{"healed":true},"move":{"atb_advanced":true,"success":true}}
+
+# Headless dummy renderer prints mesh_get_surface_count/"Parameter m is null" noise after quit.
+# Those are teardown warnings from --display-driver headless, not assertion failures.
+# Screenshot capture used xvfb + opengl3; see screenshot_godot.log and rendered/godot_scene.png.

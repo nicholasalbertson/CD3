@@ -1,0 +1,9 @@
+Godot Engine v4.3.stable.official.77dcf97d8 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.4 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+ASSET_PRIMARY: res://assets/characters/chocobo/chocobo.png
+ASSET_PRIMARY: res://assets/characters/mog/mog.png
+ASSET_PRIMARY: res://assets/enemies/goblins/goblin.png
+SCREENSHOT_SAVED: /workspace/artifacts/rendered/godot_scene.png err=0

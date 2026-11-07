@@ -1,0 +1,13 @@
+characters/chocobo/chocobo.png: (207, 228) RGBA png=True has_alpha=True transparent_px=23357
+characters/mog/mog.png: (152, 251) RGBA png=True has_alpha=True transparent_px=15384
+characters/cid/cid.png: (162, 240) RGBA png=True has_alpha=True transparent_px=15636
+characters/shiroma/shiroma.png: (89, 73) RGBA png=True has_alpha=True transparent_px=3868
+enemies/goblins/goblin.png: (132, 200) RGBA png=True has_alpha=True transparent_px=9389
+enemies/bombs/bomb.png: (245, 176) RGBA png=True has_alpha=True transparent_px=20231
+enemies/skeletons/skeleton.png: (212, 224) RGBA png=True has_alpha=True transparent_px=24275
+enemies/tonberries/tonberry.png: (239, 187) RGBA png=True has_alpha=True transparent_px=17093
+enemies/malboros/malboro.png: (201, 202) RGBA png=True has_alpha=True transparent_px=9631
+enemies/behemoths/behemoth.png: (218, 223) RGBA png=True has_alpha=True transparent_px=19575
+tiles/mysterious_dungeon/floor.png: (256, 256) RGB png=True has_alpha=False transparent_px=0
+tiles/mysterious_dungeon/wall.png: (256, 128) RGB png=True has_alpha=False transparent_px=0
+PNG_VALIDATE PASS
