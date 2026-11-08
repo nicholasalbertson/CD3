@@ -27,6 +27,9 @@ The character PNGs and cave crops are copied unchanged from `CD3-cursor-cd2-pres
 - [Renderer setup](app/HYBRID-RENDERING.md)
 - [Validation and performance](app/VALIDATION.md)
 - [Estimated gameplay mechanics](app/MECHANICS.md)
+- [Curated 41-item upgrade roadmap](reference/CD3-UPGRADE-ROADMAP.md)
+- [Machine-readable upgrade backlog](reference/cd3-upgrade-backlog.json)
+- [PSX reverse-engineering evidence ledger](reference/PSX-RESEARCH-EVIDENCE.md)
 
 ![Mog panel](app/artifacts/reference-dialogue.png)
 
