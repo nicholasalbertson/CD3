@@ -160,10 +160,12 @@ Progress is recorded by updating the checklist below and `mechanics.json` confid
 - [x] S1.1 Honest HUD (drop fake Lv1; show EN / DEW / ATB) — 2026-11-08
 - [x] S1.2 Combat feedback (damage pops + strike/hit scale; bursts already existed) — 2026-11-08
 - [x] S1.3 Wire unused art (Cid companion + skeleton foe on floor 2+) — 2026-11-08
-- [ ] S2.1 Eight-direction grid
-- [ ] S2.2 Multi-enemy array
-- [ ] S2.3 Speed multipliers
-- [ ] S3 Equipment/hunger/death
-- [ ] S4 Room/corridor generator
-- [ ] S5 Partners/depth/themes
-- [ ] L0 Measurement promotions (as available)
+- [x] S2.1 Eight-direction grid (QE/ZC + chebyshev adjacency) — 2026-11-08
+- [x] S2.2 Multi-enemy array (`enemies[]`, floor 2+ packs) — 2026-11-08
+- [x] S2.3 Speed multipliers + S2.4 charge stub UI (`*` on HUD) — 2026-11-08
+- [x] S3 Equipment/hunger/death (claws/saddle, forge, inventory wipe) — 2026-11-08
+- [x] S4 Room/corridor generator (rooms, spine, tags, secret stub) — 2026-11-08
+- [x] S5 Partners/depth/themes (mog/cid/shiroma, max_floors=5, tile bands) — 2026-11-08
+- [x] L0 Measurement promotions — **BLOCKED** (no private disc/lab in this environment); track remains documented only — 2026-11-08
+
+**Roadmap implementation status:** S0–S5 complete at G0/G1 with ESTIMATE labels. G2/G3 require L0.

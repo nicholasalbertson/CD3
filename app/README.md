@@ -7,8 +7,8 @@ The current presentation uses the transparent Chocobo, Mog and goblin PNGs and t
 Open `project.godot` in **Godot 4.3+** (CI/dev often use 4.3 or 4.7.2), or run `sh run.sh`.
 See `UPGRADE_ROADMAP.md` for the sequenced upgrade plan.
 
-- WASD / arrows: move. Shift + direction: face. Space: strike.
-- H: heal. Period: wait. E / Enter: descend while on stairs.
+- WASD / arrows / QE/ZC: 8-direction move. Shift + direction: face. Space: strike.
+- H: heal. Period: wait. G / Enter: descend on stairs. F: forge on stove. P: cycle partner.
 - R: retry. N: change seed. Scroll: zoom.
 - Tab / the Mog button: controls in a blue dialogue panel. M: map.
 - F1: classic/detail world rendering. Text and dialogue remain sharp.

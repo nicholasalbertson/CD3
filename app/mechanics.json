@@ -130,10 +130,10 @@
       "group": "prototype",
       "id": "floors",
       "name": "floors",
-      "reason": "Small first playable balance; no recovered formula.",
+      "reason": "S5 depth expansion; still unmeasured vs original.",
       "source": "estimated",
       "unit": "floors",
-      "value": 3
+      "value": 5
     },
     {
       "confidence": "prototype choice, unmeasured",
@@ -326,6 +326,12 @@
   },
   "verified_rules": [
     "Software rendering sustains 60 FPS when capped on the measured llvmpipe path",
-    "Billboards use 4-direction idle/walk animation driven by facing and movement"
-  ]
+    "Billboards use 4-direction idle/walk animation driven by facing and movement",
+    "Self-test covers 8-dir, multi-enemy speed, forge, partner cycle, room connectivity (ESTIMATE rules)"
+  ],
+  "roadmap": {
+    "s0_s5": "implemented",
+    "l0_measurement_lab": "blocked_no_disc_in_environment",
+    "confidence": "G0_G1_ESTIMATE"
+  }
 }

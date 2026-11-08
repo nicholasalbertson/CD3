@@ -11,6 +11,8 @@ var anim_moving: Dictionary = {"Chocobo": false, "Mog": false, "Goblin": false}
 var wall_cells_covered: int = 0
 var wall_segments: int = 0
 var cave_width: float = 0.0
+var extra_foes: Array = [] ## Node3D billboards for enemies[1..]
+var extra_foe_targets: Array = [] ## Vector3
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -111,13 +113,50 @@ func _retarget_billboard(key: String, path: String, stem: String, height: float)
 	artwork[key].material_override.set_shader_parameter("albedo_texture", texture)
 
 func _apply_floor_roster(sim) -> void:
-	# ESTIMATE presentation roster: deeper floors surface unused authentic primaries.
-	if sim.floor_number >= 2:
-		_retarget_billboard("Mog", "res://assets/characters/cid/cid.png", "cid", 1.7)
-		_retarget_billboard("Goblin", "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
-	else:
-		_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
-		_retarget_billboard("Goblin", "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
+	# S5 partner art + enemy kinds from sim (ESTIMATE presentation).
+	match str(sim.partner_id):
+		"cid":
+			_retarget_billboard("Mog", "res://assets/characters/cid/cid.png", "cid", 1.7)
+		"shiroma":
+			if ResourceLoader.exists("res://assets/characters/shiroma/shiroma.png"):
+				_retarget_billboard("Mog", "res://assets/characters/shiroma/shiroma.png", "shiroma", 1.6)
+			else:
+				_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+		_:
+			_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+	var pe: Dictionary = sim.primary_enemy() if sim.has_method("primary_enemy") else {}
+	var kind := str(pe.get("kind", "goblin"))
+	match kind:
+		"skeleton":
+			_retarget_billboard("Goblin", "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
+		"bomb":
+			_retarget_billboard("Goblin", "res://assets/enemies/bombs/bomb.png", "bomb", 1.6)
+		_:
+			_retarget_billboard("Goblin", "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
+	_ensure_extra_foes(sim)
+
+func _ensure_extra_foes(sim) -> void:
+	while extra_foes.size() < maxi(0, sim.enemies.size() - 1):
+		var idx := extra_foes.size() + 1
+		var node: Node3D = make_character("Foe%d" % idx, "res://assets/enemies/goblins/goblin.png", 1.7, 0.8, "goblin")
+		actors.add_child(node)
+		extra_foes.append(node)
+		extra_foe_targets.append(node.position)
+		anim_facing["Foe%d" % idx] = Vector2i(0, 1)
+		anim_moving["Foe%d" % idx] = false
+	for i in range(extra_foes.size()):
+		var alive: bool = i + 1 < sim.enemies.size() and int(sim.enemies[i + 1].hp) > 0
+		extra_foes[i].visible = alive
+		if alive:
+			var kind2 := str(sim.enemies[i + 1].kind)
+			var key := "Foe%d" % (i + 1)
+			match kind2:
+				"skeleton":
+					_retarget_billboard(key, "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
+				"bomb":
+					_retarget_billboard(key, "res://assets/enemies/bombs/bomb.png", "bomb", 1.6)
+				_:
+					_retarget_billboard(key, "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
 
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()
@@ -132,12 +171,18 @@ func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	add_child(label)
 	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
 
-func stone_material(_base: Color, wall: bool) -> StandardMaterial3D:
-	var key = "%d|%s" % [current_floor, wall]
+func stone_material(sim, wall: bool) -> StandardMaterial3D:
+	var theme := "mysterious_dungeon"
+	if sim != null and sim.has_method("theme_id"):
+		theme = sim.theme_id()
+	var key = "%s|%d|%s" % [theme, current_floor, wall]
 	if stone_cache.has(key):
 		return stone_cache[key]
+	var path := "res://assets/tiles/%s/%s.png" % [theme, "wall" if wall else "floor"]
+	if not ResourceLoader.exists(path):
+		path = "res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor")
 	var mat = StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor"))
+	mat.albedo_texture = load(path)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	stone_cache[key] = mat
 	return mat
@@ -154,10 +199,10 @@ func build_floor(sim) -> void:
 	lights.clear()
 	motes.clear()
 	scenery = Node3D.new()
-	scenery.name = "BrownCave"
+	scenery.name = "ThemedCave"
 	add_child(scenery)
-	tile_material = stone_material(Color.WHITE, false)
-	wall_material = stone_material(Color.WHITE, true)
+	tile_material = stone_material(sim, false)
+	wall_material = stone_material(sim, true)
 	var plane = PlaneMesh.new()
 	plane.size = Vector2.ONE * (TILE + 0.006)
 	var tiles = MultiMesh.new()
@@ -176,6 +221,12 @@ func build_floor(sim) -> void:
 			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos))
 	build_cave_walls(sim)
 	make_portal(world_position(sim.stairs))
+	if "stove" in sim and not sim.is_wall(sim.stove):
+		var stove_root := Node3D.new()
+		stove_root.name = "Stove"
+		stove_root.position = world_position(sim.stove)
+		scenery.add_child(stove_root)
+		block(stove_root, Vector3(0, 0.2, 0), Vector3(0.55, 0.4, 0.55), wall_material, 0.02)
 	bottle = make_bottle()
 	scenery.add_child(bottle)
 	bottle.position = world_position(sim.item)
@@ -299,6 +350,28 @@ func sync(sim, instant: bool = false) -> void:
 		else:
 			anim_facing["Goblin"].x = 0
 		anim_moving["Goblin"] = true
+	# Extra foes follow sim.enemies[1..]
+	for i in range(extra_foes.size()):
+		if i + 1 >= sim.enemies.size():
+			extra_foes[i].visible = false
+			continue
+		var er: Dictionary = sim.enemies[i + 1]
+		var alive2: bool = int(er.hp) > 0
+		extra_foes[i].visible = alive2
+		if not alive2:
+			continue
+		var tgt: Vector3 = world_position(er.pos)
+		if extra_foe_targets.size() <= i:
+			extra_foe_targets.append(tgt)
+		var prev_t: Vector3 = extra_foe_targets[i]
+		extra_foe_targets[i] = tgt
+		if instant or rebuilt:
+			extra_foes[i].position = tgt
+		var key2 := "Foe%d" % (i + 1)
+		if tgt.distance_to(prev_t) > 0.01:
+			var fd: Vector3 = tgt - prev_t
+			anim_facing[key2] = Vector2i(signi(fd.x), signi(fd.z))
+			anim_moving[key2] = true
 
 func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
 	super.set_retro_options(resolution, jitter, affine)
@@ -338,6 +411,11 @@ func _process(delta: float) -> void:
 	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
 	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
 	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	for i in range(extra_foes.size()):
+		if i < extra_foe_targets.size() and extra_foes[i].visible:
+			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
+			if extra_foes[i].position.distance_to(extra_foe_targets[i]) < 0.04:
+				anim_moving["Foe%d" % (i + 1)] = false
 	if hero.position.distance_to(hero_target) < 0.04:
 		anim_moving["Chocobo"] = false
 	if companion.position.distance_to(companion_target) < 0.04:
@@ -347,6 +425,8 @@ func _process(delta: float) -> void:
 	_apply_dir_frame("Chocobo", delta)
 	_apply_dir_frame("Mog", delta)
 	_apply_dir_frame("Goblin", delta)
+	for i in range(extra_foes.size()):
+		_apply_dir_frame("Foe%d" % (i + 1), delta)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
 	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving

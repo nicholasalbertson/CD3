@@ -206,10 +206,15 @@ func _on_touch_action(action: String, direction: Vector2i) -> void:
 			do_action(action, direction)
 
 func presentation_hud_text() -> String:
-	# Honest prototype HUD (UPGRADE_ROADMAP S1.1): no fake level until XP exists.
-	# Enemy ATB + dew counts are live sim values (numeric rules remain ESTIMATE).
-	return "%dF   HP %d/%d   EN %d   DEW %d   ATB %d/%d" % [
-		sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, Simulation.ATB_LIMIT
+	# Honest prototype HUD (S1.1 + S2.4/S3 gear). Numeric rules remain ESTIMATE.
+	sim._push_legacy()
+	var charge := ""
+	var pe: Dictionary = sim.primary_enemy()
+	if not pe.is_empty() and str(pe.get("state", "")) == "charge":
+		charge = "*"
+	return "%dF/%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d SD%d  $%d" % [
+		sim.floor_number, sim.max_floors, sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles,
+		sim.enemy_atb, charge, sim.claw_durability, sim.saddle_durability, sim.money
 	]
 
 func toggle_dialogue() -> void:
@@ -273,10 +278,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_S, KEY_DOWN: direction = Vector2i.DOWN
 		KEY_A, KEY_LEFT: direction = Vector2i.LEFT
 		KEY_D, KEY_RIGHT: direction = Vector2i.RIGHT
+		KEY_Q: direction = Vector2i(-1, -1) ## NW diagonal (S2.1)
+		KEY_E: direction = Vector2i(1, -1) ## NE
+		KEY_Z: direction = Vector2i(-1, 1) ## SW
+		KEY_C: direction = Vector2i(1, 1) ## SE
 		KEY_SPACE: do_action("attack")
 		KEY_H: do_action("heal")
 		KEY_PERIOD: do_action("wait")
-		KEY_E, KEY_ENTER: do_action("stairs")
+		KEY_ENTER, KEY_G: do_action("stairs")
+		KEY_F: do_action("forge")
+		KEY_P: do_action("cycle_partner")
 		KEY_R: restart(false)
 		KEY_N: restart(true)
 		KEY_TAB: toggle_dialogue()
@@ -299,15 +310,15 @@ func refresh() -> void:
 	hud.text = presentation_hud_text()
 	dialogue_root.visible = dialogue_open
 	if touch_ui_wanted():
-		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK strike   HEAL   DOWN stairs   WAIT\nMAP · HELP · RETRY   Keyboard still works"
+		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN stairs · WAIT · forge on stove\nMAP · HELP · RETRY   P cycles partner"
 	else:
-		dialogue_text.text = "WASD / arrows: move   Space: strike   H: heal\nE: descend   R: retry   N: new seed   M: map\nShift + direction: face   F1: detail   Tab: close"
+		dialogue_text.text = "WASD/QE/ZC: 8-dir move   Space: strike   H: heal\nG/Enter: stairs   F: forge   P: partner   .: wait\nR retry · N seed · M map · Shift+dir face · Tab help"
 	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
 	log_label.visible = message_time > 0 and not dialogue_open
 	if sim.status == "won":
 		victory_label.text = "DUNGEON CLEARED\nRETRY or R · N for a new seed"
 	elif sim.status == "lost":
-		victory_label.text = "CHOCOBO HAS FALLEN\nRETRY or R to try again"
+		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
 	else:
 		victory_label.text = ""
 	art.sync(sim)
