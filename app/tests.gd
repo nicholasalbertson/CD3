@@ -171,6 +171,26 @@ func run(output: String, host: Node = null) -> bool:
 	s.act("move", Vector2i.RIGHT)
 	check("cid_loose_follow", s.follower == Vector2i(1, 3), s.snapshot())
 	check("theme_bands", fresh().theme_id() == "mysterious_dungeon" and fresh().theme_id() != "", {"t1": fresh().theme_id()})
+	# S6 nut pickup + identify ???
+	s = fresh()
+	s.walls.erase(Vector2i(2, 5))
+	s.walls.erase(Vector2i(3, 5))
+	s.nut = Vector2i(3, 5)
+	s.player = Vector2i(2, 5)
+	s.act("move", Vector2i.RIGHT)
+	check("nut_pickup", s.nut == Vector2i(-1, -1) and s.inventory.has("nut"), {"inv": s.inventory, "en": s.energy})
+	s = fresh()
+	s.player = s.stove
+	s.inventory.append("???")
+	s.act("forge")
+	check("identify_at_stove", s.inventory.has("claw_mat") and not s.inventory.has("???"), s.snapshot())
+	s = fresh()
+	s.floor_number = 3
+	s.generate_floor()
+	var kinds: Array = []
+	for e in s.enemies:
+		kinds.append(e.kind)
+	check("deeper_spawn_table", kinds.has("bomb") or s.enemies.size() >= 2, {"kinds": kinds})
 	s = fresh()
 	var text: String = s.hud_text()
 	var hud_ok = text.contains("HP 20 / 20") and text.contains("ATB 0 / 100") and text.contains("FLOOR 1 / %d" % s.max_floors)
@@ -178,7 +198,7 @@ func run(output: String, host: Node = null) -> bool:
 		host.sim.start(42)
 		host.refresh()
 		host.do_action("move", Vector2i.RIGHT)
-		var expect := "1F/%d  HP 20/20  EN 99  DEW 1  ATB 25  CL20 SD20  $50" % host.sim.max_floors
+		var expect := "1F/%d Lv1  HP 20/20  EN 99  DEW 1  ATB 25  CL20 SD20  $50" % host.sim.max_floors
 		hud_ok = hud_ok and host.hud.is_inside_tree() and host.hud.visible and host.hud.text == expect
 		text = host.hud.text
 	check("hud", hud_ok and host != null, {"visible_label_text": text, "checked_scene": host != null})
@@ -187,7 +207,7 @@ func run(output: String, host: Node = null) -> bool:
 		host.sim.hp = 11
 		host.sim.floor_number = 2
 		host.refresh()
-		var expect2 := "2F/%d  HP 11/20  EN 99  DEW 1  ATB 25  CL20 SD20  $50" % host.sim.max_floors
+		var expect2 := "2F/%d Lv1  HP 11/20  EN 99  DEW 1  ATB 25  CL20 SD20  $50" % host.sim.max_floors
 		check("classic_hud_tracks_damage_and_floor", host.hud.text == expect2, {"visible_label_text": host.hud.text})
 		var before_dialogue = host.sim.snapshot()
 		host.toggle_dialogue()

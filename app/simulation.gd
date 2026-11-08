@@ -26,9 +26,11 @@ var facing = Vector2i.RIGHT
 var stairs = Vector2i(10, 8)
 var item = Vector2i(4, 3)
 var stove = Vector2i(5, 5)
+var nut = Vector2i(-1, -1) ## S6 floor nut pickup
 var enemy = Vector2i(7, 3) ## legacy mirror of primary enemy
 var walls: Dictionary = {}
 var room_tags: Dictionary = {} ## cell -> corridor|junction|terminator|secret
+var secrets_known: Dictionary = {} ## revealed secret cells
 var hp: int = MAX_HP
 var energy: int = 100 ## hunger/energy ESTIMATE economy
 var bottles: int = 1
@@ -40,13 +42,15 @@ var status: String = "playing"
 var message: String = "Find the stair lantern. Your actions wake the hollow."
 var history: Array[String] = []
 var rng = RandomNumberGenerator.new()
+var xp: int = 0 ## S6 ESTIMATE progression stub
+var level: int = 1
 
 ## S2: multi-enemy records {pos, hp, atb, speed, state, kind, charge}
 var enemies: Array = []
 ## S3: gear / inventory / money (ESTIMATE)
 var claw_durability: int = CLAW_MAX
 var saddle_durability: int = SADDLE_MAX
-var inventory: Array = [] ## strings: "dew", "nut", "claw_mat"
+var inventory: Array = [] ## strings: "dew", "nut", "claw_mat", "???""
 var money: int = 50 ## ESTIMATE
 ## S5: partner identity
 var partner_id: String = "mog" ## mog|cid|shiroma
@@ -63,6 +67,9 @@ func start(seed_value: int = 42) -> void:
 	saddle_durability = SADDLE_MAX
 	inventory = []
 	money = 50
+	xp = 0
+	level = 1
+	secrets_known.clear()
 	status = "playing"
 	history.clear()
 	generate_floor()
@@ -192,16 +199,37 @@ func generate_floor() -> void:
 	enemies.clear()
 	enemies.append(_make_enemy(Vector2i(7, 3), "goblin", 1.0, false))
 	walls.erase(enemies[0].pos)
-	# S2.2/S2.3: extra foes on deeper floors (ESTIMATE spawn table).
+	# S2/S6 ESTIMATE spawn table — wires unused authentic enemy primaries by depth.
 	if floor_number >= 2:
 		var second := Vector2i(9, 3)
 		if second != player and second != follower and not is_wall(second):
 			enemies.append(_make_enemy(second, "skeleton", 1.5, true))
+	if floor_number >= 3:
+		var bomb_pos := Vector2i(6, 5)
+		walls.erase(bomb_pos)
+		if enemy_at(bomb_pos) < 0:
+			enemies.append(_make_enemy(bomb_pos, "bomb", 0.8, false))
 	if floor_number >= 4:
-		var third := Vector2i(6, 5)
-		walls.erase(third)
-		if enemy_at(third) < 0:
-			enemies.append(_make_enemy(third, "bomb", 0.8, false))
+		var ton_pos := Vector2i(8, 5)
+		walls.erase(ton_pos)
+		if enemy_at(ton_pos) < 0:
+			enemies.append(_make_enemy(ton_pos, "tonberry", 1.2, true))
+	if floor_number >= 5:
+		var boss_pos := Vector2i(10, 5)
+		walls.erase(boss_pos)
+		if enemy_at(boss_pos) < 0:
+			var boss_kind := "behemoth" if rng.randf() > 0.5 else "malboro"
+			var boss := _make_enemy(boss_pos, boss_kind, 1.1, true)
+			boss.hp = 24 ## ESTIMATE mini-boss HP
+			enemies.append(boss)
+	nut = Vector2i(3, 5)
+	walls.erase(nut)
+	if nut == item or nut == stove or nut == stairs:
+		nut = Vector2i(4, 5)
+		walls.erase(nut)
+	# Occasional unidentified junk ESTIMATE.
+	if floor_number >= 2 and rng.randf() < 0.55 and inventory.size() < INV_CAP:
+		pass # granted on first step into secret instead
 	enemy_actions = 0
 	_push_legacy()
 
@@ -324,8 +352,20 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			inventory.append("dew")
 			item = Vector2i(-1, -1)
 			note("Dew bottle collected. Press H to heal.")
+		elif nut == player:
+			inventory.append("nut")
+			energy = mini(100, energy + 20) ## ESTIMATE nut hunger restore
+			nut = Vector2i(-1, -1)
+			note("Nut gathered. Hunger eases (+20 EN).")
 		elif stove == player:
-			note("Stove here. Use forge with materials in inventory.")
+			note("Stove here. Press F to forge.")
+		elif room_tags.get(player, "") == "secret":
+			secrets_known[player] = true
+			if inventory.size() < INV_CAP:
+				inventory.append("???")
+				note("Secret cache: unidentified item (???). Stand on stove to ID.")
+			else:
+				note("Secret room noted on your map.")
 		else:
 			note("You step; the hollow stirs.")
 	elif action == "attack":
@@ -338,7 +378,14 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				enemies[hit]["atb"] = 0.0
 				enemies[hit]["state"] = "dead"
 				money += 5 ## ESTIMATE
-				note("Foe falls. The path clears.")
+				xp += 8 ## ESTIMATE
+				var leveled := false
+				while xp >= level * 20:
+					xp -= level * 20
+					level += 1
+					hp = mini(MAX_HP, hp + 2)
+					leveled = true
+				note(("Level up! Now Lv%d." % level) if leveled else "Foe falls. The path clears.")
 			else:
 				note("Lantern strike: %d damage." % dmg)
 		elif claw_durability <= 0:
@@ -367,10 +414,18 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			note("Stand on the stove to forge.")
 			_push_legacy()
 			return false
-		if not inventory.has("claw_mat"):
+		if inventory.has("???"):
+			inventory.erase("???")
+			inventory.append("claw_mat")
+			note("Identified: claw material!")
+		elif inventory.has("claw_mat"):
+			inventory.erase("claw_mat")
+			claw_durability = CLAW_MAX
+			note("Forged claws restored to full. ESTIMATE recipe.")
+		else:
 			# Allow forging a dew into temporary repair ESTIMATE.
 			if bottles <= 0 and not inventory.has("dew"):
-				note("Need a claw material or dew to forge.")
+				note("Need a claw material, ???, or dew to forge.")
 				_push_legacy()
 				return false
 			if inventory.has("dew"):
@@ -379,10 +434,6 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				bottles -= 1
 			claw_durability = mini(CLAW_MAX, claw_durability + 8)
 			note("Stove repairs claws (+8). ESTIMATE recipe.")
-		else:
-			inventory.erase("claw_mat")
-			claw_durability = CLAW_MAX
-			note("Forged claws restored to full. ESTIMATE recipe.")
 	elif action == "stairs":
 		if player != stairs:
 			note("Stand on the glowing stairs to descend.")
@@ -545,7 +596,8 @@ func snapshot() -> Dictionary:
 		"enemies": enemy_list, "partner": partner_id,
 		"claw": claw_durability, "saddle": saddle_durability,
 		"money": money, "inventory": inventory.duplicate(),
-		"theme": theme_id(),
+		"theme": theme_id(), "xp": xp, "level": level,
+		"nut": [nut.x, nut.y],
 	}
 
 func hud_text() -> String:

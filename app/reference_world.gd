@@ -126,14 +126,31 @@ func _apply_floor_roster(sim) -> void:
 			_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
 	var pe: Dictionary = sim.primary_enemy() if sim.has_method("primary_enemy") else {}
 	var kind := str(pe.get("kind", "goblin"))
+	_apply_enemy_billboard("Goblin", kind)
+	_ensure_extra_foes(sim)
+
+func _enemy_art(kind: String) -> Array:
+	## [path, stem, height]
 	match kind:
 		"skeleton":
-			_retarget_billboard("Goblin", "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
+			return ["res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85]
 		"bomb":
-			_retarget_billboard("Goblin", "res://assets/enemies/bombs/bomb.png", "bomb", 1.6)
+			return ["res://assets/enemies/bombs/bomb.png", "bomb", 1.6]
+		"tonberry":
+			return ["res://assets/enemies/tonberries/tonberry.png", "tonberry", 1.55]
+		"malboro":
+			return ["res://assets/enemies/malboros/malboro.png", "malboro", 2.0]
+		"behemoth":
+			if ResourceLoader.exists("res://assets/enemies/behemoths/behemoth.png"):
+				return ["res://assets/enemies/behemoths/behemoth.png", "behemoth", 2.2]
+			return ["res://assets/enemies/behemoths/king_behemoth_ingame_sprite.png", "king_behemoth_ingame_sprite", 2.2]
 		_:
-			_retarget_billboard("Goblin", "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
-	_ensure_extra_foes(sim)
+			return ["res://assets/enemies/goblins/goblin.png", "goblin", 1.8]
+
+func _apply_enemy_billboard(key: String, kind: String) -> void:
+	var art: Array = _enemy_art(kind)
+	if ResourceLoader.exists(art[0]):
+		_retarget_billboard(key, art[0], art[1], art[2])
 
 func _ensure_extra_foes(sim) -> void:
 	while extra_foes.size() < maxi(0, sim.enemies.size() - 1):
@@ -148,15 +165,7 @@ func _ensure_extra_foes(sim) -> void:
 		var alive: bool = i + 1 < sim.enemies.size() and int(sim.enemies[i + 1].hp) > 0
 		extra_foes[i].visible = alive
 		if alive:
-			var kind2 := str(sim.enemies[i + 1].kind)
-			var key := "Foe%d" % (i + 1)
-			match kind2:
-				"skeleton":
-					_retarget_billboard(key, "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
-				"bomb":
-					_retarget_billboard(key, "res://assets/enemies/bombs/bomb.png", "bomb", 1.6)
-				_:
-					_retarget_billboard(key, "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
+			_apply_enemy_billboard("Foe%d" % (i + 1), str(sim.enemies[i + 1].kind))
 
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()

@@ -169,3 +169,17 @@ Progress is recorded by updating the checklist below and `mechanics.json` confid
 - [x] L0 Measurement promotions — **BLOCKED** (no private disc/lab in this environment); track remains documented only — 2026-11-08
 
 **Roadmap implementation status:** S0–S5 complete at G0/G1 with ESTIMATE labels. G2/G3 require L0.
+
+---
+
+## Slice S6 — Post-roadmap polish (no disc required)
+
+| ID | Work | Acceptance |
+| --- | --- | --- |
+| S6.1 | Deeper spawn table: tonberry / malboro / behemoth art | Floor 3+ kinds appear; billboards retarget |
+| S6.2 | Nuts + unidentified `???` + stove identify | Pickup/ID tests |
+| S6.3 | Pause (Esc) + F1 quality while paused + touch toggle | Pause blocks actions |
+| S6.4 | Touch FORGE / ALLY / pause; richer minimap | Controls emit; map shows stove/nut/foes/secrets |
+| S6.5 | Real Lv from XP stub on kills | HUD shows live `LvN` |
+
+- [x] S6 polish — 2026-11-08

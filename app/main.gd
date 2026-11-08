@@ -38,6 +38,8 @@ var benchmark_count: int = 0
 var benchmark_warmup: float = 0.0
 var benchmark_path: String = ""
 var force_touch: bool = false
+var paused: bool = false
+var force_hide_touch: bool = false
 
 class HudSurface:
 	extends Node2D
@@ -171,7 +173,7 @@ func make_touch_controls() -> void:
 	_update_touch_visibility()
 
 func touch_ui_wanted() -> bool:
-	if not test_path.is_empty():
+	if not test_path.is_empty() or force_hide_touch:
 		return false
 	if force_touch:
 		return true
@@ -194,6 +196,8 @@ func _update_touch_visibility() -> void:
 		hint_button.visible = screenshot_path.is_empty() and not show_touch
 
 func _on_touch_action(action: String, direction: Vector2i) -> void:
+	if paused and action not in ["help", "retry"]:
+		return
 	match action:
 		"map":
 			map_open = not map_open
@@ -202,8 +206,19 @@ func _on_touch_action(action: String, direction: Vector2i) -> void:
 			toggle_dialogue()
 		"retry":
 			restart(false)
+		"pause":
+			toggle_pause()
+		"partner":
+			do_action("cycle_partner")
 		_:
 			do_action(action, direction)
+
+func toggle_pause() -> void:
+	paused = not paused
+	if paused:
+		dialogue_open = true
+		dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
+	refresh()
 
 func presentation_hud_text() -> String:
 	# Honest prototype HUD (S1.1 + S2.4/S3 gear). Numeric rules remain ESTIMATE.
@@ -212,8 +227,8 @@ func presentation_hud_text() -> String:
 	var pe: Dictionary = sim.primary_enemy()
 	if not pe.is_empty() and str(pe.get("state", "")) == "charge":
 		charge = "*"
-	return "%dF/%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d SD%d  $%d" % [
-		sim.floor_number, sim.max_floors, sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles,
+	return "%dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d SD%d  $%d" % [
+		sim.floor_number, sim.max_floors, sim.level, sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles,
 		sim.enemy_atb, charge, sim.claw_durability, sim.saddle_durability, sim.money
 	]
 
@@ -272,6 +287,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode == KEY_ESCAPE:
+		toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_T and paused:
+		force_touch = not force_touch
+		force_hide_touch = not force_touch
+		_update_touch_visibility()
+		toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if paused and event.keycode != KEY_F1:
+		get_viewport().set_input_as_handled()
+		return
 	var direction = Vector2i.ZERO
 	match event.keycode:
 		KEY_W, KEY_UP: direction = Vector2i.UP
@@ -295,12 +324,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map_open = not map_open
 			ui_root.queue_redraw()
 		KEY_F1:
-			render_surface.target_height = 180 if render_surface.target_height > 180 else 360
+			render_height = 180 if render_height > 180 else 360
+			render_surface.target_height = render_height
 			layout_surface()
+			if paused:
+				dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
 	if direction != Vector2i.ZERO: do_action("face" if event.shift_pressed else "move", direction)
 	get_viewport().set_input_as_handled()
 
 func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
+	if paused:
+		return
 	var accepted: bool = sim.act(action, direction)
 	if accepted and action != "move":
 		message_time = 2.5
@@ -404,8 +438,15 @@ func draw_hud(canvas: Node2D) -> void:
 		for x in range(sim.SIZE.x):
 			var cell = Vector2i(x, y)
 			var color = Color("554637") if sim.is_wall(cell) else Color("a29a7f")
+			if sim.room_tags.get(cell, "") == "secret" and sim.secrets_known.has(cell):
+				color = Color("7a5cff")
+			if cell == sim.stove: color = Color("c47a3a")
+			if cell == sim.nut: color = Color("6dba5c")
+			if cell == sim.item: color = Color("8ff0ba")
 			if cell == sim.player: color = Color("f7d93c")
 			if cell == sim.follower: color = Color.WHITE
 			if cell == sim.stairs: color = Color("b5c8f5")
-			if cell == sim.enemy and sim.enemy_alive(): color = Color("d66c58")
+			for e in sim.enemies:
+				if int(e.hp) > 0 and e.pos == cell:
+					color = Color("d66c58")
 			canvas.draw_rect(Rect2(1041 + x * 13, map_y + 12 + y * 15, 11, 13), color)
