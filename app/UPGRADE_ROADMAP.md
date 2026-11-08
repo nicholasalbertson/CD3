@@ -183,3 +183,24 @@ Progress is recorded by updating the checklist below and `mechanics.json` confid
 | S6.5 | Real Lv from XP stub on kills | HUD shows live `LvN` |
 
 - [x] S6 polish — 2026-11-08
+
+---
+
+## V1 rebuild brief (approved scope fold-in)
+
+See `app/V1_REBUILD.md`. Godot remains the feel/loop prototype; TS+Pixi is the brief target platform (follow-on).
+
+| ID | Work | Acceptance |
+| --- | --- | --- |
+| V1.1 | Town hub Pip's Rest (`status=town`, enter 1–3, chest, save/load) | Self-test town + save roundtrip |
+| V1.2 | Three dungeons + themes + per-dungeon floor counts | `DUNGEONS` table; theme_id per dungeon |
+| V1.3 | Traps + monster houses | Spike/hunger/alarm; house ambush |
+| V1.4 | Boss gate on final floor before clear → town | Stairs blocked while boss alive |
+| V1.5 | Books (spark/chill) + escape feather | Inventory actions; feather → town |
+| V1.6 | One partner role (Mog); local `user://` saves | Partner lock + K/L save |
+
+- [x] V1 Godot loop (ESTIMATE numbers) — 2026-11-08
+- [ ] TS/Pixi + Capacitor port — parked until feel lock
+- [ ] L0 Ghidra/ALLBIN private lab — **BLOCKED** (no disc here)
+
+**Roadmap + V1 status:** S0–S6 and V1 Godot loop complete at G0/G1 ESTIMATE. L0 still blocked.

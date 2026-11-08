@@ -15,11 +15,19 @@ const PLAYER_DAMAGE = 6 ## ESTIMATE
 const ENEMY_DAMAGE = 3 ## ESTIMATE
 const CLAW_MAX = 20 ## ESTIMATE durability
 const SADDLE_MAX = 20 ## ESTIMATE durability
-const INV_CAP = 8 ## ESTIMATE
+const INV_CAP = 12 ## ESTIMATE
+const SAVE_PATH := "user://cd2_v1_save.json"
+## V1 locked dungeon table (see V1_REBUILD.md). Floors ESTIMATE.
+const DUNGEONS := [
+	{"id": 1, "name": "Lantern Hollow", "theme": "mysterious_dungeon", "floors": 3, "boss_kind": "goblin", "boss_hp": 30},
+	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 4, "boss_kind": "skeleton", "boss_hp": 36},
+	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "behemoth", "boss_hp": 48},
+]
 
 var run_seed: int = 42
+var dungeon_id: int = 1 ## 0 = town, 1–3 = dungeons
 var floor_number: int = 1
-var max_floors: int = 5 ## ESTIMATE S5 depth (was 3)
+var max_floors: int = 3
 var player = Vector2i(2, 3)
 var follower = Vector2i(1, 3)
 var facing = Vector2i.RIGHT
@@ -29,8 +37,9 @@ var stove = Vector2i(5, 5)
 var nut = Vector2i(-1, -1) ## S6 floor nut pickup
 var enemy = Vector2i(7, 3) ## legacy mirror of primary enemy
 var walls: Dictionary = {}
-var room_tags: Dictionary = {} ## cell -> corridor|junction|terminator|secret
+var room_tags: Dictionary = {} ## cell -> corridor|junction|terminator|secret|house
 var secrets_known: Dictionary = {} ## revealed secret cells
+var traps: Dictionary = {} ## cell -> spike|hunger|alarm
 var hp: int = MAX_HP
 var energy: int = 100 ## hunger/energy ESTIMATE economy
 var bottles: int = 1
@@ -38,26 +47,36 @@ var enemy_hp: int = 12
 var enemy_atb: int = 0
 var enemy_actions: int = 0
 var turns: int = 0
-var status: String = "playing"
+var status: String = "playing" ## town | playing | won | lost
 var message: String = "Find the stair lantern. Your actions wake the hollow."
 var history: Array[String] = []
 var rng = RandomNumberGenerator.new()
 var xp: int = 0 ## S6 ESTIMATE progression stub
 var level: int = 1
+var boss_cleared: Dictionary = {} ## dungeon_id -> bool
+var storage: Array = [] ## town chest
 
 ## S2: multi-enemy records {pos, hp, atb, speed, state, kind, charge}
 var enemies: Array = []
 ## S3: gear / inventory / money (ESTIMATE)
 var claw_durability: int = CLAW_MAX
 var saddle_durability: int = SADDLE_MAX
-var inventory: Array = [] ## strings: "dew", "nut", "claw_mat", "???""
+var inventory: Array = [] ## dew, nut, claw_mat, ???, book_spark, book_chill, feather_escape
 var money: int = 50 ## ESTIMATE
-## S5: partner identity
-var partner_id: String = "mog" ## mog|cid|shiroma
+## V1: one partner role (Mog). Extra skins are debug-only.
+var partner_id: String = "mog"
 
-func start(seed_value: int = 42) -> void:
+func dungeon_meta() -> Dictionary:
+	for d in DUNGEONS:
+		if int(d.id) == dungeon_id:
+			return d
+	return DUNGEONS[0]
+
+func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
 	run_seed = seed_value
 	floor_number = 1
+	dungeon_id = 1
+	max_floors = int(dungeon_meta().floors)
 	hp = MAX_HP
 	energy = 100
 	bottles = 1
@@ -65,23 +84,53 @@ func start(seed_value: int = 42) -> void:
 	enemy_actions = 0
 	claw_durability = CLAW_MAX
 	saddle_durability = SADDLE_MAX
-	inventory = []
+	inventory = ["dew", "book_spark", "feather_escape"]
+	storage = []
 	money = 50
 	xp = 0
 	level = 1
 	secrets_known.clear()
-	status = "playing"
+	traps.clear()
+	boss_cleared.clear()
 	history.clear()
+	partner_id = "mog"
+	if begin_in_town:
+		go_town()
+	else:
+		status = "playing"
+		generate_floor()
+		note("Lantern Hollow awaits. Hunger ticks every step.")
+
+func go_town() -> void:
+	status = "town"
+	dungeon_id = 0
+	enemies.clear()
+	walls.clear()
+	traps.clear()
+	room_tags.clear()
+	_push_legacy()
+	note("Pip's Rest. 1–3 enter a dungeon · Tab help · K save · L load.")
+
+func enter_dungeon(id: int) -> bool:
+	if status != "town" and status != "won" and status != "lost":
+		# Allow from town primarily.
+		pass
+	if id < 1 or id > DUNGEONS.size():
+		note("No such dungeon.")
+		return false
+	dungeon_id = id
+	floor_number = 1
+	max_floors = int(dungeon_meta().floors)
+	status = "playing"
+	turns = 0
 	generate_floor()
-	note("Find the stair lantern. Your actions wake the hollow.")
+	note("%s — floor 1/%d. Watch traps and hunger." % [dungeon_meta().name, max_floors])
+	return true
 
 func theme_id() -> String:
-	# ESTIMATE presentation bands (S5.4)
-	if floor_number >= 4:
-		return "ember_sanctuary"
-	if floor_number >= 2:
-		return "crystal_depths"
-	return "mysterious_dungeon"
+	if status == "town" or dungeon_id <= 0:
+		return "mysterious_dungeon"
+	return str(dungeon_meta().theme)
 
 func _make_enemy(pos: Vector2i, kind: String, speed: float, charges: bool = false) -> Dictionary:
 	return {
@@ -179,10 +228,15 @@ func generate_floor() -> void:
 			room_tags[center] = "terminator"
 		else:
 			room_tags[center] = "corridor"
+	traps.clear()
 	# Hidden/secret stub (S4.3): mark one carved cell off-spine if available.
 	var secret := Vector2i(8, 7)
 	if not is_wall(secret):
 		room_tags[secret] = "secret"
+	# V1 monster house: a tagged room that ambushes when entered.
+	var house := Vector2i(7, 6)
+	walls.erase(house)
+	room_tags[house] = "house"
 	player = Vector2i(2, 3)
 	follower = Vector2i(1, 3)
 	facing = Vector2i.RIGHT
@@ -196,15 +250,20 @@ func generate_floor() -> void:
 	walls.erase(follower)
 	room_tags[stairs] = "terminator"
 	room_tags[stove] = "terminator"
+	# V1 traps (ESTIMATE): a few spikes/hunger/alarm on open cells.
+	for tcell in [Vector2i(5, 3), Vector2i(8, 3), Vector2i(6, 4)]:
+		if not is_wall(tcell) and tcell != player and tcell != stairs:
+			var roll := rng.randf()
+			traps[tcell] = "spike" if roll < 0.45 else ("hunger" if roll < 0.8 else "alarm")
 	enemies.clear()
 	enemies.append(_make_enemy(Vector2i(7, 3), "goblin", 1.0, false))
 	walls.erase(enemies[0].pos)
-	# S2/S6 ESTIMATE spawn table — wires unused authentic enemy primaries by depth.
+	# Depth-scaled spawns by dungeon floor (ESTIMATE).
 	if floor_number >= 2:
 		var second := Vector2i(9, 3)
 		if second != player and second != follower and not is_wall(second):
 			enemies.append(_make_enemy(second, "skeleton", 1.5, true))
-	if floor_number >= 3:
+	if floor_number >= 3 and dungeon_id >= 2:
 		var bomb_pos := Vector2i(6, 5)
 		walls.erase(bomb_pos)
 		if enemy_at(bomb_pos) < 0:
@@ -214,22 +273,23 @@ func generate_floor() -> void:
 		walls.erase(ton_pos)
 		if enemy_at(ton_pos) < 0:
 			enemies.append(_make_enemy(ton_pos, "tonberry", 1.2, true))
-	if floor_number >= 5:
+	# Boss on final floor of the dungeon.
+	if floor_number >= max_floors:
+		var meta := dungeon_meta()
 		var boss_pos := Vector2i(10, 5)
 		walls.erase(boss_pos)
-		if enemy_at(boss_pos) < 0:
-			var boss_kind := "behemoth" if rng.randf() > 0.5 else "malboro"
-			var boss := _make_enemy(boss_pos, boss_kind, 1.1, true)
-			boss.hp = 24 ## ESTIMATE mini-boss HP
-			enemies.append(boss)
+		# Replace living foes with the boss gate.
+		enemies.clear()
+		var boss := _make_enemy(boss_pos, str(meta.boss_kind), 1.15, true)
+		boss.hp = int(meta.boss_hp)
+		boss.state = "boss"
+		enemies.append(boss)
+		note("Boss floor — defeat the warden to clear %s." % meta.name)
 	nut = Vector2i(3, 5)
 	walls.erase(nut)
 	if nut == item or nut == stove or nut == stairs:
 		nut = Vector2i(4, 5)
 		walls.erase(nut)
-	# Occasional unidentified junk ESTIMATE.
-	if floor_number >= 2 and rng.randf() < 0.55 and inventory.size() < INV_CAP:
-		pass # granted on first step into secret instead
 	enemy_actions = 0
 	_push_legacy()
 
@@ -319,8 +379,128 @@ func _step_toward(from: Vector2i, to: Vector2i, blocked: Array) -> Vector2i:
 			best = n
 	return best
 
+func _all_bosses_cleared() -> bool:
+	for d in DUNGEONS:
+		if not boss_cleared.get(int(d.id), false):
+			return false
+	return true
+
+func _spring_trap(cell: Vector2i) -> void:
+	var kind := str(traps.get(cell, ""))
+	traps.erase(cell)
+	match kind:
+		"spike":
+			hp = maxi(0, hp - 3)
+			note("Spike trap! −3 HP.")
+		"hunger":
+			energy = maxi(0, energy - 15)
+			note("Hunger trap drains you (−15 EN).")
+		"alarm":
+			for i in range(enemies.size()):
+				enemies[i]["atb"] = float(ATB_LIMIT)
+			note("Alarm trap! Enemies surge.")
+		_:
+			note("A trap clicks harmlessly.")
+
+func _trigger_monster_house() -> void:
+	room_tags[player] = "junction"
+	var spawned := 0
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1)]:
+		var p: Vector2i = player + d
+		if is_wall(p) or enemy_at(p) >= 0 or p == follower:
+			continue
+		enemies.append(_make_enemy(p, "goblin", 1.2, false))
+		spawned += 1
+		if spawned >= 3:
+			break
+	note("Monster house! %d foes pour in." % spawned)
+
+func save_game(path: String = SAVE_PATH) -> bool:
+	var payload := {
+		"version": 1,
+		"seed": run_seed,
+		"status": status,
+		"dungeon_id": dungeon_id,
+		"floor": floor_number,
+		"hp": hp,
+		"energy": energy,
+		"bottles": bottles,
+		"money": money,
+		"inventory": inventory.duplicate(),
+		"storage": storage.duplicate(),
+		"claw": claw_durability,
+		"saddle": saddle_durability,
+		"xp": xp,
+		"level": level,
+		"boss_cleared": boss_cleared.duplicate(),
+		"partner": partner_id,
+	}
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(payload, "\t"))
+	f.close()
+	note("Game saved.")
+	return true
+
+func load_game(path: String = SAVE_PATH) -> bool:
+	if not FileAccess.file_exists(path):
+		note("No save found.")
+		return false
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return false
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		note("Save corrupt.")
+		return false
+	run_seed = int(data.get("seed", 42))
+	status = str(data.get("status", "town"))
+	dungeon_id = int(data.get("dungeon_id", 0))
+	floor_number = int(data.get("floor", 1))
+	hp = int(data.get("hp", MAX_HP))
+	energy = int(data.get("energy", 100))
+	bottles = int(data.get("bottles", 1))
+	money = int(data.get("money", 50))
+	inventory = data.get("inventory", [])
+	storage = data.get("storage", [])
+	claw_durability = int(data.get("claw", CLAW_MAX))
+	saddle_durability = int(data.get("saddle", SADDLE_MAX))
+	xp = int(data.get("xp", 0))
+	level = int(data.get("level", 1))
+	boss_cleared = data.get("boss_cleared", {})
+	partner_id = str(data.get("partner", "mog"))
+	if status == "playing" and dungeon_id >= 1:
+		max_floors = int(dungeon_meta().floors)
+		generate_floor()
+	else:
+		go_town()
+	note("Save loaded.")
+	return true
+
 func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
-	if status != "playing":
+	# Town hub actions (V1).
+	if status == "town":
+		if action == "enter_1":
+			return enter_dungeon(1)
+		if action == "enter_2":
+			return enter_dungeon(2)
+		if action == "enter_3":
+			return enter_dungeon(3)
+		if action == "store_item" or action == "take_item":
+			# Fall through to shared handlers below by temporarily allowing.
+			pass
+		elif action == "save":
+			return save_game()
+		elif action == "load":
+			return load_game()
+		elif action not in ["store_item", "take_item", "cycle_partner"]:
+			note("In town: press 1–3 to enter a dungeon.")
+			return false
+	if status != "playing" and status != "town":
+		return false
+	if status == "town" and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load"]:
 		return false
 	_pull_legacy()
 	if action == "face":
@@ -366,6 +546,10 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				note("Secret cache: unidentified item (???). Stand on stove to ID.")
 			else:
 				note("Secret room noted on your map.")
+		elif room_tags.get(player, "") == "house":
+			_trigger_monster_house()
+		elif traps.has(player):
+			_spring_trap(player)
 		else:
 			note("You step; the hollow stirs.")
 	elif action == "attack":
@@ -401,6 +585,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			return false
 		if bottles > 0:
 			bottles -= 1
+			if inventory.has("dew"):
+				inventory.erase("dew")
 		elif inventory.has("dew"):
 			inventory.erase("dew")
 		elif inventory.has("nut"):
@@ -440,24 +626,96 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			_push_legacy()
 			return false
 		if floor_number >= max_floors:
-			status = "won"
-			note("Daylight! You and your partner escaped the dungeon.")
+			if enemy_alive():
+				note("Defeat the boss before the exit opens.")
+				_push_legacy()
+				return false
+			var cleared_name := str(dungeon_meta().name)
+			var cleared_id := dungeon_id
+			boss_cleared[cleared_id] = true
+			money += 25 ## ESTIMATE clear reward
+			go_town()
+			if _all_bosses_cleared():
+				status = "won"
+				note("All three dungeons cleared — V1 loop complete.")
+			else:
+				note("%s cleared! Back in Pip's Rest." % cleared_name)
 		else:
 			floor_number += 1
 			generate_floor()
-			note("Floor %d. Gear and hunger carry onward." % floor_number)
+			note("Floor %d/%d. Gear and hunger carry onward." % [floor_number, max_floors])
 		_push_legacy()
 		return true
 	elif action == "wait":
 		note("You wait deliberately. The enemy gains progress.")
+	elif action == "book_spark":
+		if not inventory.has("book_spark"):
+			note("No spark book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_spark")
+		for i in range(enemies.size()):
+			if int(enemies[i]["hp"]) > 0 and chebyshev(enemies[i]["pos"], player) <= 2:
+				enemies[i]["hp"] = maxi(0, int(enemies[i]["hp"]) - 8)
+		note("Spark book scorches nearby foes! ESTIMATE.")
+	elif action == "book_chill":
+		if not inventory.has("book_chill"):
+			note("No chill book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_chill")
+		for i in range(enemies.size()):
+			if int(enemies[i]["hp"]) > 0:
+				enemies[i]["atb"] = 0.0
+				enemies[i]["speed"] = maxf(0.5, float(enemies[i]["speed"]) * 0.5)
+		note("Chill book slows the pack. ESTIMATE.")
+	elif action == "feather_escape":
+		if not inventory.has("feather_escape"):
+			note("No escape feather.")
+			_push_legacy()
+			return false
+		inventory.erase("feather_escape")
+		go_town()
+		note("Escape feather whisks you to Pip's Rest.")
+		_push_legacy()
+		return true
 	elif action == "cycle_partner":
-		# Free UI-ish action for S5 select.
-		var order := ["mog", "cid", "shiroma"]
-		var idx := order.find(partner_id)
-		partner_id = order[(idx + 1) % order.size()]
-		note("Partner is now %s." % partner_id)
+		# V1: one partner role. Debug cycle kept but always returns to mog unless forced.
+		note("V1 uses one partner (Mog). Roster expands in v2.")
+		partner_id = "mog"
 		_push_legacy()
 		return false
+	elif action == "store_item":
+		if inventory.is_empty():
+			note("Nothing to store.")
+			_push_legacy()
+			return false
+		var moved: String = str(inventory.pop_back())
+		storage.append(moved)
+		note("Stored %s in the town chest." % moved)
+		_push_legacy()
+		return false
+	elif action == "take_item":
+		if storage.is_empty():
+			note("Chest is empty.")
+			_push_legacy()
+			return false
+		if inventory.size() >= INV_CAP:
+			note("Inventory full.")
+			_push_legacy()
+			return false
+		inventory.append(str(storage.pop_back()))
+		note("Took %s from the chest." % inventory[inventory.size() - 1])
+		_push_legacy()
+		return false
+	elif action == "save":
+		var ok_s := save_game()
+		_push_legacy()
+		return ok_s
+	elif action == "load":
+		var ok_l := load_game()
+		_push_legacy()
+		return ok_l
 	else:
 		_push_legacy()
 		return false

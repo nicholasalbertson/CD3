@@ -327,10 +327,11 @@
   "verified_rules": [
     "Software rendering sustains 60 FPS when capped on the measured llvmpipe path",
     "Billboards use 4-direction idle/walk animation driven by facing and movement",
-    "Self-test covers 8-dir, multi-enemy speed, forge, partner cycle, room connectivity (ESTIMATE rules)"
+    "Self-test covers 8-dir, multi-enemy, forge, V1 town/traps/boss/books/save, room connectivity (ESTIMATE rules)"
   ],
   "roadmap": {
-    "s0_s5": "implemented",
+    "s0_s6": "implemented",
+    "v1_godot_loop": "implemented_estimate",
     "l0_measurement_lab": "blocked_no_disc_in_environment",
     "confidence": "G0_G1_ESTIMATE"
   }

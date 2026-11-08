@@ -111,7 +111,7 @@ func _build_actions() -> void:
 		actions.add_child(b)
 	attack.pressed.connect(func(): action_requested.emit("attack", Vector2i.ZERO))
 	heal.pressed.connect(func(): action_requested.emit("heal", Vector2i.ZERO))
-	stairs.pressed.connect(func(): action_requested.emit("stairs", Vector2i.ZERO))
+	stairs.pressed.connect(func(): action_requested.emit("stairs_or_enter", Vector2i.ZERO))
 	wait_btn.pressed.connect(func(): action_requested.emit("wait", Vector2i.ZERO))
 	forge.pressed.connect(func(): action_requested.emit("forge", Vector2i.ZERO))
 	face_toggle.toggled.connect(_on_face_toggled)

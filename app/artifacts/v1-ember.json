@@ -1,0 +1,22 @@
+{
+  "affine": 0.65,
+  "average_fps_including_capture": 42.2535211267606,
+  "capture_frames": 12,
+  "dialogue": false,
+  "draw_calls": 118,
+  "elapsed_ms": 284,
+  "engine": "4.3-stable (official)",
+  "floor": 5,
+  "image": "v1-ember.png",
+  "internal_resolution": [
+    426,
+    240
+  ],
+  "jitter": 0.35,
+  "last_fps_sample": 1,
+  "output_resolution": [
+    1280,
+    720
+  ],
+  "seed": 11
+}
