@@ -77,3 +77,10 @@ If execution is unavailable, perform static checks only, say what was **not** ru
 ## 7. Definition of done
 
 A task is complete only when: (a) its scope and acceptance test are clear; (b) the intended implementation is in the **active** `app/` path; (c) relevant deterministic tests pass, and visual/GPU/mobile evidence exists when applicable; (d) regressions, estimated mechanics, asset rights, and performance claims are accurately documented; and (e) the handoff lists changed files, verified commands, output artifacts, and unresolved blockers. Otherwise report a partial result with a precise next step.
+
+## 8. Curated upgrade and reverse-engineering sources (2026-11-08)
+
+- Read `reference/CD3-UPGRADE-ROADMAP.md` before selecting or claiming a CD3 feature-upgrade task; it covers exactly 41 source-derived issues with explicit acceptance gates. `reference/cd3-upgrade-backlog.json` is the **machine-readable backlog**, and each row starts `BACKLOG`, not `VERIFIED`.
+- Read `reference/PSX-RESEARCH-EVIDENCE.md` before using reverse-engineering claims or PSX addresses, formulas, container layouts, AI mechanics, or animation-sheet specifications. The uploaded reverse-engineering PDF was an **AI-generated research conversation**, not directly measured original-game evidence.
+- Specifically, the PDF reports a different boot executable (`SLUS_008.94`) and five STR files, while committed inspected-disc metadata records `SLUS_008.14;1` and **twelve** STR files. For this disc revision, use the recorded primary inspection artifacts in `supplied-material/source-inspection/`; independently rerun extraction when legally available original bytes are supplied. Do not silently treat these conflicts as resolved beyond the inspected metadata.
+- Never call a backlog issue implemented, a numeric original-game formula measured, a disc parser functional, or an animation frame authentic until implementation/evidence exist and its evaluator has passed. Do not commit or distribute original disc/BIOS/music/unauthorized art in pursuit of parity.
