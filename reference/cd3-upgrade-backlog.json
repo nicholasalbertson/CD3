@@ -1,0 +1,643 @@
+{
+  "schema_version": 1,
+  "source": "CD3 Essential Upgrade Inventory.pdf (uploaded 2026-11-08)",
+  "source_sha256": "db90fa45d8afa2f8d1198c010b289cb502c036030b2e17094cfda077d1bd80fe",
+  "source_scope": "pages 1-7; pages 8-11 contain no additional inventory",
+  "authority_note": "Source assertions require confirmation against current code; ORIGINAL game fidelity/mechanics remain unverified. No items are implemented by this import.",
+  "repo_snapshot": "CD3 main inspected 2026-11-08",
+  "totals": {
+    "count": 41,
+    "by_group": {
+      "P0": 6,
+      "P1": 11,
+      "P2": 10,
+      "P3": 10,
+      "KNOWN": 4
+    }
+  },
+  "items": [
+    {
+      "id": "CD3-P0-01",
+      "priority": "P0",
+      "category": "MECHANICS",
+      "title": "Replace estimated combat numbers with measured/sourced formulas",
+      "source_page": 1,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/mechanics.json",
+        "app/MECHANICS.md"
+      ],
+      "acceptance": "Keep current estimates marked ESTIMATE until a reproducible original-game measurement or authoritative source independently verifies each formula; add locked regression vectors",
+      "gate": "EVIDENCE_REQUIRED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P0-02",
+      "priority": "P0",
+      "category": "MECHANICS",
+      "title": "Relative speed and multi-rate ATB",
+      "source_page": 1,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Model scheduler abstraction and speed fixtures without changing action-dependent-ATB invariant; demonstrate actor ordering and overflow in deterministic tests",
+      "gate": "RESEARCH_DEPENDENT",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P0-03",
+      "priority": "P0",
+      "category": "VISUAL",
+      "title": "Authentic directional and combat sprite sheets",
+      "source_page": 1,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/assets/ASSETS_PROVENANCE.md"
+      ],
+      "acceptance": "Evaluate lawful authentic reference sheets; do not label derived poses as original; if no licensed frames exist, retain provenance-labeled derivatives and report gaps",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P0-04",
+      "priority": "P0",
+      "category": "VISUAL",
+      "title": "Combat feedback: strike, hit, death",
+      "source_page": 1,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/main.gd",
+        "app/render_regressions.gd"
+      ],
+      "acceptance": "On real simulation combat events render visible hit/strike/death cues; animation must never add simulation actions; capture attack/KO frames",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P0-05",
+      "priority": "P0",
+      "category": "UI",
+      "title": "Real HUD for bottles and enemy ATB; remove fake Lv1",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Expose bottles and ATB values from authoritative simulation; hide level until progression exists; verify visible labels track changed state and do not spend turns",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P0-06",
+      "priority": "P0",
+      "category": "CONTENT",
+      "title": "Audit and integrate unused art already in repository",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/assets/",
+        "app/reference_world.gd",
+        "app/assets/ASSETS_PROVENANCE.md"
+      ],
+      "acceptance": "Create inventory with SHA, license/source, dimensions, alpha, animation readiness and approved integration targets; integrate only compatible lawful assets",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-01",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Multiple enemies per floor and enemy variety",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Use deterministic enemy collection with spawn rules, collision/ATB isolation, independent defeats and seeded replay tests",
+      "gate": "BUILD_AFTER_P0",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-02",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Experience, level and stat growth",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/main.gd",
+        "app/mechanics.json"
+      ],
+      "acceptance": "Define prototype-only XP curve with explicit ESTIMATE provenance; verify carry-over and HUD from real state",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-03",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Inventory beyond dew bottles",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/main.gd"
+      ],
+      "acceptance": "Add bounded inventory model and pickup/use/drop operations with invalid-action ATB invariants and UI coverage",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-04",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Equipment, feathers, identification",
+      "source_page": 2,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/mechanics.json"
+      ],
+      "acceptance": "Implement modular item metadata and testable equip/durability/identification actions using documented estimates, never claiming original formulas",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-05",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Room-and-corridor map generation",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Replace reserved corridor only after deterministic tests demonstrate 100% traversable spawn/stairs/items, collision integrity and repeatability across seeds",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-06",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Partner behavior beyond tile-follow",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Separate follow/assist/attack controller, occupancy and turn budgets; prove no extra actions on idle and no ally overlap",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-07",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Energy/starvation behavior",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/mechanics.json"
+      ],
+      "acceptance": "Preserve current documented estimate until measured; add reproducible depletion, replenishment and terminal fixtures before adjusting formulas",
+      "gate": "RESEARCH_DEPENDENT",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-08",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Floor count, bosses, dungeon structure",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/reference_world.gd"
+      ],
+      "acceptance": "Replace hard-coded three-floor terminal with data-driven dungeon config; pass transition/victory/boss-state tests",
+      "gate": "BUILD_AFTER_P0",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-09",
+      "priority": "P1",
+      "category": "MECHANICS",
+      "title": "Traps, statuses, misses, criticals and facing",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Introduce deterministic status/action resolution with seeded random fixtures and a written rule/provenance table",
+      "gate": "ESTIMATE_ALLOWED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-10",
+      "priority": "P1",
+      "category": "VISUAL",
+      "title": "Per-floor tile themes",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/assets/tiles/"
+      ],
+      "acceptance": "Prove theme selection per floor using existing rights-vetted art, correct collision coverage and reference captures",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P1-11",
+      "priority": "P1",
+      "category": "VISUAL",
+      "title": "Town/hub scene",
+      "source_page": 3,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/reference_world.gd"
+      ],
+      "acceptance": "Build a legally safe hub transition and interaction slice; avoid claiming the original town map is recovered",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-01",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Match reference-photo camera and framing",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/render_regressions.gd"
+      ],
+      "acceptance": "Capture same-seed views at 4:3, 16:9, 21:9 and portrait with anchor and clipping assertions",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-02",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Screenshot-derived HUD and dialogue chrome",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/assets/ui/"
+      ],
+      "acceptance": "Audit art rights; use or recreate safe UI chrome at native readable resolution and verify contrast and safe areas",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-03",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Period-appropriate fonts",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/assets/fonts/",
+        "app/main.gd"
+      ],
+      "acceptance": "Select fonts with verified redistribution license, preserve license notices and test glyph legibility on phones",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-04",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Stairs, dew bottle and portal props",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/assets/"
+      ],
+      "acceptance": "Replace or refine placeholders with provenance-tracked artwork without changing item/stairs collision",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-05",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Lighting, fog and point lights",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/shaders/"
+      ],
+      "acceptance": "Benchmark changes on matching render conditions; enforce sprite visibility, alpha correctness and scene readability",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-06",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Minimap visual language",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/tests.gd"
+      ],
+      "acceptance": "Design readable map chrome, player/enemy/stairs clarity, touch toggling and no-ATB UI open behavior",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-07",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Walk timing and transition authenticity",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/mechanics.json"
+      ],
+      "acceptance": "Keep frame timings labeled ESTIMATE until video/frame measurement; visually check interpolation at multiple framerates",
+      "gate": "RESEARCH_DEPENDENT",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-08",
+      "priority": "P2",
+      "category": "VISUAL",
+      "title": "Wall and floor reconstruction quality",
+      "source_page": 4,
+      "candidate_paths": [
+        "app/reference_world.gd",
+        "app/render_regressions.gd"
+      ],
+      "acceptance": "Maintain continuous covered floor, complete wall/collision correspondence and source image proportions across seeded layouts",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-09",
+      "priority": "P2",
+      "category": "UX",
+      "title": "Portrait/mobile framing of 3D world",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/touch_controls.gd",
+        "app/hybrid_viewport.gd",
+        "app/main.gd"
+      ],
+      "acceptance": "Reduce portrait dead space without clipping or obscuring playfield; capture safe-area and touch-hit-target evidence",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P2-10",
+      "priority": "P2",
+      "category": "AUDIO",
+      "title": "Music, sound effects, UI clicks",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/assets/"
+      ],
+      "acceptance": "Add audio bus/controls using original-owned or correctly licensed sound; do not ship disc tracks or unverifiable rips",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-01",
+      "priority": "P3",
+      "category": "PLATFORM",
+      "title": "Finish iOS export readiness",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/export_presets.cfg",
+        "app/project.godot"
+      ],
+      "acceptance": "Replace placeholder bundle/signing only with owner-supplied credentials; provide icons and successful signed iOS device install report before READY",
+      "gate": "SIGNING_REQUIRED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-02",
+      "priority": "P3",
+      "category": "PLATFORM",
+      "title": "Android and gamepad export",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/export_presets.cfg",
+        "app/touch_controls.gd"
+      ],
+      "acceptance": "Establish Android preset and gamepad map; require real build and device input smoke tests for VERIFIED",
+      "gate": "DEVICE_REQUIRED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-03",
+      "priority": "P3",
+      "category": "UX",
+      "title": "In-game settings: quality/touch/render height",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/hybrid_viewport.gd"
+      ],
+      "acceptance": "Offer usable touch/keyboard settings with reversible defaults and persistence; validate FPS/legibility changes",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-04",
+      "priority": "P3",
+      "category": "UX",
+      "title": "Pause, retry/new seed and win/lose menus",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/simulation.gd"
+      ],
+      "acceptance": "Render structured end-state and pause UI with phone targets; paused UI must not advance simulation",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-05",
+      "priority": "P3",
+      "category": "UX",
+      "title": "Onboarding and first-run tutorial",
+      "source_page": 5,
+      "candidate_paths": [
+        "app/main.gd",
+        "app/touch_controls.gd"
+      ],
+      "acceptance": "Teach move, face, strike, heal, stairs and ATB with dismissible prompts that do not consume turns",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-06",
+      "priority": "P3",
+      "category": "PERFORMANCE",
+      "title": "Hardware-GPU quality ladder",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/hybrid_viewport.gd",
+        "app/VALIDATION.md"
+      ],
+      "acceptance": "Record renderer/device/resolution/frames/conditions on actual target hardware for Low/Balanced/High; no inferred 60 FPS claim",
+      "gate": "DEVICE_REQUIRED",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-07",
+      "priority": "P3",
+      "category": "ENGINEERING",
+      "title": "Collapse dual entrypoints safely",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/scripts/",
+        "app/main.gd",
+        "app/visual_world.gd"
+      ],
+      "acceptance": "Prove no live references, preserve history/required helpers, and remove obsolete code only with diff/test evidence",
+      "gate": "BUILD_AFTER_P0",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-08",
+      "priority": "P3",
+      "category": "ENGINEERING",
+      "title": "Resolve engine-version drift",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/project.godot",
+        "app/README.md",
+        "app/build.sh"
+      ],
+      "acceptance": "Align stated minimum/tested Godot versions and import behavior; verify with actual chosen engine rather than feature label alone",
+      "gate": "BUILD_NOW",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-09",
+      "priority": "P3",
+      "category": "LEGAL",
+      "title": "Clarify redistribution and shipping rights",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/CREDITS.md",
+        "app/assets/ASSETS_PROVENANCE.md"
+      ],
+      "acceptance": "Maintain license ledger per shipped asset; no public commercial binaries with unlicensed game IP/music/assets",
+      "gate": "RIGHTS_AND_EVIDENCE",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-P3-10",
+      "priority": "P3",
+      "category": "PERSISTENCE",
+      "title": "Save/continue/options persistence",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/simulation.gd",
+        "app/main.gd"
+      ],
+      "acceptance": "Version saved seed/floor/turn/state/inventory/settings; validate corruption rejection, forward migration and ATB invariants",
+      "gate": "BUILD_AFTER_P0",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-KNOWN-01",
+      "priority": "KNOWN",
+      "category": "RESEARCH",
+      "title": "Original ATB increments/overflow/ties/ordering",
+      "source_page": 6,
+      "candidate_paths": [
+        "app/mechanics.json",
+        "supplied-material/source-inspection/"
+      ],
+      "acceptance": "Capture original behavior with source/version/frame or memory trace; promote each field to VERIFIED independently",
+      "gate": "RESEARCH_ONLY",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-KNOWN-02",
+      "priority": "KNOWN",
+      "category": "RESEARCH",
+      "title": "Original map generation/collision/partner/stairs semantics",
+      "source_page": 7,
+      "candidate_paths": [
+        "app/mechanics.json",
+        "supplied-material/source-inspection/"
+      ],
+      "acceptance": "Obtain reproducible original-game observations or traced routines; keep prototype rules separate until then",
+      "gate": "RESEARCH_ONLY",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-KNOWN-03",
+      "priority": "KNOWN",
+      "category": "RESEARCH",
+      "title": "Original combat/energy/item/defeat formulas",
+      "source_page": 7,
+      "candidate_paths": [
+        "app/mechanics.json",
+        "supplied-material/source-inspection/"
+      ],
+      "acceptance": "Record measured input-output fixtures and executable variant; no adoption based solely on AI summaries/wiki estimates",
+      "gate": "RESEARCH_ONLY",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    },
+    {
+      "id": "CD3-KNOWN-04",
+      "priority": "KNOWN",
+      "category": "RESEARCH",
+      "title": "Original multi-angle sprite timings",
+      "source_page": 7,
+      "candidate_paths": [
+        "app/assets/ASSETS_PROVENANCE.md",
+        "reference/visual-match.md"
+      ],
+      "acceptance": "Verify source animation sheets/recorded timing and lawful rights; retain derivative labeling until confirmed",
+      "gate": "RESEARCH_ONLY",
+      "status": "BACKLOG",
+      "verification": "NOT_RUN"
+    }
+  ]
+}
