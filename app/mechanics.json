@@ -20,8 +20,8 @@
       "goblin": 1.8,
       "mog": 1.55
     },
-    "display_level": 1,
-    "note": "Presentation dimensions and camera choices are estimated from visual references. Lv1 is a display placeholder, not recovered progression. Gameplay numeric values are unchanged.",
+    "display_level": null,
+    "note": "Presentation dimensions and camera choices are estimated from visual references. HUD no longer shows a fake level (UPGRADE_ROADMAP S1.1). Gameplay numeric values remain estimates.",
     "type": "ESTIMATE",
     "software_render_avg_fps": {
       "value": 60.0,

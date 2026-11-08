@@ -206,8 +206,11 @@ func _on_touch_action(action: String, direction: Vector2i) -> void:
 			do_action(action, direction)
 
 func presentation_hud_text() -> String:
-	# Level is a display placeholder until an XP/level system is implemented.
-	return "%dF           Lv1            HP  %d/%d            %d%%" % [sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy]
+	# Honest prototype HUD (UPGRADE_ROADMAP S1.1): no fake level until XP exists.
+	# Enemy ATB + dew counts are live sim values (numeric rules remain ESTIMATE).
+	return "%dF   HP %d/%d   EN %d   DEW %d   ATB %d/%d" % [
+		sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, Simulation.ATB_LIMIT
+	]
 
 func toggle_dialogue() -> void:
 	dialogue_open = not dialogue_open

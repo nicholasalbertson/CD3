@@ -96,6 +96,42 @@ func make_moogle() -> Node3D:
 func make_goblin() -> Node3D:
 	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9, "goblin")
 
+func _retarget_billboard(key: String, path: String, stem: String, height: float) -> void:
+	## Swap an existing billboard to another authentic primary (S1.3). No new formulas.
+	if not artwork.has(key) or not ResourceLoader.exists(path):
+		return
+	var folder := path.get_base_dir()
+	anim_sets[key] = _load_anim_set(folder, stem)
+	var idle: Dictionary = anim_sets[key]["idle"]
+	var texture: Texture2D = idle["south"] if idle.has("south") else load(path)
+	var quad := artwork[key].mesh as QuadMesh
+	if quad:
+		quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
+		quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
+	artwork[key].material_override.set_shader_parameter("albedo_texture", texture)
+
+func _apply_floor_roster(sim) -> void:
+	# ESTIMATE presentation roster: deeper floors surface unused authentic primaries.
+	if sim.floor_number >= 2:
+		_retarget_billboard("Mog", "res://assets/characters/cid/cid.png", "cid", 1.7)
+		_retarget_billboard("Goblin", "res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85)
+	else:
+		_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+		_retarget_billboard("Goblin", "res://assets/enemies/goblins/goblin.png", "goblin", 1.8)
+
+func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = "-%d" % amount
+	label.font_size = 48
+	label.modulate = color
+	label.outline_modulate = Color(0.05, 0.02, 0.02, 0.9)
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = pos
+	label.pixel_size = 0.012
+	add_child(label)
+	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
+
 func stone_material(_base: Color, wall: bool) -> StandardMaterial3D:
 	var key = "%d|%s" % [current_floor, wall]
 	if stone_cache.has(key):
@@ -231,11 +267,20 @@ func sync(sim, instant: bool = false) -> void:
 	var prev_hero := hero_target
 	var prev_mog := companion_target
 	var prev_gob := goblin_target
+	var enemy_lost: int = maxi(0, last_enemy_hp - sim.enemy_hp)
+	var hero_lost: int = maxi(0, last_hp - sim.hp)
 	super.sync(sim, instant)
 	if instant or rebuilt:
 		focus = camera_focus(hero_target)
 		camera.position = focus + CAMERA_OFFSET
 		camera.look_at(focus)
+		_apply_floor_roster(sim)
+	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
+	if not instant:
+		if enemy_lost > 0:
+			_float_damage(goblin.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
+		if hero_lost > 0:
+			_float_damage(hero.position + Vector3(0, 1.55, 0), hero_lost, Color("f59977"))
 	anim_facing["Chocobo"] = sim.facing
 	anim_moving["Chocobo"] = hero_target.distance_to(prev_hero) > 0.01
 	if companion_target.distance_to(prev_mog) > 0.01:
@@ -306,8 +351,11 @@ func _process(delta: float) -> void:
 	squash = maxf(0.0, squash - delta * 5.0)
 	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
 	artwork.Chocobo.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
+	# Strike lunge toward camera plane while hit flash scales the foe (S1.2).
+	artwork.Chocobo.position.z = -strike * 0.22
 	artwork.Mog.position.y = absf(sin(clock * 2.8)) * 0.015
 	artwork.Goblin.position.y = absf(sin(clock * 2.0)) * 0.01
+	artwork.Goblin.scale = Vector3.ONE * (1.0 + strike * 0.12)
 	var wanted_focus = camera_focus(hero.position)
 	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))
 	camera.position = focus + CAMERA_OFFSET
