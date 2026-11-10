@@ -63,7 +63,7 @@ PASS lantern_150_seeds_reach_stairs { "seeds": 150, "floors": 3 }
 PASS softlock_150_seeds_each_dungeon { "seeds": 150, "dungeons": 3 }
 PASS town_storage_roundtrip { "storage": [], "inv": ["dew", "book_spark", "hearth_token"] }
 PASS hearth_token_returns_to_town { "status": "town" }
-PASS v1_three_dungeon_clear { "status": "won", "bosses": { 1: true, 2: true, 3: true }, "hp": 16, "turns": 87 }
+PASS v1_three_dungeon_clear { "status": "won", "bosses": { 1: true, 2: true, 3: true }, "hp": 11, "turns": 72 }
 PASS ranged_enemy_shoots_without_closing { "hp": 17, "pos": (6, 3) }
 PASS wounded_enemy_flees { "pos": (5, 2) }
 PASS caller_boosts_allies { "ally": 65.0 }
@@ -83,8 +83,15 @@ PASS purge_clears_status { "psn": 0 }
 PASS boss_second_phase_telegraphs { "hp": 10, "msg": "Hollow Warden telegraphs the next blow." }
 PASS hard_mode_hunger_is_heavier { "en": 98 }
 PASS bonus_gallery_reuses_a_dungeon { "theme": "lantern_hollow", "floors": 4 }
-PASS fuzz_inputs_stay_in_bounds { "seeds": 12, "steps": 30 }
-PASS balance_sweep_clears_a_majority { "clears": 10, "deaths": 2, "stalls": 0, "hunger": 311, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 2, "deaths": 2, "stalls": 0, "hunger": 3 } } }
-BALANCE_SWEEP { "clears": 10, "deaths": 2, "stalls": 0, "hunger": 311, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 2, "deaths": 2, "stalls": 0, "hunger": 3 } } }
+PASS fuzz_inputs_stay_in_bounds { "seeds": 20, "steps": 40 }
+PASS balance_sweep_clears_a_majority { "clears": 11, "deaths": 1, "stalls": 0, "hunger": 446, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 3, "deaths": 1, "stalls": 0, "hunger": 138 } } }
+PASS ember_clear_rate_and_energy_margin { "clears": 3, "mean_en": 46, "row": { "clears": 3, "deaths": 1, "stalls": 0, "hunger": 138 } }
+BALANCE_SWEEP { "clears": 11, "deaths": 1, "stalls": 0, "hunger": 446, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 3, "deaths": 1, "stalls": 0, "hunger": 138 } } }
 PASS settings_remap_and_access_roundtrip { "attack": 74 }
-SELF_TEST 86 checks, passed=true output=/workspace/app/artifacts/self-test.json
+PASS town_talk_is_free { "msg": "Hale taps the stove. \"Leave the hook here if it cracks. I mend. I do not march.\"" }
+PASS shop_rotation_sells_a_seeded_good { "good": "coat_plate", "money": 28 }
+PASS wren_stay_holds_her_cell { "follower": (1, 3) }
+PASS shrine_room_restores_a_little { "hp": 14, "en": 47, "msg": "A quiet shrine. You breathe. +4 HP, +8 EN. ESTIMATE." }
+PASS wren_level_roundtrips { "level": 3 }
+PASS out_of_bounds_save_cell_is_not_used { "player": (2, 3) }
+SELF_TEST 93 checks, passed=true output=/workspace/app/artifacts/self-test.json

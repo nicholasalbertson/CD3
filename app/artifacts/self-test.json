@@ -319,7 +319,7 @@
       "step": "hearth_token_returns_to_town"
     },
     {
-      "detail": "{\"bosses\":{\"1\":true,\"2\":true,\"3\":true},\"hp\":16,\"status\":\"won\",\"turns\":87}",
+      "detail": "{\"bosses\":{\"1\":true,\"2\":true,\"3\":true},\"hp\":11,\"status\":\"won\",\"turns\":72}",
       "passed": true,
       "step": "v1_three_dungeon_clear"
     },
@@ -419,19 +419,54 @@
       "step": "bonus_gallery_reuses_a_dungeon"
     },
     {
-      "detail": "{\"seeds\":12,\"steps\":30}",
+      "detail": "{\"seeds\":20,\"steps\":40}",
       "passed": true,
       "step": "fuzz_inputs_stay_in_bounds"
     },
     {
-      "detail": "{\"by_dungeon\":{\"1\":{\"clears\":4,\"deaths\":0,\"hunger\":200,\"stalls\":0},\"2\":{\"clears\":4,\"deaths\":0,\"hunger\":108,\"stalls\":0},\"3\":{\"clears\":2,\"deaths\":2,\"hunger\":3,\"stalls\":0}},\"clears\":10,\"deaths\":2,\"hunger\":311,\"runs\":12,\"stalls\":0}",
+      "detail": "{\"by_dungeon\":{\"1\":{\"clears\":4,\"deaths\":0,\"hunger\":200,\"stalls\":0},\"2\":{\"clears\":4,\"deaths\":0,\"hunger\":108,\"stalls\":0},\"3\":{\"clears\":3,\"deaths\":1,\"hunger\":138,\"stalls\":0}},\"clears\":11,\"deaths\":1,\"hunger\":446,\"runs\":12,\"stalls\":0}",
       "passed": true,
       "step": "balance_sweep_clears_a_majority"
+    },
+    {
+      "detail": "{\"clears\":3,\"mean_en\":46,\"row\":{\"clears\":3,\"deaths\":1,\"hunger\":138,\"stalls\":0}}",
+      "passed": true,
+      "step": "ember_clear_rate_and_energy_margin"
     },
     {
       "detail": "{\"attack\":74}",
       "passed": true,
       "step": "settings_remap_and_access_roundtrip"
+    },
+    {
+      "detail": "{\"msg\":\"Hale taps the stove. \\\"Leave the hook here if it cracks. I mend. I do not march.\\\"\"}",
+      "passed": true,
+      "step": "town_talk_is_free"
+    },
+    {
+      "detail": "{\"good\":\"coat_plate\",\"money\":28}",
+      "passed": true,
+      "step": "shop_rotation_sells_a_seeded_good"
+    },
+    {
+      "detail": "{\"follower\":\"(1, 3)\"}",
+      "passed": true,
+      "step": "wren_stay_holds_her_cell"
+    },
+    {
+      "detail": "{\"en\":47,\"hp\":14,\"msg\":\"A quiet shrine. You breathe. +4 HP, +8 EN. ESTIMATE.\"}",
+      "passed": true,
+      "step": "shrine_room_restores_a_little"
+    },
+    {
+      "detail": "{\"level\":3}",
+      "passed": true,
+      "step": "wren_level_roundtrips"
+    },
+    {
+      "detail": "{\"player\":\"(2, 3)\"}",
+      "passed": true,
+      "step": "out_of_bounds_save_cell_is_not_used"
     }
   ],
   "tests": [
@@ -2694,9 +2729,9 @@
           "2": true,
           "3": true
         },
-        "hp": 16,
+        "hp": 11,
         "status": "won",
-        "turns": 87
+        "turns": 72
       },
       "name": "v1_three_dungeon_clear",
       "passed": true
@@ -2855,8 +2890,8 @@
     },
     {
       "details": {
-        "seeds": 12,
-        "steps": 30
+        "seeds": 20,
+        "steps": 40
       },
       "name": "fuzz_inputs_stay_in_bounds",
       "passed": true
@@ -2877,15 +2912,15 @@
             "stalls": 0
           },
           "3": {
-            "clears": 2,
-            "deaths": 2,
-            "hunger": 3,
+            "clears": 3,
+            "deaths": 1,
+            "hunger": 138,
             "stalls": 0
           }
         },
-        "clears": 10,
-        "deaths": 2,
-        "hunger": 311,
+        "clears": 11,
+        "deaths": 1,
+        "hunger": 446,
         "runs": 12,
         "stalls": 0
       },
@@ -2894,9 +2929,68 @@
     },
     {
       "details": {
+        "clears": 3,
+        "mean_en": 46,
+        "row": {
+          "clears": 3,
+          "deaths": 1,
+          "hunger": 138,
+          "stalls": 0
+        }
+      },
+      "name": "ember_clear_rate_and_energy_margin",
+      "passed": true
+    },
+    {
+      "details": {
         "attack": 74
       },
       "name": "settings_remap_and_access_roundtrip",
+      "passed": true
+    },
+    {
+      "details": {
+        "msg": "Hale taps the stove. \"Leave the hook here if it cracks. I mend. I do not march.\""
+      },
+      "name": "town_talk_is_free",
+      "passed": true
+    },
+    {
+      "details": {
+        "good": "coat_plate",
+        "money": 28
+      },
+      "name": "shop_rotation_sells_a_seeded_good",
+      "passed": true
+    },
+    {
+      "details": {
+        "follower": "(1, 3)"
+      },
+      "name": "wren_stay_holds_her_cell",
+      "passed": true
+    },
+    {
+      "details": {
+        "en": 47,
+        "hp": 14,
+        "msg": "A quiet shrine. You breathe. +4 HP, +8 EN. ESTIMATE."
+      },
+      "name": "shrine_room_restores_a_little",
+      "passed": true
+    },
+    {
+      "details": {
+        "level": 3
+      },
+      "name": "wren_level_roundtrips",
+      "passed": true
+    },
+    {
+      "details": {
+        "player": "(2, 3)"
+      },
+      "name": "out_of_bounds_save_cell_is_not_used",
       "passed": true
     }
   ],
