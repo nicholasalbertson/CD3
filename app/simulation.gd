@@ -197,7 +197,7 @@ func _make_enemy(pos: Vector2i, kind: String, speed: float, charges: bool = fals
 	}
 
 func _role_for_kind(kind: String) -> String:
-	match kind:
+	match kind.to_lower():
 		"bramble", "ashling":
 			return "ranged"
 		"mite":
@@ -912,6 +912,8 @@ func _tag_floor_events() -> void:
 	else:
 		_tag_open(Vector2i(5, 7), "echo")
 		_tag_open(Vector2i(6, 8), "lore")
+	_tag_open(Vector2i(8, 4), "vault")
+	_plant_secret_wall()
 
 func _tag_open(cell: Vector2i, tag: String) -> void:
 	if is_wall(cell) or cell == player or cell == follower or cell == stairs or cell == stove or cell == item or cell == nut:
@@ -919,6 +921,38 @@ func _tag_open(cell: Vector2i, tag: String) -> void:
 	if room_tags.get(cell, "") in ["house", "shrine", "secret"]:
 		return
 	room_tags[cell] = tag
+
+var secret_walls: Dictionary = {}
+var floor_curse: String = ""
+var hunger_ward: int = 0 ## ESTIMATE steps of softer hunger
+
+func _plant_secret_wall() -> void:
+	secret_walls.clear()
+	for y in range(2, SIZE.y - 2):
+		for x in range(2, SIZE.x - 2):
+			var cell := Vector2i(x, y)
+			if is_wall(cell) and _count_open_neighbors(cell) >= 1 and cell != stairs:
+				secret_walls[cell] = true
+				return
+
+func _apply_floor_curse() -> void:
+	if floor_number < 2 or status != "playing":
+		floor_curse = ""
+		return
+	match theme_id():
+		"crystal_depths":
+			floor_curse = "slip"
+			energy = maxi(0, energy - 1)
+			note("Cursed floor: the crystal slicks the ground. −1 EN. ESTIMATE.")
+		"ember_sanctuary":
+			floor_curse = "scorch"
+			energy = maxi(0, energy - 2)
+			note("Cursed floor: the kiln drinks 2 energy. ESTIMATE.")
+		_:
+			floor_curse = "dim"
+			if hp > 8:
+				hp -= 1
+			note("Cursed floor: the lantern dims. −1 HP. ESTIMATE.")
 
 func _lore_note() -> String:
 	match theme_id():
@@ -945,7 +979,7 @@ func _gain_material() -> void:
 	forge_stock[name] = int(forge_stock.get(name, 0)) + 1
 
 func _forge_preview() -> String:
-	var lines := "Forge. Two matching metals fuse. Fusion costs 8 coins and adds 1 hook bonus, up to the cap (%d). ESTIMATE." % gear_cap()
+	var lines := "Forge. Two matching metals. 8 coins. Sharpness hook +1, guard +1, element affix, or hunger ward 8 steps. Cap %d. ESTIMATE." % gear_cap()
 	if forge_stock.is_empty():
 		return lines + " No metal yet. Clear a floor to find some."
 	var detail := ""
@@ -959,6 +993,15 @@ func _forge_craft(action: String) -> bool:
 	if action == "forge_look":
 		note(_forge_preview())
 		return false
+	var result := "sharp"
+	if action == "forge_fuse_guard":
+		result = "guard"
+	elif action == "forge_fuse_element":
+		result = "element"
+	elif action == "forge_fuse_hunger":
+		result = "hunger"
+	elif action != "forge_fuse":
+		return false
 	if status != "town" and player != stove:
 		note("Fuse at the stove, or ask Hale in town.")
 		return false
@@ -970,7 +1013,7 @@ func _forge_craft(action: String) -> bool:
 	if picked == "":
 		note(_forge_preview())
 		return false
-	if hook_bonus >= gear_cap():
+	if result == "sharp" and hook_bonus >= gear_cap():
 		note("The hook is at its cap (%d). ESTIMATE." % gear_cap())
 		return false
 	if money < 8:
@@ -978,8 +1021,20 @@ func _forge_craft(action: String) -> bool:
 		return false
 	forge_stock[picked] = int(forge_stock[picked]) - 2
 	money -= 8
-	hook_bonus += 1
-	note("Fused 2 %s. Hook bonus is now +%d. ESTIMATE." % [picked, hook_bonus])
+	if result == "guard":
+		coat_guard += 1
+		note("Fused 2 %s into a guard plate. Coat ward +1. ESTIMATE." % picked)
+	elif result == "element":
+		hook_affix = picked.trim_suffix("_chip").trim_suffix("_shard").trim_suffix("_scale")
+		if hook_affix == "cinder" or hook_affix == "prism" or hook_affix == "kiln":
+			pass
+		note("Fused 2 %s. The hook takes a %s affix. ESTIMATE." % [picked, hook_affix])
+	elif result == "hunger":
+		hunger_ward += 8
+		note("Fused 2 %s into a hunger ward. %d softer steps. ESTIMATE." % [picked, hunger_ward])
+	else:
+		hook_bonus += 1
+		note("Fused 2 %s. Hook bonus is now +%d. ESTIMATE." % [picked, hook_bonus])
 	return true
 
 func gear_cap() -> int:
@@ -1112,7 +1167,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		note("Wren braces. She will shoulder %d blow%s." % [wren_cover, "" if wren_cover == 1 else "s"])
 		_push_legacy()
 		return false
-	if action == "forge_look" or action == "forge_fuse":
+	if action == "forge_look" or action.begins_with("forge_fuse"):
 		return _forge_craft(action)
 	if action == "order_sync":
 		if wren_level < 2:
@@ -1148,9 +1203,14 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		facing = direction
 		var target = player + direction
 		if is_wall(target):
-			note("Stone blocks the way. No action spent.")
-			_push_legacy()
-			return false
+			if secret_walls.has(target):
+				walls.erase(target)
+				secret_walls.erase(target)
+				note("A loose stone gives way. A hidden pocket opens.")
+			else:
+				note("Stone blocks the way. No action spent.")
+				_push_legacy()
+				return false
 		var bump := enemy_at(target)
 		if bump >= 0:
 			facing = direction
@@ -1201,6 +1261,12 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			bottles += 1 ## ESTIMATE
 			energy = mini(100, energy + 12)
 			note("A banked kiln leaves a dew and a little warmth (+12 EN). ESTIMATE.")
+		elif room_tags.get(player, "") == "vault":
+			room_tags[player] = "corridor"
+			money += 15 ## ESTIMATE
+			if inventory.size() < INV_CAP:
+				inventory.append("lamp_oil")
+			note("A sealed vault. 15 coins and a vial of lamp oil. ESTIMATE.")
 		elif room_tags.get(player, "") == "lore":
 			room_tags[player] = "corridor"
 			if inventory.size() < INV_CAP:
@@ -1214,8 +1280,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		var hit := enemy_at(player + facing)
 		if hit >= 0 and hook_durability > 0:
 			var dmg := PLAYER_DAMAGE + hook_bonus
-			if hook_affix == "bright":
-				dmg += 1
+			if hook_affix != "":
+				dmg += 1 ## bright, cinder, prism, or kiln. ESTIMATE
 			var synced := wren_order == "sync" and wren_level >= 2 and chebyshev(follower, player) <= 1
 			if synced:
 				dmg += mini(2, wren_level) ## ESTIMATE: Wren adds her weight when she is in step
@@ -1367,6 +1433,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 					bottles += 2 ## ESTIMATE: the last hearth stocks two dew for the ashhorn
 					hook_durability = HOOK_MAX ## ESTIMATE: and mends the hook for that fight
 			note("Floor %d/%d. Gear and hunger carry onward." % [floor_number, max_floors])
+			_apply_floor_curse()
 		_push_legacy()
 		return true
 	elif action == "wait":
@@ -1497,6 +1564,9 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 
 func _tick_hunger_and_status() -> void:
 	var hunger_drain := 2 if status == "playing" and floor_number >= 2 else 1 ## ESTIMATE: deeper floors bite harder
+	if hunger_ward > 0 and status == "playing":
+		hunger_ward -= 1
+		hunger_drain = maxi(0, hunger_drain - 1) ## ESTIMATE hunger ward
 	if dungeon_id == 3 and status == "playing":
 		hunger_drain = 1 ## ESTIMATE: Ember's heat is the tax, not a double hunger tick
 	if hard_mode and status == "playing":
@@ -1730,7 +1800,13 @@ func advance_enemies(base_amount: float) -> void:
 					if j != i and int(enemies[j]["hp"]) > 0:
 						enemies[j]["atb"] = minf(float(ATB_LIMIT), float(enemies[j]["atb"]) + 40.0)
 				note("A foe calls for help.")
-			if role == "ranged" and gap > 1 and gap <= 4:
+			if role == "ranged" and gap <= 1:
+				enemies[i]["state"] = "aim"
+				var backed := _step_away(enemies[i]["pos"])
+				if backed != enemies[i]["pos"]:
+					enemies[i]["pos"] = backed
+				note("The shooter slips back to range.")
+			elif role == "ranged" and gap <= 4:
 				enemies[i]["state"] = "attack"
 				_hurt_player(ENEMY_DAMAGE, "A shot finds you for %d.")
 			elif role == "flee" and int(enemies[i]["hp"]) <= 6:

@@ -34,6 +34,10 @@ var knock_time: float = 0.0
 var knock_dir: Vector3 = Vector3.ZERO
 var foe_knock_time: float = 0.0
 var foe_knock_dir: Vector3 = Vector3.ZERO
+var foe_role_name: String = "chase"
+var foe_state_name: String = "chase"
+var foe_charge_seen: float = 0.0
+var foe_asleep: bool = false
 var lunge: float = 0.0
 var glide_from: Dictionary = {}
 var glide_goal: Dictionary = {}
@@ -219,6 +223,10 @@ func _read_intent(sim) -> void:
 		text = "CALL"
 	elif gap <= 4:
 		text = "!"
+	foe_role_name = role
+	foe_state_name = state
+	foe_charge_seen = float(foe_state.get("charge", 0.0))
+	foe_asleep = int(foe_state.get("sleep", 0)) > 0 or state == "sleep"
 	intent_label.text = text
 	if gap <= 4:
 		var pips := ""
@@ -326,6 +334,23 @@ func _shockwave(pos: Vector3, color: Color) -> void:
 	var ring := instance(self, mesh, pos + Vector3(0, 0.08, 0), mat)
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effects.append({"node": ring, "velocity": Vector3.ZERO, "life": 0.35, "ring": true})
+
+func _act_out_role() -> void:
+	if not is_instance_valid(foe) or not is_instance_valid(hero):
+		return
+	var away := foe.position - hero.position
+	var dir := away.normalized() if away.length() > 0.05 else Vector3(0, 0, 1)
+	if foe_asleep:
+		if frame_clock % 18 == 0:
+			burst(foe.position + Vector3(0.1, 1.5, 0), Color("d5e4f4"), 1)
+		return
+	if foe_state_name == "charge" or foe_charge_seen >= 40.0:
+		var lean := 0.2 if foe_charge_seen < 110.0 else -0.35
+		foe.position -= dir * lean
+	elif foe_role_name == "ranged":
+		foe.position += dir * 0.28
+	elif foe_role_name == "flee":
+		foe.position += Vector3(sin(clock * 16.0) * 0.1, 0, cos(clock * 16.0) * 0.06)
 
 func _tint_sprites_from_torches() -> void:
 	var warmth := Vector3(1.0, 0.97, 0.92)
@@ -1513,6 +1538,7 @@ func _process(delta: float) -> void:
 	_glide(hero, hero_target, "Pell", motion_delta, 0.0)
 	_glide(companion, companion_target, "Wren", motion_delta, 0.04)
 	_glide(foe, foe_target, "Cinderling", motion_delta, 0.06)
+	_act_out_role()
 	if knock_time > 0.0:
 		knock_time = maxf(0.0, knock_time - delta)
 		hero.position += knock_dir * knock_time * 1.6
@@ -1550,6 +1576,8 @@ func _process(delta: float) -> void:
 	artwork.Cinderling.position.y = absf(sin(clock * 2.0)) * 0.01 + sin(clock * 1.7) * 0.025
 	_tint_sprites_from_torches()
 	var foe_pulse := 1.0 + (sin(clock * 18.0) * 0.08 if boss_telegraph else 0.0)
+	if foe_role_name == "caller":
+		foe_pulse += sin(clock * 7.0) * 0.1
 	artwork.Cinderling.scale = Vector3.ONE * (1.0 + strike * 0.12) * foe_pulse
 	var wanted_focus = camera_focus(hero.position)
 	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))

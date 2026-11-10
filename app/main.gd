@@ -21,6 +21,9 @@ var victory_label: Label
 var dialogue_open: bool = false
 var map_open: bool = false
 var inventory_open: bool = false
+var status_open: bool = false
+var smith_open: bool = false
+var pack_index: int = 0
 var menu_open: bool = false
 var title_open: bool = false
 var title_index: int = 0
@@ -100,6 +103,7 @@ func _ready() -> void:
 	var seed_value: int = 42
 	var preview_floor: int = 1
 	var preview_combat: bool = false
+	var ui_preview: String = ""
 	var want_uncapped: bool = "--benchmark" in args
 	Engine.max_fps = 0 if want_uncapped else 60
 	for i in range(args.size()):
@@ -121,6 +125,8 @@ func _ready() -> void:
 					quality = "low" if str(args[i + 1]) == "low" else "full"
 					quality_from_cli = true
 		if args[i] == "--visual-combat": preview_combat = true
+		if args[i] == "--ui" and i + 1 < args.size():
+			ui_preview = args[i + 1]
 		if args[i] == "--visual-dialogue": dialogue_open = true
 		if args[i] == "--touch": force_touch = true
 		if args[i] == "--debug-fps":
@@ -155,6 +161,29 @@ func _ready() -> void:
 		sim.enemy_atb = 65
 		sim.item = Vector2i(-1, -1)
 		sim.bottles = 2
+		if sim.enemies.size() > 0:
+			sim.enemies[0]["state"] = "charge"
+			sim.enemies[0]["charge"] = 120.0
+			sim.enemies[0]["role"] = "chase"
+	if ui_preview == "pack":
+		title_open = false
+		inventory_open = true
+		sim.inventory = ["dew", "book_spark", "lamp_oil", "lore_lantern_hollow", "hearth_token"]
+	elif ui_preview == "status":
+		title_open = false
+		status_open = true
+		sim.hook_bonus = 1
+		sim.hook_affix = "cinder"
+		sim.hunger_ward = 8
+		sim.wren_level = 2
+	elif ui_preview == "smith":
+		title_open = false
+		smith_open = true
+		sim.go_town()
+		sim.money = 30
+		sim.forge_stock["cinder_chip"] = 4
+		sim.forge_stock["prism_shard"] = 2
+		sim.message = "Two matching metals. 8 coins. Pick a result."
 	render_surface = HybridViewport.new()
 	render_surface.target_height = render_height
 	render_surface.z_index = -100
@@ -528,6 +557,100 @@ func _draw_screen(canvas: Node2D, heading: String, lines: PackedStringArray) -> 
 	for i in range(lines.size()):
 		canvas.draw_string(DIALOGUE_FONT, box.position + Vector2(16, 72 + i * 26), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 20, Color("f4f0ee"))
 
+func _item_short(item_name: String) -> String:
+	match item_name:
+		"book_spark":
+			return "spark"
+		"lamp_oil":
+			return "oil"
+		"hearth_token":
+			return "token"
+		"wren_charm":
+			return "charm"
+		_:
+			if str(item_name).begins_with("lore_"):
+				return "note"
+			return str(item_name).substr(0, 6)
+
+func _item_blurb(item_name: String) -> String:
+	match item_name:
+		"dew":
+			return "A cool bottle. Restores a little health."
+		"book_spark":
+			return "A thin spark primer. Stronger beside a boss."
+		"hearth_token":
+			return "A warm chip from the kiln. Proof of a clear."
+		"wren_charm":
+			return "A small bell. Wren learns a new trick."
+		"lamp_oil":
+			return "Lamp oil. Feeds the lantern when hunger bites."
+		"hook_mat":
+			return "Hook stock. The smith already knows this metal."
+		_:
+			if str(item_name).begins_with("lore_"):
+				return "A folded note from this floor."
+			if str(item_name).begins_with("???"):
+				return "Unmarked. The stove can name it."
+			return "A packed thing. Use it with U."
+
+func _panel_box() -> Rect2:
+	var view := get_viewport_rect().size / ui_root.scale
+	return Rect2(view.x * 0.08, view.y * 0.24, view.x * 0.84, view.y * 0.62)
+
+func _draw_pack(canvas: Node2D) -> void:
+	var box := _panel_box()
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.12, 0.09, 0.07, 0.94)
+	panel.border_color = Color("e2b56a")
+	panel.set_border_width_all(3)
+	panel.set_corner_radius_all(16)
+	canvas.draw_style_box(panel, box)
+	canvas.draw_string(HUD_FONT, box.position + Vector2(16, 34), "PACK", HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 26, Color("f4e2c4"))
+	var cell_w := minf(88.0, (box.size.x - 48.0) / 4.0)
+	for slot in range(8):
+		var col := slot % 4
+		var row := int(slot / 4)
+		var cell := Rect2(box.position + Vector2(16 + col * (cell_w + 8), 56 + row * 78), Vector2(cell_w, 70))
+		var picked := slot == pack_index
+		canvas.draw_rect(cell, Color("3a2a16") if picked else Color("141820"))
+		canvas.draw_rect(cell, Color("f0c14a") if picked else Color("8d929c"), false, 2.0)
+		if slot < sim.inventory.size():
+			var item_name := str(sim.inventory[slot])
+			canvas.draw_circle(cell.position + Vector2(cell.size.x * 0.5, 22), 12, Color("7ec8e3") if item_name == "dew" else Color("e07a3a"))
+			canvas.draw_string(DIALOGUE_FONT, cell.position + Vector2(4, 52), _item_short(item_name), HORIZONTAL_ALIGNMENT_LEFT, cell.size.x - 8, 14, Color("efe6c9"))
+	var shown := "Empty slot."
+	if pack_index >= 0 and pack_index < sim.inventory.size():
+		shown = _item_blurb(str(sim.inventory[pack_index]))
+	canvas.draw_string(DIALOGUE_FONT, box.position + Vector2(16, box.size.y - 48), shown, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 18, Color("efe6c9"))
+	canvas.draw_string(DIALOGUE_FONT, box.position + Vector2(16, box.size.y - 22), "Left and right pick a slot. I closes.", HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 16, Color("c5bfae"))
+
+func _draw_status(canvas: Node2D) -> void:
+	var affix: String = sim.hook_affix if sim.hook_affix != "" else "none"
+	var curse: String = sim.floor_curse if sim.floor_curse != "" else "none"
+	var lines := PackedStringArray([
+		"HP %d / %d    Energy %d" % [sim.hp, Simulation.MAX_HP, sim.energy],
+		"Hook +%d  affix %s  coat +%d" % [sim.hook_bonus, affix, sim.coat_guard],
+		"Hunger ward %d steps    curse %s" % [sim.hunger_ward, curse],
+		"Wren level %d  order %s" % [sim.wren_level, sim.wren_order],
+		"Metals cinder %d  prism %d  kiln %d" % [int(sim.forge_stock.get("cinder_chip", 0)), int(sim.forge_stock.get("prism_shard", 0)), int(sim.forge_stock.get("kiln_scale", 0))],
+		"Floor %d  %s" % [sim.floor_number, sim.theme_id()],
+		"Press O to close.",
+	])
+	_draw_screen(canvas, "STATUS", lines)
+
+func _draw_smith(canvas: Node2D) -> void:
+	var lines := PackedStringArray([
+		"1 sharpness   hook +1",
+		"2 guard       coat +1",
+		"3 element     affix from the metal",
+		"4 hunger ward  8 softer steps",
+		"Stock  cinder %d   prism %d   kiln %d" % [int(sim.forge_stock.get("cinder_chip", 0)), int(sim.forge_stock.get("prism_shard", 0)), int(sim.forge_stock.get("kiln_scale", 0))],
+		"Each fusion spends 2 metals and 8 coins. ESTIMATE.",
+		sim.message,
+		"F closes the smith.",
+	])
+	_draw_screen(canvas, "SMITH", lines)
+
 func _inventory_lines() -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("Dew bottles %d   hook +%d %s" % [sim.bottles, sim.hook_bonus, sim.hook_affix])
@@ -683,6 +806,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if paused and event.keycode != KEY_F1:
 		get_viewport().set_input_as_handled()
 		return
+	if event.keycode == KEY_O:
+		status_open = not status_open
+		inventory_open = false
+		_play_sfx("sfx_ui")
+		ui_root.queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if inventory_open and event.keycode in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
+		if event.keycode == KEY_LEFT or event.keycode == KEY_A:
+			pack_index = maxi(0, pack_index - 1)
+		else:
+			pack_index = mini(maxi(0, sim.inventory.size() - 1), pack_index + 1)
+		ui_root.queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
+	if smith_open and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		var fusion: String = ["forge_fuse", "forge_fuse_guard", "forge_fuse_element", "forge_fuse_hunger"][event.keycode - KEY_1]
+		do_action(fusion)
+		ui_root.queue_redraw()
+		get_viewport().set_input_as_handled()
+		return
 	var direction = Vector2i.ZERO
 	if event.keycode == _bound("up") or event.keycode == KEY_UP:
 		direction = Vector2i.UP
@@ -705,7 +849,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_E: direction = Vector2i(1, -1) ## NE
 		KEY_Z: direction = Vector2i(-1, 1) ## SW
 		KEY_C: direction = Vector2i(1, 1) ## SE
-		KEY_F: do_action("forge")
+		KEY_F:
+			if sim.status == "town":
+				smith_open = not smith_open
+				do_action("forge_look")
+			else:
+				do_action("forge")
+			ui_root.queue_redraw()
 		KEY_B: do_action("book_spark")
 		KEY_V: do_action("book_chill")
 		KEY_U: do_action("hearth_token")
@@ -727,6 +877,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_TAB: toggle_dialogue()
 		KEY_I:
 			inventory_open = not inventory_open
+			status_open = false
 			ui_root.queue_redraw()
 		KEY_X:
 			auto_run = not auto_run
@@ -1298,7 +1449,11 @@ func draw_hud(canvas: Node2D) -> void:
 		elif not map_open and get_viewport_rect().size.x < 760.0:
 			_draw_minimap(canvas, Vector2(panel.position.x, panel.position.y + panel.size.y + 2.0), 4.0)
 		if inventory_open:
-			_draw_screen(canvas, "Inventory", _inventory_lines())
+			_draw_pack(canvas)
+		if status_open:
+			_draw_status(canvas)
+		if smith_open:
+			_draw_smith(canvas)
 		if menu_open:
 			_draw_screen(canvas, "Settings", _settings_lines())
 		if map_open:

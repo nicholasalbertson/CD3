@@ -110,6 +110,34 @@ Native full quality **31.8 FPS** at height 360. Web preset on SwiftShader: probe
 
 Next work: make each monster's role visible in how it moves, and give the forge a second result, still without redrawing sprites.
 
+## Roles, forge, floors, and menus (2026-11-10)
+
+Chargers lean back while the charge builds, then dash in. Shooters hold a step farther out and, when they are adjacent, spend the action stepping back instead of biting. Fleers jitter in place. Callers pulse. A sleeping foe breathes a pale mote. None of this redraws a sprite.
+
+The smith in town (F) lists four ESTIMATE fusions, each two matching metals and 8 coins: sharpness (hook +1, still the old `forge_fuse`), guard (coat +1), an element affix taken from the metal, and a hunger ward of 8 softer steps. The pack is an eight-slot grid with a short description. O opens a status card (HP, energy, hook, affix, ward, curse, Wren, metals).
+
+Each floor plants one secret wall that opens when bumped, and a vault that pays 15 coins and lamp oil. From floor 2 on, Lantern dims (−1 HP), Crystal slips (−1 EN), and Ember scorches (−2 EN). Those numbers are ESTIMATE and land after the Ember heat-break.
+
+Area music is an original 48 s bed (4 s intro, then A and B) with a different wave per place: sine in town, triangle in Lantern, sine up high in Crystal, square in Ember. Deeper floors use a 52 s cousin. Boss beds are 46 s with an extra low pulse.
+
+Native full quality **32.1 FPS** at height 360 on llvmpipe (a first sample read 28.9, the repeat read 32.1). Web preset on SwiftShader: probe **15.3 FPS**, autotune **15.6 FPS**, height 96. The campaign fingerprint still matches. Balance stayed 12/12. Ember mean EN is 75 (was 78) after the scorch. Self-test is 112 checks. Shots: `app/artifacts/vis9-combat.png`, `vis9-pack.png`, `vis9-smith.png`, `vis9-status.png`, `vis9-ember.png`.
+
+### Gap list after this pass
+
+| Area | Where it stands | Gap |
+| --- | --- | --- |
+| Cohesive art | Rim, shadow, torch tint, staggered brick. | Sprites and rooms are still two styles. Rooms are still blocky. Ember is still very red. |
+| Combat juice | Stop, shake, lunge, sparks, callouts. | Magic and recovery are still light. |
+| Grid feel | 0.12 s step, face-then-move, buffer, dust. | A long hold can still feel like a queue, not a run. |
+| Monsters | Lean, dash, back-off, scurry, pulse, snore. | One body per dungeon. The motion is an offset, not a new pose. |
+| Items and forge | Four fusions, smith list, pack grid, status card. | No upgrade tree, and unidentified play is still one stove step. |
+| Partner | Sync, cover, mark. | Still one shared blow, not a fight you plan together. |
+| Floor events | Secret wall, vault, and one curse per dungeon, plus the older rooms. | The curse is a small tax, not a floor that plays differently. |
+| Hub | Smith panel, dialogue that tracks clears. | The town layout does not grow. |
+| Music | 46–52 s original beds, per-area waves, boss pulse. | Still simple synthesis. No melody you would hum twice. |
+
+Next work: give the partner a second planned beat in a fight, and let a curse change how a floor is walked, still without redrawing sprites.
+
 ## Later areas (same day)
 
 Ember Sanctuary, prepared 4-seed sweep: **3/4** clears, mean EN **46** on the clears (Lantern 4/4 mean 50, Crystal 4/4 mean 27). One Ember seed still dies. ESTIMATE: Ember steps give a heat-break of +22 energy, and Ember blows are 1 lighter.

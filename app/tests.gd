@@ -179,7 +179,7 @@ func run(output: String, host: Node = null) -> bool:
 	s.bottles = 2
 	s.player = s.stairs
 	s.act("stairs")
-	check("floor_transition", s.floor_number == 2 and s.hp == 11 and s.energy == 63 and s.bottles == 2 and s.enemy_hp == 12 and s.enemy_atb == 0 and s.player == Vector2i(2, 3), s.snapshot())
+	check("floor_transition", s.floor_number == 2 and s.hp == 10 and s.energy == 63 and s.bottles == 2 and s.enemy_hp == 12 and s.enemy_atb == 0 and s.player == Vector2i(2, 3) and s.floor_curse == "dim", s.snapshot())
 	check("multi_enemy_on_floor2", s.enemies.size() >= 2 and float(s.enemies[1].speed) > 1.0, {"enemies": s.enemies.size(), "speed": s.enemies[1].speed})
 	while s.status == "playing":
 		if s.floor_number >= s.max_floors:
@@ -778,6 +778,39 @@ func run(output: String, host: Node = null) -> bool:
 	s.player = s.stove
 	s.act("forge_fuse")
 	check("forge_fusion_spends_two_metals", int(s.hook_bonus) == 1 and int(s.money) == 12 and int(s.forge_stock["cinder_chip"]) == 0, {"bonus": s.hook_bonus, "money": s.money})
+	s = fresh()
+	s.forge_stock["prism_shard"] = 8
+	s.money = 40
+	s.player = s.stove
+	s.act("forge_fuse_guard")
+	check("forge_guard_raises_coat", int(s.coat_guard) == 1 and int(s.money) == 32, {"coat": s.coat_guard})
+	s.act("forge_fuse_element")
+	check("forge_element_sets_affix", s.hook_affix == "prism" and int(s.money) == 24, {"affix": s.hook_affix})
+	s.act("forge_fuse_hunger")
+	check("forge_hunger_ward_lasts_eight_steps", int(s.hunger_ward) == 8 and int(s.money) == 16, {"ward": s.hunger_ward})
+	s = fresh()
+	s.walls[Vector2i(2, 2)] = true
+	s.secret_walls[Vector2i(2, 2)] = true
+	s.player = Vector2i(2, 3)
+	s.follower = Vector2i(1, 3)
+	s.act("move", Vector2i.UP)
+	check("secret_wall_opens_when_bumped", not s.is_wall(Vector2i(2, 2)) and s.player == Vector2i(2, 2), {"player": s.player})
+	s = fresh()
+	s.walls.erase(Vector2i(4, 4))
+	s.room_tags[Vector2i(4, 4)] = "vault"
+	s.player = Vector2i(4, 3)
+	s.follower = Vector2i(3, 3)
+	s.money = 10
+	s.act("move", Vector2i.DOWN)
+	check("vault_pays_coins_and_oil", s.money == 25 and s.inventory.has("lamp_oil"), {"money": s.money, "inv": s.inventory})
+	s = fresh()
+	s.floor_number = 2
+	s.dungeon_id = 1
+	s.hp = 12
+	s._apply_floor_curse()
+	check("lantern_curse_is_dim", s.floor_curse == "dim" and s.hp == 11, {"curse": s.floor_curse, "hp": s.hp})
+	var shard = s._make_enemy(Vector2i(6, 6), "Shardling", 8, 1)
+	check("shardling_role_is_flee", str(shard.get("role", "")) == "flee", {"role": shard.get("role", "")})
 	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
 	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
 	edge_file.store_string(JSON.stringify(edge))

@@ -108,14 +108,39 @@ def ab_loop(a_notes: list[float], b_notes: list[float], kind: str, pad: float) -
     return loop_bed(a_notes, 6.4, kind, pad) + loop_bed(b_notes, 6.4, kind, pad * 0.5)
 
 
+def long_track(a_notes: list[float], b_notes: list[float], kind: str, pad: float, seconds: float = 48.0, pulse: bool = False) -> list[float]:
+    """Intro, then A, then B, long enough to loop as a full bed."""
+    count = int(SR * seconds)
+    buffer = [0.0] * count
+    mix_at(buffer, 0, tone(a_notes[0] / 2.0, 3.2, 0.12, "sine"))
+    mix_at(buffer, 0, tone(a_notes[0], 3.2, 0.08, kind))
+    section = [a_notes, b_notes]
+    step = int(SR * 0.5)
+    start = int(SR * 4.0)
+    index = 0
+    while start < count - step:
+        phrase = section[(index // len(a_notes)) % 2]
+        freq = phrase[index % len(phrase)]
+        mix_at(buffer, start, tone(freq, 0.42, 0.11, kind))
+        mix_at(buffer, start, tone(freq / 2.0, 0.5, 0.05, "sine"))
+        if index % 4 == 0:
+            mix_at(buffer, start, tone(pad, 0.5, 0.04, "tri"))
+        if pulse and index % 2 == 0:
+            mix_at(buffer, start, tone(pad / 2.0, 0.08, 0.16, "square"))
+        start += step
+        index += 1
+    peak = max(1e-6, max(abs(s) for s in buffer))
+    return [s / peak * 0.7 for s in buffer]
+
+
 def main() -> None:
-    write_wav(ROOT / "music_town.wav", ab_loop([392, 440, 494, 587, 494, 440], [349, 392, 440, 523, 440, 392], "sine", 196))
-    write_wav(ROOT / "music_lantern_hollow.wav", ab_loop([293, 349, 392, 349, 330, 294], [247, 294, 349, 330, 277, 247], "tri", 146))
-    write_wav(ROOT / "music_crystal_depths.wav", ab_loop([523, 659, 784, 659, 587, 523], [494, 587, 698, 659, 554, 494], "sine", 261))
-    write_wav(ROOT / "music_ember_sanctuary.wav", ab_loop([220, 247, 196, 220, 185, 196], [185, 220, 247, 220, 196, 174], "square", 110))
-    write_wav(ROOT / "music_lantern_hollow_deep.wav", loop_bed([247, 311, 370, 311, 277, 247], 5.4, "tri", 123))
-    write_wav(ROOT / "music_crystal_depths_deep.wav", loop_bed([698, 784, 880, 784, 659, 587], 4.8, "sine", 220))
-    write_wav(ROOT / "music_ember_sanctuary_deep.wav", loop_bed([185, 220, 165, 196, 147, 165], 5.0, "square", 92))
+    write_wav(ROOT / "music_town.wav", long_track([392, 440, 494, 587, 494, 440], [349, 392, 440, 523, 440, 392], "sine", 196))
+    write_wav(ROOT / "music_lantern_hollow.wav", long_track([293, 349, 392, 349, 330, 294], [247, 294, 349, 330, 277, 247], "tri", 146))
+    write_wav(ROOT / "music_crystal_depths.wav", long_track([523, 659, 784, 659, 587, 523], [494, 587, 698, 659, 554, 494], "sine", 261))
+    write_wav(ROOT / "music_ember_sanctuary.wav", long_track([220, 247, 196, 220, 185, 196], [185, 220, 247, 220, 196, 174], "square", 110))
+    write_wav(ROOT / "music_lantern_hollow_deep.wav", long_track([247, 311, 370, 311, 277, 247], [220, 277, 330, 294, 247, 220], "tri", 123, 52.0))
+    write_wav(ROOT / "music_crystal_depths_deep.wav", long_track([698, 784, 880, 784, 659, 587], [659, 784, 880, 784, 698, 659], "sine", 220, 52.0))
+    write_wav(ROOT / "music_ember_sanctuary_deep.wav", long_track([185, 220, 165, 196, 147, 165], [147, 185, 220, 196, 165, 147], "square", 92, 52.0))
     write_wav(ROOT / "sfx_hit.wav", tone(520, 0.08, 0.35, "square") + tone(280, 0.12, 0.2, "sine"))
     write_wav(ROOT / "sfx_hurt.wav", tone(240, 0.16, 0.3, "tri") + noise(0.08, 0.08, 3))
     write_wav(ROOT / "sfx_faint.wav", tone(180, 0.4, 0.25, "sine") + tone(120, 0.45, 0.18, "tri"))
@@ -127,9 +152,9 @@ def main() -> None:
     write_wav(ROOT / "sting_victory.wav", tone(523, 0.18, 0.22, "sine") + tone(659, 0.22, 0.2, "sine") + tone(784, 0.28, 0.18, "sine"))
     write_wav(ROOT / "sting_defeat.wav", tone(196, 0.3, 0.22, "tri") + tone(146, 0.36, 0.18, "sine"))
     write_wav(ROOT / "sting_boss.wav", tone(110, 0.2, 0.2, "square") + tone(165, 0.24, 0.16, "tri"))
-    write_wav(ROOT / "music_boss_lantern_hollow.wav", ab_loop([220, 277, 330, 277, 247, 220], [196, 247, 294, 277, 220, 196], "tri", 110))
-    write_wav(ROOT / "music_boss_crystal_depths.wav", ab_loop([440, 554, 659, 554, 494, 440], [392, 494, 587, 554, 440, 392], "sine", 220))
-    write_wav(ROOT / "music_boss_ember_sanctuary.wav", ab_loop([146, 174, 196, 164, 138, 146], [130, 164, 196, 174, 146, 130], "square", 73))
+    write_wav(ROOT / "music_boss_lantern_hollow.wav", long_track([220, 277, 330, 277, 247, 220], [196, 247, 294, 277, 220, 196], "tri", 110, 46.0, True))
+    write_wav(ROOT / "music_boss_crystal_depths.wav", long_track([440, 554, 659, 554, 494, 440], [392, 494, 587, 554, 440, 392], "sine", 220, 46.0, True))
+    write_wav(ROOT / "music_boss_ember_sanctuary.wav", long_track([146, 174, 196, 164, 138, 146], [130, 164, 196, 174, 146, 130], "square", 73, 46.0, True))
     write_wav(ROOT / "sfx_hit_spark.wav", tone(980, 0.05, 0.18, "sine") + tone(1460, 0.04, 0.1, "sine"))
     write_wav(ROOT / "ambience_town.wav", ambience(4.0, 196.0, 2))
     write_wav(ROOT / "ambience_lantern_hollow.wav", ambience(4.4, 146.0, 5))
