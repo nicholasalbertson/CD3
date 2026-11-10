@@ -1,10 +1,10 @@
 {
   "affine": 0.65,
-  "average_fps_including_capture": 16.5289256198347,
+  "average_fps_including_capture": 14.405762304922,
   "capture_frames": 12,
   "dialogue": false,
   "draw_calls": 166.0,
-  "elapsed_ms": 726,
+  "elapsed_ms": 833,
   "engine": "4.7.2-stable (official)",
   "floor": 1,
   "image": "vis5-town.png",
@@ -13,7 +13,7 @@
     360
   ],
   "jitter": 0.35,
-  "last_fps_sample": 6.0,
+  "last_fps_sample": 7.0,
   "output_resolution": [
     1280,
     720
