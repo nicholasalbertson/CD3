@@ -2,6 +2,7 @@
 
 **UTC:** 2026-11-10  
 **Branch:** `cursor/ashlantern-original-v1-b044`  
+**Implementation commit:** `11fc2adcaee8483ed6a8a8fb0c2d0bc10074418d`  
 **Base:** `main` at `57b25a97d74514c8a020ca291ad11e367a0a58c3`  
 **Engine:** Godot 4.7.2.stable (official), Linux x86_64, llvmpipe  
 **Repo visibility:** PRIVATE, confirmed with `gh repo view` on 2026-11-10. The handoff zip was not attached (corrupt archive, no central directory) and was not compared.
