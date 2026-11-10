@@ -811,6 +811,69 @@ func run(output: String, host: Node = null) -> bool:
 	check("lantern_curse_is_dim", s.floor_curse == "dim" and s.hp == 11, {"curse": s.floor_curse, "hp": s.hp})
 	var shard = s._make_enemy(Vector2i(6, 6), "Shardling", 8, 1)
 	check("shardling_role_is_flee", str(shard.get("role", "")) == "flee", {"role": shard.get("role", "")})
+	s = fresh()
+	s.wren_level = 2
+	s.team_meter = 100
+	s.follower = Vector2i(1, 3)
+	s.enemy = Vector2i(3, 3)
+	s.enemies[0]["pos"] = Vector2i(3, 3)
+	s.facing = Vector2i.RIGHT
+	s.act("team_strike")
+	check("team_strike_spends_the_meter", s.enemy_hp == 12 - 10 and s.team_meter == 0 and s.last_callout == "LINK", {"hp": s.enemy_hp, "meter": s.team_meter, "call": s.last_callout})
+	s = fresh()
+	s.wren_level = 2
+	s.team_meter = 40
+	s.hp = 6
+	s.follower = Vector2i(1, 3)
+	s.act("wait")
+	check("wren_heals_from_the_link_when_low", s.hp == 10 and s.team_meter == 0, {"hp": s.hp, "meter": s.team_meter})
+	s = fresh()
+	s.wren_level = 2
+	s.player = Vector2i(5, 6)
+	s.follower = Vector2i(5, 7)
+	s.walls.erase(s.follower)
+	for dir in Simulation.STEP_DIRS:
+		var around: Vector2i = s.player + dir
+		if around != s.follower:
+			s.walls[around] = true
+	s.act("wait")
+	check("wren_guards_a_corner", s.wren_cover == 1, {"cover": s.wren_cover, "msg": s.message})
+	s = fresh()
+	s.walls.erase(Vector2i(3, 3))
+	s.walls.erase(Vector2i(4, 3))
+	s.ice_tiles[Vector2i(3, 3)] = true
+	s.player = Vector2i(2, 3)
+	s.follower = Vector2i(2, 4)
+	s.act("move", Vector2i.RIGHT)
+	check("ice_slides_one_open_tile", s.player == Vector2i(4, 3), {"player": s.player, "msg": s.message})
+	s = fresh()
+	s.floor_curse = "scorch"
+	s.fire_tiles[Vector2i(2, 3)] = true
+	s.energy = 40
+	s.act("wait")
+	check("fire_tile_costs_one_energy", s.energy == 38, {"en": s.energy})
+	s = fresh()
+	s.floor_number = 2
+	s.floor_curse = "dim"
+	s.seen_cells.clear()
+	s._mark_sight()
+	s.enemy = Vector2i(10, 3)
+	s.enemies[0]["pos"] = Vector2i(10, 3)
+	s.enemy_atb = 80
+	s._pull_legacy()
+	s.act("wait")
+	check("dim_foe_waits_outside_the_lantern", s.enemy == Vector2i(10, 3) and not s.in_sight(Vector2i(10, 3)), {"enemy": s.enemy})
+	s = fresh()
+	s.boss_cleared[1] = true
+	s.boss_cleared[2] = true
+	s.boss_cleared[3] = true
+	s.status = "won"
+	var endless: bool = s.act("enter_bonus")
+	check("gallery_is_endless", endless and s.dungeon_id == 4 and s.max_floors >= 20 and s.status == "playing", {"floors": s.max_floors})
+	s.floor_number = 6
+	s._record_board()
+	var again = fresh()
+	check("board_keeps_the_best_floor", again.best_floor >= 6, {"best": again.best_floor})
 	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
 	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
 	edge_file.store_string(JSON.stringify(edge))

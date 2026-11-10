@@ -8,6 +8,31 @@
 
 Art of characters, enemies, and bosses was not redrawn. Floors, walls, town props, fog, and the HUD were rebuilt with flat colors and no noise textures. No Square Enix material was added.
 
+## Definition of done
+
+Each round takes its work from the largest open items here and in the latest gap list. Sprites stay as they are. Everything added is original.
+
+- [x] Campaign beginning, middle, and ending: title, a short intro, three dungeons with town between them, and an ending line when all three are clear
+- [ ] The ending is one line, not a scene you remain in
+- [x] All three dungeons, plus an endless gallery after the clears and a local board of the best floor
+- [ ] The gallery reuses the same rooms. It is not its own place
+- [x] Menus for the title, pack, status, smith, settings, pause, and map
+- [ ] One save file, not a set of slots
+- [x] A seven-step tutorial whose skip is remembered
+- [ ] The tutorial does not teach the smith, the link, or the curses
+- [x] The prepared 12-seed sweep clears every dungeon
+- [ ] That curve is the sweep bot, not a spread of players
+- [x] Original music per area, with chords, a bass line, drums, and a short reverb, plus the effect voices
+- [ ] The beds are still simple synthesis
+- [x] Self-test, render checks, and the fuzz stay inside the map
+- [ ] Softlocks outside that suite are not fully hunted
+- [x] Native play stays near 30 FPS on llvmpipe at height 360, and the web build saves
+- [ ] Web SwiftShader is still short of comfortable play. There is no shipping desktop build. iPhone Safari was not run
+- [x] Remap, text size, reduced motion, and a colorblind toggle
+- [ ] The colorblind toggle does not restyle every mark, and saves are still one slot
+
+Biggest open items: several save slots, a tutorial that covers the smith and the link, and a web frame rate someone can play.
+
 ## Environment pass (2026-11-10)
 
 Runtime floors and walls use `env_smooth.gdshader` (toon). Floor tiles pick one of four painted variants, with a per-cell rotation, so a room does not repeat one stamp. Wall tops use a darker cap texture (moss, cap stone, or cooled crust) so the floor stays the lighter surface. Torches are a post, an iron bracket, a cup, and a flipbook flame, with a flickering point light and a soft pool on the floor. Pip's Rest has six buildings, a cobble lane, a square fountain, fences, signboards, crates, barrels, flower beds, a hedge line, and a cliff behind the roofs. Each area has its own fog color and grade (saturation, contrast, brightness). Character sprites were not redrawn.
@@ -137,6 +162,34 @@ Native full quality **32.1 FPS** at height 360 on llvmpipe (a first sample read 
 | Music | 46–52 s original beds, per-area waves, boss pulse. | Still simple synthesis. No melody you would hum twice. |
 
 Next work: give the partner a second planned beat in a fight, and let a curse change how a floor is walked, still without redrawing sprites.
+
+## Link, curses, grade, and the gallery (2026-11-10)
+
+Wren's second beat is a link meter. From level 2, a hit beside her adds 20, and J spends a full meter on a linked blow of 10 (ESTIMATE, separate from a normal strike). If Pell is at 6 HP or under, she spends 40 of the meter to give back 4 HP. If Pell is cornered, she braces for one blow. A fresh level-1 run does not do either, so the old damage checks stay put.
+
+Curses now change the walk. Lantern darkness shows four tiles, hides the rest of the minimap, and foes outside that light wait. Crystal ice, off the main road, slides you one open tile. Ember fire, also off the road, spreads up to six tiles and costs 1 energy if you stand in it. The old entry taxes remain.
+
+Each area has a three-stop grade in the post pass, and the existing sprites take that area's tint plus a warmer rim when a torch is close. Pixel snap was already the viewport grid. Music is the same 46–52 s shape, now with a chord, a bass line, a drum pattern per area, and two short reverb taps. Still original synthesis.
+
+The ash gallery is endless. A warden holds every fourth landing. The best floor is written to `user://ashlantern_board.json` and remembered on the next launch.
+
+Native full quality **31.4 FPS** at height 360 (a first sample read 27.2). Web preset on SwiftShader: probe **14.7 FPS**, autotune **15.3 FPS**, height 96. The campaign fingerprint still matches. Balance stayed 12/12. Ember mean EN is 73. Self-test is 120 checks, render checks 31. Shots: `app/artifacts/vis10-dim.png`, `vis10-ice.png`, `vis10-fire.png`, `vis10-status.png`.
+
+### Gap list after this pass
+
+| Area | Where it stands | Gap |
+| --- | --- | --- |
+| Cohesive art | Area grade, sprite tint, shared pixel snap. | Sprites and rooms are closer, and still two styles. Rooms are blocky. |
+| Combat juice | Stop, shake, lunge, sparks, callouts, the link. | Recovery is one small heal from the meter. |
+| Grid feel | 0.12 s step, face-then-move, buffer, dust. | A long hold can still feel like a queue. |
+| Monsters | Lean, dash, back-off, scurry, pulse, snore. Foes wait in the dark. | One body per dungeon. Motion is an offset. |
+| Items and forge | Four fusions, smith, pack, status. | No upgrade tree. One save slot. |
+| Partner | Sync, cover, mark, and a charged link with two reactions. | The link is one button, not a plan across a long fight. |
+| Floor events | Darkness, ice, and spreading fire, plus the older rooms. | Ice and fire stay off the road so the sweep can finish. |
+| Hub | Smith, dialogue, and a board for the gallery. | The town layout does not grow. |
+| Music | Chords, bass, drums, a short reverb, per area. | Still simple synthesis. |
+
+Next work, from the definition of done: more than one save slot, and a tutorial that teaches the smith and the link. The web frame rate is the other large open item.
 
 ## Later areas (same day)
 

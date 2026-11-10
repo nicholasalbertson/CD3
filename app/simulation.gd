@@ -92,6 +92,10 @@ var run_hurt: int = 0
 var lowest_energy: int = 100
 var wren_level: int = 1
 var wren_cover: int = 0 ## ESTIMATE: hits Wren will shoulder this floor
+var team_meter: int = 0 ## ESTIMATE 0–100. A full meter is one linked blow.
+const TEAM_NEED := 100
+const SIGHT_RADIUS := 4 ## ESTIMATE lantern curse
+var best_floor: int = 0 ## deepest endless floor written to the local board
 
 func dungeon_meta() -> Dictionary:
 	for d in DUNGEONS:
@@ -137,6 +141,9 @@ func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
 	run_hurt = 0
 	lowest_energy = 100
 	wren_level = 1
+	wren_cover = 0
+	team_meter = 0
+	_load_board()
 	known_traps.clear()
 	presented_action = ""
 	if begin_in_town:
@@ -251,6 +258,10 @@ func generate_floor() -> void:
 	rng.seed = run_seed + floor_number * 7919
 	walls.clear()
 	room_tags.clear()
+	ice_tiles.clear()
+	fire_tiles.clear()
+	seen_cells.clear()
+	floor_curse = ""
 	# Border walls.
 	for y in range(SIZE.y):
 		for x in range(SIZE.x):
@@ -355,8 +366,19 @@ func generate_floor() -> void:
 			var mite := _make_enemy(ton_pos, "mite", 1.1, true)
 			mite["role"] = "caller"
 			enemies.append(mite)
-	# Boss on final floor of the dungeon.
-	if floor_number >= max_floors:
+	# Boss on the final floor. The endless gallery instead posts a warden every fourth landing.
+	if dungeon_id == 4 and floor_number > 0 and floor_number % 4 == 0:
+		var gate_pos := Vector2i(10, 5)
+		walls.erase(gate_pos)
+		enemies.clear()
+		var gate := _make_enemy(gate_pos, "warden", 1.15, true)
+		gate.hp = 28 ## ESTIMATE gallery landing
+		gate.max_hp = 28
+		gate.phase = 1
+		gate.state = "boss"
+		enemies.append(gate)
+		note("A gallery landing. The warden holds the stair. ESTIMATE.")
+	elif floor_number >= max_floors:
 		var meta := dungeon_meta()
 		var boss_pos := Vector2i(10, 5)
 		walls.erase(boss_pos)
@@ -388,6 +410,7 @@ func generate_floor() -> void:
 		nut = Vector2i(4, 5)
 		walls.erase(nut)
 	enemy_actions = 0
+	_mark_sight()
 	_push_legacy()
 
 func _carve_room(room: Rect2i) -> void:
@@ -604,6 +627,8 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"run_hurt": run_hurt,
 		"lowest_energy": lowest_energy,
 		"wren_level": wren_level,
+		"team_meter": team_meter,
+		"best_floor": best_floor,
 		"forge_stock": forge_stock.duplicate(),
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -829,6 +854,8 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	run_hurt = int(data.get("run_hurt", 0))
 	lowest_energy = int(data.get("lowest_energy", energy))
 	wren_level = maxi(1, int(data.get("wren_level", 1)))
+	team_meter = clampi(int(data.get("team_meter", 0)), 0, TEAM_NEED)
+	best_floor = maxi(best_floor, int(data.get("best_floor", 0)))
 	forge_stock.clear()
 	var raw_stock = data.get("forge_stock", {})
 	if typeof(raw_stock) == TYPE_DICTIONARY:
@@ -925,6 +952,9 @@ func _tag_open(cell: Vector2i, tag: String) -> void:
 var secret_walls: Dictionary = {}
 var floor_curse: String = ""
 var hunger_ward: int = 0 ## ESTIMATE steps of softer hunger
+var ice_tiles: Dictionary = {}
+var fire_tiles: Dictionary = {}
+var seen_cells: Dictionary = {}
 
 func _plant_secret_wall() -> void:
 	secret_walls.clear()
@@ -936,23 +966,140 @@ func _plant_secret_wall() -> void:
 				return
 
 func _apply_floor_curse() -> void:
+	ice_tiles.clear()
+	fire_tiles.clear()
 	if floor_number < 2 or status != "playing":
 		floor_curse = ""
+		_mark_sight()
 		return
 	match theme_id():
 		"crystal_depths":
 			floor_curse = "slip"
 			energy = maxi(0, energy - 1)
-			note("Cursed floor: the crystal slicks the ground. −1 EN. ESTIMATE.")
+			_plant_ice()
+			note("Cursed floor: the crystal slicks the ground. Ice slides you one tile. −1 EN. ESTIMATE.")
 		"ember_sanctuary":
 			floor_curse = "scorch"
 			energy = maxi(0, energy - 2)
-			note("Cursed floor: the kiln drinks 2 energy. ESTIMATE.")
+			_plant_fire()
+			note("Cursed floor: the kiln drinks 2 energy. Fire spreads off the road. ESTIMATE.")
 		_:
 			floor_curse = "dim"
 			if hp > 8:
 				hp -= 1
-			note("Cursed floor: the lantern dims. −1 HP. ESTIMATE.")
+			note("Cursed floor: the lantern dims. You see %d tiles. −1 HP. ESTIMATE." % SIGHT_RADIUS)
+	if floor_curse == "dim":
+		seen_cells.clear()
+	_mark_sight()
+
+func _road_cell(cell: Vector2i) -> bool:
+	## The sweep walks the spine and the two columns. Curses stay off that road.
+	return cell.y == 3 or cell.x == 2 or cell.x == 10 or cell == stairs or cell == stove or cell == player or cell == item or cell == nut
+
+func _plant_ice() -> void:
+	for cell in [Vector2i(6, 6), Vector2i(8, 6), Vector2i(4, 7)]:
+		if not is_wall(cell) and not _road_cell(cell) and not traps.has(cell):
+			ice_tiles[cell] = true
+
+func _plant_fire() -> void:
+	for cell in [Vector2i(7, 7), Vector2i(9, 6)]:
+		if not is_wall(cell) and not _road_cell(cell) and not traps.has(cell):
+			fire_tiles[cell] = true
+
+func _spread_fire() -> void:
+	if floor_curse != "scorch" or fire_tiles.size() >= 6:
+		return
+	var keys: Array = fire_tiles.keys()
+	if keys.is_empty():
+		return
+	var origin: Vector2i = keys[posmod(turns, keys.size())]
+	for dir in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var nxt: Vector2i = origin + dir
+		if is_wall(nxt) or fire_tiles.has(nxt) or _road_cell(nxt) or nxt.y < 6:
+			continue
+		fire_tiles[nxt] = true
+		return
+
+func _mark_sight() -> void:
+	if floor_curse != "dim":
+		for y in range(SIZE.y):
+			for x in range(SIZE.x):
+				seen_cells[Vector2i(x, y)] = true
+		return
+	for y in range(SIZE.y):
+		for x in range(SIZE.x):
+			var cell := Vector2i(x, y)
+			if chebyshev(cell, player) <= SIGHT_RADIUS:
+				seen_cells[cell] = true
+
+func in_sight(cell: Vector2i) -> bool:
+	if floor_curse != "dim":
+		return true
+	return seen_cells.has(cell)
+
+func _slide_open(cell: Vector2i) -> bool:
+	return not is_wall(cell) and enemy_at(cell) < 0 and cell != follower
+
+func _player_cornered() -> bool:
+	var open_n := 0
+	var foes := 0
+	for dir in STEP_DIRS:
+		var nxt: Vector2i = player + dir
+		if enemy_at(nxt) >= 0:
+			foes += 1
+		elif not is_wall(nxt) and nxt != follower:
+			open_n += 1
+	return open_n <= 1 or foes >= 2
+
+func _wren_react(action: String) -> void:
+	## ESTIMATE. Wren only does this once she has a second level, so a fresh run is unchanged.
+	if wren_level < 2 or partner_id != "wren" or status != "playing":
+		return
+	if chebyshev(follower, player) > 1:
+		return
+	if action != "heal" and hp > 0 and hp <= 6 and team_meter >= 40:
+		team_meter -= 40
+		hp = mini(MAX_HP, hp + 4) ## ESTIMATE: she spends the link, not your dew
+		note("Wren steadies you from the link. +4 HP. ESTIMATE.")
+	if _player_cornered() and wren_cover <= 0:
+		wren_cover = 1
+		note("Wren steps into the corner and braces. ESTIMATE.")
+
+func _record_board() -> void:
+	if dungeon_id != 4 or floor_number <= 0:
+		return
+	bonus_depth = maxi(bonus_depth, floor_number)
+	best_floor = maxi(best_floor, floor_number)
+	var path := "user://ashlantern_board.json"
+	var rows: Array = []
+	if FileAccess.file_exists(path):
+		var old := FileAccess.open(path, FileAccess.READ)
+		if old != null:
+			var parsed = JSON.parse_string(old.get_as_text())
+			old.close()
+			if typeof(parsed) == TYPE_DICTIONARY and parsed.has("rows"):
+				rows = parsed["rows"]
+	rows.append({"floor": floor_number, "seed": run_seed})
+	rows.sort_custom(func(a, b): return int(a.get("floor", 0)) > int(b.get("floor", 0)))
+	if rows.size() > 5:
+		rows = rows.slice(0, 5)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return
+	file.store_string(JSON.stringify({"best": best_floor, "rows": rows}))
+	file.close()
+
+func _load_board() -> void:
+	var path := "user://ashlantern_board.json"
+	if not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) == TYPE_DICTIONARY:
+		best_floor = maxi(best_floor, int(parsed.get("best", 0)))
 
 func _lore_note() -> String:
 	match theme_id():
@@ -1219,6 +1366,12 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		if target == follower:
 			follower = previous
 		player = target
+		var slid := false
+		if ice_tiles.has(player):
+			var slide: Vector2i = player + facing
+			if _slide_open(slide):
+				player = slide
+				slid = true
 		if item == player:
 			bottles += 1
 			inventory.append("dew")
@@ -1275,7 +1428,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		elif traps.has(player):
 			_spring_trap(player)
 		else:
-			note("You step; the hollow stirs.")
+			note("The ice carries you one tile." if slid else "You step; the hollow stirs.")
+		_mark_sight()
 	elif action == "attack":
 		var hit := enemy_at(player + facing)
 		if hit >= 0 and hook_durability > 0:
@@ -1287,6 +1441,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				dmg += mini(2, wren_level) ## ESTIMATE: Wren adds her weight when she is in step
 			last_damage = dmg
 			last_callout = "COMBO" if synced else ("CRIT" if dmg >= 8 else "HIT")
+			if wren_level >= 2 and chebyshev(follower, player) <= 2:
+				team_meter = mini(TEAM_NEED, team_meter + 20) ## ESTIMATE link charge
 			var before_hp := int(enemies[hit]["hp"])
 			enemies[hit]["hp"] = maxi(0, before_hp - dmg)
 			hook_durability = maxi(0, hook_durability - 1)
@@ -1406,7 +1562,11 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			note("Stand on the glowing stairs to descend.")
 			_push_legacy()
 			return false
-		if floor_number >= max_floors:
+		if dungeon_id == 4 and floor_number % 4 == 0 and enemy_alive():
+			note("The warden still holds this landing.")
+			_push_legacy()
+			return false
+		if floor_number >= max_floors and dungeon_id != 4:
 			if enemy_alive():
 				note("Defeat the boss before the exit opens.")
 				_push_legacy()
@@ -1425,6 +1585,9 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		else:
 			_gain_material()
 			floor_number += 1
+			if dungeon_id == 4:
+				max_floors = maxi(max_floors, floor_number + 4)
+				_record_board()
 			generate_floor()
 			if dungeon_id == 3:
 				energy = mini(100, energy + 32) ## ESTIMATE: Ember floors give a heat-break so the long run stays fair
@@ -1495,6 +1658,35 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				enemies[i]["atb"] = 0.0
 				enemies[i]["speed"] = maxf(0.5, float(enemies[i]["speed"]) * 0.5)
 		note("Chill book slows the pack. ESTIMATE.")
+	elif action == "team_strike":
+		if wren_level < 2 or team_meter < TEAM_NEED:
+			note("The link is not charged. Wren needs level 2 and a full meter. ESTIMATE.")
+			_push_legacy()
+			return false
+		if chebyshev(follower, player) > 1:
+			note("Wren needs to be beside you for the link.")
+			_push_legacy()
+			return false
+		var linked := enemy_at(player + facing)
+		if linked < 0 or hook_durability <= 0:
+			note("The link finds no foe.")
+			_push_legacy()
+			return false
+		team_meter = 0
+		var link_dmg := PLAYER_DAMAGE + 4 ## ESTIMATE charged team blow, apart from a normal strike
+		last_damage = link_dmg
+		last_callout = "LINK"
+		var before_link := int(enemies[linked]["hp"])
+		enemies[linked]["hp"] = maxi(0, before_link - link_dmg)
+		hook_durability = maxi(0, hook_durability - 1)
+		if int(enemies[linked]["hp"]) <= 0:
+			enemies[linked]["atb"] = 0.0
+			enemies[linked]["state"] = "dead"
+			run_kills += 1
+			money += 5
+			note("Wren and Pell land the link. The foe falls. ESTIMATE.")
+		else:
+			note("Linked blow: %d. ESTIMATE." % link_dmg)
 	elif action == "hearth_token" or action == "feather_escape":
 		if not inventory.has("hearth_token"):
 			note("No hearth token.")
@@ -1555,6 +1747,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	if turns == 5 and inventory.size() < INV_CAP and not inventory.has("hook_mat"):
 		inventory.append("hook_mat")
 	advance_enemies(float(COSTS.get(action, 25)))
+	_wren_react(action)
 	if coat_durability > 0 and hp < MAX_HP:
 		pass # placeholder for damage reduction hook
 	if hp <= 0:
@@ -1585,6 +1778,11 @@ func _tick_hunger_and_status() -> void:
 		note("Poison bites. PSN %d. Wren wrinkles her nose. ESTIMATE." % poison)
 	if confusion > 0:
 		confusion -= 1
+	if status == "playing" and fire_tiles.has(player):
+		energy = maxi(0, energy - 1) ## ESTIMATE: standing in the kiln's fire
+		note("The flame licks the lantern. −1 EN. ESTIMATE.")
+	if status == "playing":
+		_spread_fire()
 	run_hurt += maxi(0, before_hp - hp)
 
 func _maybe_boss_phase(index: int, before_hp: int) -> void:
@@ -1629,13 +1827,14 @@ func enter_bonus() -> bool:
 		return false
 	dungeon_id = 4
 	floor_number = 1
-	max_floors = 4 ## ESTIMATE
+	max_floors = 99 ## ESTIMATE endless gallery. A warden waits on every fourth landing.
 	status = "playing"
 	turns = 0
+	_load_board()
 	if hard_mode:
-		note("The ash gallery opens under harder rules. ESTIMATE.")
+		note("The ash gallery opens under harder rules. It does not end. Best floor %d. ESTIMATE." % best_floor)
 	else:
-		note("The ash gallery opens. Same tiles, a new seed of trouble. ESTIMATE.")
+		note("The ash gallery opens and does not end. Best floor %d. ESTIMATE." % best_floor)
 	generate_floor()
 	return true
 
@@ -1741,6 +1940,8 @@ func _return_to_town() -> bool:
 
 func _on_defeat() -> void:
 	# S3.5 ESTIMATE death penalty: lose inventory, half money, keep status lost for tests.
+	if dungeon_id == 4:
+		_record_board()
 	status = "lost"
 	inventory.clear()
 	bottles = 0
@@ -1794,6 +1995,9 @@ func advance_enemies(base_amount: float) -> void:
 			enemy_actions += 1
 			var gap := chebyshev(enemies[i]["pos"], player)
 			var role := str(enemies[i].get("role", "chase"))
+			if floor_curse == "dim" and gap > SIGHT_RADIUS + 1:
+				enemies[i]["state"] = "wait"
+				continue
 			if role == "caller" and not bool(enemies[i].get("called", false)) and gap <= 5:
 				enemies[i]["called"] = true
 				for j in range(enemies.size()):

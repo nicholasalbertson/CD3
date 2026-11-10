@@ -26,6 +26,7 @@ var shake: float = 0.0
 var boss_telegraph: bool = false
 var trap_markers: Array = []
 var current_theme: String = ""
+var in_town: bool = false
 var billboard_fit: float = 1.0
 var base_quad_size: Dictionary = {}
 var camera_extra: Vector3 = Vector3.ZERO
@@ -352,16 +353,37 @@ func _act_out_role() -> void:
 	elif foe_role_name == "flee":
 		foe.position += Vector3(sin(clock * 16.0) * 0.1, 0, cos(clock * 16.0) * 0.06)
 
+func _area_sprite_tint() -> Vector3:
+	## Pull the existing sprite toward the room palette. The art itself is not redrawn.
+	if in_town:
+		return Vector3(0.9, 0.96, 0.8)
+	match current_theme:
+		"crystal_depths":
+			return Vector3(0.78, 0.9, 1.08)
+		"ember_sanctuary":
+			return Vector3(1.08, 0.78, 0.66)
+		_:
+			return Vector3(1.06, 0.92, 0.74)
+
 func _tint_sprites_from_torches() -> void:
-	var warmth := Vector3(1.0, 0.97, 0.92)
+	var tint := _area_sprite_tint()
+	var rim := Color(1.0, 0.86, 0.58)
 	if is_instance_valid(hero):
 		for lamp in torch_lights:
 			if lamp is Node3D and hero.global_position.distance_to((lamp as Node3D).global_position) < 4.2:
-				warmth = Vector3(1.18, 1.02, 0.82)
+				tint = Vector3(tint.x * 1.16, tint.y * 1.02, tint.z * 0.82)
+				rim = Color(1.0, 0.72, 0.38)
 				break
+	if in_town:
+		rim = Color(0.82, 0.9, 0.62)
+	elif current_theme == "crystal_depths":
+		rim = Color(0.75, 0.9, 1.0)
+	elif current_theme == "ember_sanctuary":
+		rim = Color(1.0, 0.62, 0.38)
 	for mat in artwork_materials:
 		if mat:
-			mat.set_shader_parameter("light_tint", warmth)
+			mat.set_shader_parameter("light_tint", tint)
+			mat.set_shader_parameter("outline_color", Vector3(rim.r, rim.g, rim.b))
 
 func _callout(text: String, pos: Vector3, color: Color) -> void:
 	var label := Label3D.new()
@@ -415,7 +437,7 @@ func _palette(sim) -> Dictionary:
 	if theme == "crystal_depths":
 		return {"floor": Color("d4e4f0"), "wall": Color("7e98ae"), "trim": Color("5a7084"), "cap": Color("6a727c"), "cap_tex": "cap_stone", "path": Color("6a8498"), "glow": Color("9ad8ff"), "fog": Color("142433"), "floor_tex": "crystal_atlas", "wall_tex": "crystal", "sun": Color("d5e4f4"), "sun_energy": 0.58, "grade_sat": 0.84, "grade_con": 1.14, "grade_bri": 1.0}
 	if theme == "ember_sanctuary":
-		return {"floor": Color("e4c8bc"), "wall": Color("8a6056"), "trim": Color("6a4038"), "cap": Color("6a4038"), "cap_tex": "cap_crust", "path": Color("6a4036"), "glow": Color("ff6a2a"), "fog": Color("1a0c0a"), "floor_tex": "lava_atlas", "wall_tex": "wall", "sun": Color("ffc0a0"), "sun_energy": 0.52, "grade_sat": 1.16, "grade_con": 1.16, "grade_bri": 1.0}
+		return {"floor": Color("e4c8bc"), "wall": Color("8a6056"), "trim": Color("6a4038"), "cap": Color("6a4038"), "cap_tex": "cap_crust", "path": Color("6a4036"), "glow": Color("ff6a2a"), "fog": Color("1a0c0a"), "floor_tex": "lava_atlas", "wall_tex": "wall", "sun": Color("ffc0a0"), "sun_energy": 0.52, "grade_sat": 0.9, "grade_con": 1.08, "grade_bri": 0.98}
 	return {"floor": Color("c4a070"), "wall": Color("9a7a62"), "trim": Color("6a5344"), "cap": Color("6e5c4c"), "cap_tex": "cap_moss", "path": Color("8a6848"), "glow": Color("ffb45a"), "fog": Color("241610"), "floor_tex": "stone_atlas", "wall_tex": "wall", "sun": Color("ffd8b0"), "sun_energy": 0.6, "grade_sat": 1.06, "grade_con": 1.14, "grade_bri": 1.0}
 
 func paint(color: Color, emission: float = 0.0, tex_name: String = "", world_uv: bool = false) -> ShaderMaterial:
@@ -469,6 +491,7 @@ func build_floor(sim) -> void:
 	current_floor = sim.floor_number
 	current_seed = sim.run_seed
 	current_theme = str(sim.theme_id()) if sim.has_method("theme_id") else "lantern_hollow"
+	in_town = str(sim.status) == "town"
 	cave_width = (sim.SIZE.x - 1) * TILE
 	if is_instance_valid(scenery):
 		remove_child(scenery)
@@ -922,14 +945,14 @@ func _soft_pool(pos: Vector3, glow: Color, radius: float) -> void:
 		var node := instance(scenery, card, pos + Vector3(0, 0.04, 0), mat)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _decal(pos: Vector3, file_name: String, span: float) -> Node3D:
+func _decal(pos: Vector3, file_name: String, span: float, tint: Color = Color(1, 1, 1, 0.9)) -> Node3D:
 	var path := "res://assets/tiles/crafted/%s.png" % file_name
 	if not ResourceLoader.exists(path):
 		return null
 	var mat := ShaderMaterial.new()
 	mat.shader = DECAL_SHADER
 	mat.set_shader_parameter("albedo_tex", load(path))
-	mat.set_shader_parameter("tint", Color(1, 1, 1, 0.9))
+	mat.set_shader_parameter("tint", tint)
 	var card := QuadMesh.new()
 	card.orientation = PlaneMesh.FACE_Y
 	card.size = Vector2(span, span)
@@ -1085,6 +1108,17 @@ func _scatter_decals(sim, theme: String) -> void:
 			if card != null:
 				card.rotation.y = float((x * 5 + y) % 4) * PI * 0.5
 			placed += 1
+	_dress_curses(sim)
+
+func _dress_curses(sim) -> void:
+	if low_spec or sim == null:
+		return
+	var ice: Dictionary = sim.ice_tiles if "ice_tiles" in sim else {}
+	var flame: Dictionary = sim.fire_tiles if "fire_tiles" in sim else {}
+	for cell in ice.keys():
+		_decal(world_position(cell), "puddle", 1.15, Color(0.72, 0.9, 1.0, 0.88))
+	for cell in flame.keys():
+		_decal(world_position(cell), "ember", 1.05, Color(1.0, 0.42, 0.12, 0.92))
 
 func _add_light_shafts(glow: Color) -> void:
 	# Layered soft cards stand in for volumetric shafts. Hard cones read as plastic.
@@ -1323,7 +1357,7 @@ func sync(sim, instant: bool = false) -> void:
 			var call_color := Color("fff4d2")
 			if sim.last_callout == "MISS":
 				call_color = Color("d7d2cc")
-			elif sim.last_callout == "CRIT" or sim.last_callout == "COMBO":
+			elif sim.last_callout == "CRIT" or sim.last_callout == "COMBO" or sim.last_callout == "LINK":
 				call_color = Color("ffb15a")
 			_callout(sim.last_callout, hero.position + Vector3(0.2, 2.3, 0), call_color)
 			sim.last_callout = ""
@@ -1340,6 +1374,19 @@ func sync(sim, instant: bool = false) -> void:
 			boss_telegraph = true
 	_sync_trap_markers(sim)
 	_read_intent(sim)
+	var foe_seen := true
+	if str(sim.floor_curse) == "dim" and sim.has_method("in_sight"):
+		var far: Dictionary = sim.primary_enemy()
+		if not far.is_empty() and not sim.in_sight(far.pos):
+			foe_seen = false
+		if environment != null and environment.environment != null:
+			environment.environment.fog_density = 0.05
+	if is_instance_valid(foe):
+		foe.visible = foe_seen
+	if intent_label:
+		intent_label.visible = foe_seen
+	if pip_label:
+		pip_label.visible = foe_seen
 	if instant:
 		for key in ["Pell", "Wren", "Cinderling"]:
 			glide_u[key] = 1.0
@@ -1426,6 +1473,18 @@ func hero_viewport_rect() -> Rect2:
 	var pix_h: float = maxf(1.0, absf(crown.y - feet.y))
 	var pix_w: float = pix_h * aspect
 	return Rect2(feet.x - pix_w * 0.5, top, pix_w, pix_h)
+
+func hero_viewport_uv() -> Vector2:
+	if not is_instance_valid(camera) or not is_instance_valid(hero):
+		return Vector2(0.5, 0.45)
+	var vp := hero.get_viewport()
+	if vp == null:
+		return Vector2(0.5, 0.45)
+	var px := camera.unproject_position(hero.global_position + Vector3(0, 0.6, 0))
+	var sz := vp.get_visible_rect().size
+	if sz.x < 1.0 or sz.y < 1.0:
+		return Vector2(0.5, 0.45)
+	return Vector2(clampf(px.x / sz.x, 0.0, 1.0), clampf(px.y / sz.y, 0.0, 1.0))
 
 func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
 	super.set_retro_options(resolution, jitter, affine)

@@ -25,6 +25,7 @@ uniform int point_light_count : hint_range(0, 5) = 0;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_strength = 0.0;
 uniform float outline_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 outline_color = vec3(1.0, 0.86, 0.58);
 uniform vec3 light_tint = vec3(1.0);
 uniform float fog_start = 21.0;
 uniform float fog_end = 42.0;
@@ -86,7 +87,7 @@ void fragment() {
 		float side = texture(albedo_texture, uv + vec2(ts.x * 2.0, 0.0)).a;
 		float up = texture(albedo_texture, uv + vec2(0.0, ts.y * 2.0)).a;
 		float rim = clamp((texel.a - min(side, up)) * 2.2, 0.0, 1.0);
-		color += vec3(1.0, 0.86, 0.58) * rim * outline_strength;
+		color += outline_color * rim * outline_strength;
 	}
 	color += emission_color * emission_strength;
 	float fog_amount = clamp((view_distance - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);

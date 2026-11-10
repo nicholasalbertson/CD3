@@ -152,6 +152,7 @@ func _ready() -> void:
 		sim.floor_number = preview_floor
 		sim.max_floors = int(sim.dungeon_meta().floors)
 		sim.generate_floor()
+		sim._apply_floor_curse()
 	if preview_combat:
 		sim.player = Vector2i(5, 3)
 		sim.follower = Vector2i(4, 3)
@@ -176,6 +177,9 @@ func _ready() -> void:
 		sim.hook_affix = "cinder"
 		sim.hunger_ward = 8
 		sim.wren_level = 2
+		sim.team_meter = 80
+		sim.best_floor = 6
+		sim.floor_curse = "dim"
 	elif ui_preview == "smith":
 		title_open = false
 		smith_open = true
@@ -403,12 +407,52 @@ func presentation_hud_text() -> String:
 			place, sim.floor_number, sim.max_floors,
 			sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
 			sim.hook_durability, sim.money
-		]) + _status_marks()
+		]) + _link_mark() + _status_marks()
 	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  HK%d $%d" % [
 		place, sim.floor_number, sim.max_floors, sim.level,
 		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
 		sim.hook_durability, sim.money
-	] + _status_marks()
+	] + _link_mark() + _status_marks()
+
+func _apply_area_grade() -> void:
+	if not is_instance_valid(render_surface) or render_surface.post_process == null or render_surface.post_process.material == null:
+		return
+	var lo := Color("3a2a22")
+	var mid := Color("c4a070")
+	var hi := Color("f4e2c4")
+	var mix := 0.4
+	var theme := sim.theme_id()
+	if sim.status == "town":
+		lo = Color("2e3424")
+		mid = Color("8f9a78")
+		hi = Color("e6e2c4")
+	elif theme == "crystal_depths":
+		lo = Color("1a2836")
+		mid = Color("7e98ae")
+		hi = Color("e4f2ff")
+	elif theme == "ember_sanctuary":
+		lo = Color("341410")
+		mid = Color("a85a3c")
+		hi = Color("f0c2a0")
+		mix = 0.48
+	var mat: ShaderMaterial = render_surface.post_process.material as ShaderMaterial
+	if mat == null:
+		return
+	mat.set_shader_parameter("grade_mix", mix)
+	mat.set_shader_parameter("grade_lo", Vector3(lo.r, lo.g, lo.b))
+	mat.set_shader_parameter("grade_mid", Vector3(mid.r, mid.g, mid.b))
+	mat.set_shader_parameter("grade_hi", Vector3(hi.r, hi.g, hi.b))
+	var radius := 0.0
+	if sim.status == "playing" and sim.floor_curse == "dim":
+		radius = 0.26
+	mat.set_shader_parameter("light_radius", radius)
+	if art != null and art.has_method("hero_viewport_uv"):
+		mat.set_shader_parameter("light_uv", art.hero_viewport_uv())
+
+func _link_mark() -> String:
+	if sim.wren_level < 2:
+		return ""
+	return " L%d" % sim.team_meter
 
 func _status_marks() -> String:
 	var marks := ""
@@ -631,10 +675,11 @@ func _draw_status(canvas: Node2D) -> void:
 		"HP %d / %d    Energy %d" % [sim.hp, Simulation.MAX_HP, sim.energy],
 		"Hook +%d  affix %s  coat +%d" % [sim.hook_bonus, affix, sim.coat_guard],
 		"Hunger ward %d steps    curse %s" % [sim.hunger_ward, curse],
-		"Wren level %d  order %s" % [sim.wren_level, sim.wren_order],
+		"Wren level %d  order %s  link %d" % [sim.wren_level, sim.wren_order, sim.team_meter],
+		"Best gallery floor %d" % sim.best_floor,
 		"Metals cinder %d  prism %d  kiln %d" % [int(sim.forge_stock.get("cinder_chip", 0)), int(sim.forge_stock.get("prism_shard", 0)), int(sim.forge_stock.get("kiln_scale", 0))],
 		"Floor %d  %s" % [sim.floor_number, sim.theme_id()],
-		"Press O to close.",
+		"Press the O key to close.",
 	])
 	_draw_screen(canvas, "STATUS", lines)
 
@@ -690,6 +735,12 @@ func _draw_minimap(canvas: Node2D, origin: Vector2, cell: float) -> void:
 				color = Color("d8c4a0")
 			elif grid == sim.stairs:
 				color = Color("b5c8f5")
+			if sim.ice_tiles.has(grid) and grid != sim.player:
+				color = Color("b7e0f2")
+			elif sim.fire_tiles.has(grid) and grid != sim.player:
+				color = Color("e25822")
+			if sim.floor_curse == "dim" and grid != sim.player and not sim.in_sight(grid):
+				color = Color(0.04, 0.03, 0.02)
 			var cell_rect := Rect2(origin + Vector2(4 + x * cell, 4 + y * cell), Vector2(cell - 1, cell - 1))
 			canvas.draw_rect(cell_rect, color)
 			# Shape as well as color, so the marks stay readable without hue.
@@ -859,6 +910,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_B: do_action("book_spark")
 		KEY_V: do_action("book_chill")
 		KEY_U: do_action("hearth_token")
+		KEY_J: do_action("team_strike")
 		KEY_1: do_action("enter_1")
 		KEY_2: do_action("enter_2")
 		KEY_3: do_action("enter_3")
@@ -1377,6 +1429,7 @@ func _process(delta: float) -> void:
 		if sim.status == "playing" and sim.energy < 25:
 			vignette = 0.34
 		render_surface.post_process.material.set_shader_parameter("vignette_strength", vignette)
+		_apply_area_grade()
 	if benchmark_left > 0.0:
 		if benchmark_warmup < 0.75:
 			benchmark_warmup += delta
