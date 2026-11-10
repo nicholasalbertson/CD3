@@ -6,7 +6,17 @@
 **Engine:** Godot 4.7.2.stable (official), Linux x86_64, llvmpipe  
 **Repo visibility:** PRIVATE, confirmed with `gh repo view` on 2026-11-10. The handoff zip was not attached and was not compared.
 
-Art was not redrawn in this pass. Existing original sprites stay as they are. No Square Enix material was added.
+Art of characters, enemies, and bosses was not redrawn. Floors, walls, town props, fog, and the HUD were rebuilt with flat colors and no noise textures. No Square Enix material was added.
+
+## Environment pass (2026-11-10)
+
+Runtime floors and walls use `env_smooth.gdshader` (toon, no texture). Pip's Rest has shop, smith, and store blocks, a tree, lamps, and a path. Each dungeon has its own palette, trim, a few props, fog, and a key light. Shadow maps, SSAO, and glow run only with a display and full quality; the Compatibility renderer does not show SSAO. Full quality renders at height 360. Low quality stays at height 140 with shadows off.
+
+Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s: before this pass **73.8 FPS** at height 240. After, full quality **43.3 FPS** at height 360. Low quality **89.6 FPS** at height 140. The drop at full quality is the higher internal resolution, not a new texture.
+
+Screenshots: `app/artifacts/vis3-town.png`, `vis3-lantern.png`, `vis3-crystal.png`, `vis3-ember.png`, `vis3-combat.png`, `vis3-phone.png`, `vis3-land.png`.
+
+What still falls short: the sprites are the old pixels on top of the new rooms, the town is a handful of blocks rather than a street, light shafts are simple cones, and SSAO does not appear on this renderer.
 
 ## Working
 

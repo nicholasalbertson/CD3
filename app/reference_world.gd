@@ -1,7 +1,8 @@
 extends "res://visual_world.gd"
 ## Original procedural billboards. All simulation remains in simulation.gd.
 ## World dimensions and camera choices are presentation estimates.
-const CAMERA_OFFSET = Vector3(0.5, 10.5, 8.8)
+const CAMERA_OFFSET = Vector3(0.25, 8.0, 6.6)
+const ENV_SHADER = preload("res://shaders/env_smooth.gdshader")
 const WALK_ANIM_FPS := 10.0 ## ESTIMATE presentation walk cycle rate
 const HERO_KEY := "Pell"
 const PARTNER_KEY := "Wren"
@@ -38,10 +39,16 @@ var low_spec: bool = false
 var reduced_motion: bool = false
 var shown_frame: Dictionary = {}
 var frame_clock: int = 0
+var paint_cache: Dictionary = {}
 
 func setup(sim) -> void:
 	super.setup(sim)
-	camera.fov = 42.0
+	camera.fov = 36.0
+	var sun := get_node_or_null("Warm_key_light") as DirectionalLight3D
+	if sun:
+		sun.visible = true
+		sun.light_energy = 1.15
+		sun.shadow_enabled = false
 	sync(sim, true)
 
 func _dir_name(facing: Vector2i) -> String:
@@ -204,6 +211,34 @@ func _ensure_extra_foes(sim, theme: String = "lantern_hollow") -> void:
 		if alive:
 			_apply_enemy_billboard("Foe%d" % (i + 1), str(sim.enemies[i + 1].kind), theme)
 
+func burst(pos: Vector3, color: Color, count: int) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 1.6
+	for i in range(count):
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.07
+		mesh.height = 0.14
+		var part := instance(self, mesh, pos, mat)
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var angle: float = float(i) * TAU / float(maxi(1, count))
+		effects.append({"node": part, "velocity": Vector3(cos(angle) * 1.5, 1.8, sin(angle) * 1.5), "life": 0.55})
+
+func _shockwave(pos: Vector3, color: Color) -> void:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.12
+	mesh.outer_radius = 0.28
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.85)
+	var ring := instance(self, mesh, pos + Vector3(0, 0.08, 0), mat)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	effects.append({"node": ring, "velocity": Vector3.ZERO, "life": 0.35, "ring": true})
+
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()
 	label.text = "-%d" % amount
@@ -217,19 +252,49 @@ func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	add_child(label)
 	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
 
-func stone_material(sim, wall: bool) -> StandardMaterial3D:
+func _palette(sim) -> Dictionary:
+	var town := sim != null and str(sim.status) == "town"
+	if town:
+		return {
+			"floor": Color("8ea56a"),
+			"wall": Color("d9c4a2"),
+			"trim": Color("c46a45"),
+			"path": Color("c4a36a"),
+			"glow": Color("ffc56a"),
+			"fog": Color("c4b08a"),
+		}
 	var theme := "lantern_hollow"
 	if sim != null and sim.has_method("theme_id"):
-		theme = sim.theme_id()
-	var key = "%s|%d|%s" % [theme, current_floor, wall]
+		theme = str(sim.theme_id())
+	if theme == "crystal_depths":
+		return {"floor": Color("6f93b0"), "wall": Color("3d5878"), "trim": Color("d5e7f4"), "path": Color("8eb0c4"), "glow": Color("9ad8ff"), "fog": Color("1c3348")}
+	if theme == "ember_sanctuary":
+		return {"floor": Color("8a3a28"), "wall": Color("4a221c"), "trim": Color("e07a3a"), "path": Color("a34a2c"), "glow": Color("ff6a2a"), "fog": Color("3a140e")}
+	return {"floor": Color("b07a48"), "wall": Color("6a4330"), "trim": Color("e2b56a"), "path": Color("c48a55"), "glow": Color("ffb45a"), "fog": Color("4a2c18")}
+
+func paint(color: Color, emission: float = 0.0) -> ShaderMaterial:
+	var key := "%s|%.2f" % [color, emission]
+	if paint_cache.has(key):
+		return paint_cache[key]
+	var mat := ShaderMaterial.new()
+	mat.shader = ENV_SHADER
+	mat.set_shader_parameter("albedo_color", color)
+	mat.set_shader_parameter("emission_color", Vector3(color.r, color.g, color.b))
+	mat.set_shader_parameter("emission_strength", emission)
+	paint_cache[key] = mat
+	return mat
+
+func stone_material(sim, wall: bool) -> Material:
+	var theme := "lantern_hollow"
+	if sim != null and sim.has_method("theme_id"):
+		theme = str(sim.theme_id())
+	var town := sim != null and str(sim.status) == "town"
+	var key := "%s|%d|%s|%s" % [theme, current_floor, wall, town]
 	if stone_cache.has(key):
 		return stone_cache[key]
-	var path := "res://assets/tiles/%s/%s.png" % [theme, "wall" if wall else "floor"]
-	if not ResourceLoader.exists(path):
-		path = "res://assets/tiles/lantern_hollow/%s.png" % ("wall" if wall else "floor")
-	var mat = StandardMaterial3D.new()
-	mat.albedo_texture = load(path)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	var colors: Dictionary = _palette(sim)
+	var chosen: Color = colors.wall if wall else colors.floor
+	var mat := paint(chosen)
 	stone_cache[key] = mat
 	return mat
 
@@ -250,8 +315,8 @@ func build_floor(sim) -> void:
 	add_child(scenery)
 	tile_material = stone_material(sim, false)
 	wall_material = stone_material(sim, true)
-	var plane = PlaneMesh.new()
-	plane.size = Vector2.ONE * (TILE + 0.006)
+	var plane := BoxMesh.new()
+	plane.size = Vector3(TILE * 0.985, 0.07, TILE * 0.985)
 	var tiles = MultiMesh.new()
 	tiles.transform_format = MultiMesh.TRANSFORM_3D
 	tiles.mesh = plane
@@ -260,7 +325,13 @@ func build_floor(sim) -> void:
 	floor_batch.name = "ContinuousFloor"
 	floor_batch.multimesh = tiles
 	floor_batch.material_override = tile_material
+	floor_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	scenery.add_child(floor_batch)
+	var grout := BoxMesh.new()
+	grout.size = Vector3((sim.SIZE.x + 6) * TILE, 0.04, (sim.SIZE.y + 6) * TILE)
+	var grout_colors: Dictionary = _palette(sim)
+	var grout_node := instance(scenery, grout, Vector3((sim.SIZE.x - 1) * TILE * 0.5, -0.08, (sim.SIZE.y - 1) * TILE * 0.5), paint(grout_colors.path))
+	grout_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Small tiles, not one giant plane: the PSX vertex snap breaks meshes that
 	# extend far outside the frustum and leaves a void around the floor.
 	var view_size := get_viewport().get_visible_rect().size
@@ -281,15 +352,21 @@ func build_floor(sim) -> void:
 		for sx in range(-extra, sim.SIZE.x + extra):
 			if sx >= 0 and sy >= 0 and sx < sim.SIZE.x and sy < sim.SIZE.y:
 				continue
-			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis.IDENTITY, world_position(Vector2i(sx, sy)) + Vector3(0, -0.02, 0)))
+			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis.IDENTITY, world_position(Vector2i(sx, sy)) + Vector3(0, -0.28, 0)))
 			skirt_i += 1
 	for y in range(sim.SIZE.y):
 		for x in range(sim.SIZE.x):
 			var cell = Vector2i(x, y)
 			var pos = world_position(cell)
-			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos))
+			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.02, 0)))
 	build_cave_walls(sim)
+	_add_wall_trim(sim)
 	make_portal(world_position(sim.stairs))
+	var colors := _palette(sim)
+	if str(sim.status) == "town":
+		_dress_town(colors)
+	else:
+		_dress_dungeon(sim, colors)
 	if "stove" in sim and not sim.is_wall(sim.stove):
 		var stove_root := Node3D.new()
 		stove_root.name = "Stove"
@@ -323,10 +400,9 @@ func build_floor(sim) -> void:
 	if not low_spec:
 		_add_theme_glows(glow)
 		_add_motes(glow)
+		_add_light_shafts(glow)
 	_grade_atmosphere(glow)
-	var cave_material: ShaderMaterial = retro_material(wall_material)
-	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
-	cave_material.set_shader_parameter("use_top_texture", true)
+	_enable_key_light(glow)
 
 func _add_theme_glows(glow: Color) -> void:
 	for spot in [Vector3(2.2, 1.15, 2.4), Vector3(7.4, 1.35, 6.2), Vector3(11.0, 0.9, 3.5)]:
@@ -365,7 +441,19 @@ func _grade_atmosphere(glow: Color) -> void:
 	env.fog_density = 0.0 if low_spec else 0.012
 	env.fog_light_color = haze
 	env.fog_light_energy = 0.55
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.06
+	# SSAO is ignored by the Compatibility renderer this project uses.
+	var fancy := not low_spec and DisplayServer.get_name() != "headless"
+	env.ssao_enabled = fancy
+	env.ssao_radius = 0.85
+	env.ssao_intensity = 1.4
+	env.glow_enabled = fancy
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.12
 
 func _arc_pickup(from: Vector3, to: Vector3, color: Color) -> void:
 	var gem := MeshInstance3D.new()
@@ -428,6 +516,138 @@ func _sync_trap_markers(sim) -> void:
 		if trap_markers[i].visible:
 			trap_markers[i].position = world_position(cells[i]) + Vector3(0, 0.42 + sin(clock * 6.0 + float(i)) * 0.04, 0)
 
+func _add_wall_trim(sim) -> void:
+	var colors: Dictionary = _palette(sim)
+	var trim := paint(colors.trim)
+	var cap := BoxMesh.new()
+	cap.size = Vector3(TILE * 0.9, 0.07, TILE * 0.9)
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			if not sim.is_wall(Vector2i(x, y)):
+				continue
+			var height := 0.58 if y == sim.SIZE.y - 1 else 1.62
+			var node := instance(scenery, cap, world_position(Vector2i(x, y)) + Vector3(0, height, 0), trim)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _prop(mesh: Mesh, pos: Vector3, mat: Material, shadow: bool = false) -> MeshInstance3D:
+	var node := instance(scenery, mesh, pos, mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and not low_spec else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+func _dress_town(colors: Dictionary) -> void:
+	var plaster := paint(colors.wall)
+	var roof := paint(colors.trim)
+	var wood := paint(Color("6b4a32"))
+	var leaf := paint(Color("5f8a45"))
+	var lamp := paint(colors.glow, 1.6)
+	var body := BoxMesh.new()
+	body.size = Vector3(1.7, 1.25, 1.45)
+	var lid := BoxMesh.new()
+	lid.size = Vector3(1.95, 0.28, 1.7)
+	var post := CylinderMesh.new()
+	post.top_radius = 0.08
+	post.bottom_radius = 0.1
+	post.height = 1.15
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.16
+	bulb.height = 0.32
+	var crown := SphereMesh.new()
+	crown.radius = 0.55
+	crown.height = 0.9
+	# Shop, smith, and storage sit off the walking path. The stove cell stays clear.
+	# Far side of the camera (low Z) so the shop, smith, and store read in frame.
+	_prop(body, world_position(Vector2i(5, 1)) + Vector3(0, 0.7, 0), plaster, true)
+	_prop(lid, world_position(Vector2i(5, 1)) + Vector3(0, 1.45, 0), roof, true)
+	var awning := BoxMesh.new()
+	awning.size = Vector3(1.5, 0.08, 0.45)
+	_prop(awning, world_position(Vector2i(5, 1)) + Vector3(0, 1.05, 0.85), paint(Color("3f6b4a")), true)
+	_prop(body, world_position(Vector2i(8, 1)) + Vector3(0, 0.75, 0), plaster, true)
+	_prop(lid, world_position(Vector2i(8, 1)) + Vector3(0, 1.52, 0), roof, true)
+	_prop(body, world_position(Vector2i(11, 2)) + Vector3(0, 0.62, 0), wood, true)
+	_prop(lid, world_position(Vector2i(11, 2)) + Vector3(0, 1.35, 0), roof, true)
+	var chest := BoxMesh.new()
+	chest.size = Vector3(0.7, 0.42, 0.45)
+	_prop(chest, world_position(Vector2i(9, 6)) + Vector3(0, 0.28, 0), wood, true)
+	for cell in [Vector2i(4, 3), Vector2i(7, 6), Vector2i(2, 7)]:
+		_prop(post, world_position(cell) + Vector3(0, 0.7, 0), wood)
+		_prop(bulb, world_position(cell) + Vector3(0, 1.4, 0), lamp)
+	for cell in [Vector2i(1, 1), Vector2i(11, 1), Vector2i(1, 9), Vector2i(11, 9)]:
+		_prop(post, world_position(cell) + Vector3(0, 0.45, 0), wood)
+		_prop(crown, world_position(cell) + Vector3(0, 1.15, 0), leaf)
+	var path := BoxMesh.new()
+	path.size = Vector3(TILE * 0.72, 0.04, TILE * 0.72)
+	var path_mat := paint(colors.path)
+	for step in range(2, 9):
+		_prop(path, world_position(Vector2i(2, step)) + Vector3(0, 0.02, 0), path_mat)
+
+func _open_cell(sim, cell: Vector2i) -> bool:
+	return not sim.is_wall(cell) and cell != sim.player and cell != sim.follower and cell != sim.stairs and cell != sim.stove
+
+func _dress_dungeon(sim, colors: Dictionary) -> void:
+	var theme := str(sim.theme_id()) if sim.has_method("theme_id") else "lantern_hollow"
+	var glow_mat := paint(colors.glow, 1.4)
+	var stone := paint(colors.trim)
+	var spots: Array[Vector2i] = [Vector2i(4, 6), Vector2i(8, 7), Vector2i(6, 2), Vector2i(9, 4)]
+	var placed := 0
+	for cell in spots:
+		if not _open_cell(sim, cell) or placed >= (2 if low_spec else 4):
+			continue
+		var pos := world_position(cell)
+		if theme == "crystal_depths":
+			var shard := SphereMesh.new()
+			shard.radius = 0.22
+			shard.height = 0.7
+			_prop(shard, pos + Vector3(0, 0.4, 0), glow_mat, true)
+		elif theme == "ember_sanctuary":
+			var bowl := CylinderMesh.new()
+			bowl.top_radius = 0.28
+			bowl.bottom_radius = 0.18
+			bowl.height = 0.28
+			_prop(bowl, pos + Vector3(0, 0.2, 0), stone, true)
+			var flame := SphereMesh.new()
+			flame.radius = 0.14
+			flame.height = 0.28
+			_prop(flame, pos + Vector3(0, 0.48, 0), glow_mat)
+		else:
+			var post := CylinderMesh.new()
+			post.top_radius = 0.06
+			post.bottom_radius = 0.08
+			post.height = 0.7
+			_prop(post, pos + Vector3(0, 0.4, 0), stone, true)
+			var bulb := SphereMesh.new()
+			bulb.radius = 0.12
+			bulb.height = 0.24
+			_prop(bulb, pos + Vector3(0.16, 0.72, 0), glow_mat)
+		placed += 1
+
+func _add_light_shafts(glow: Color) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.07)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.04
+	cone.bottom_radius = 0.28
+	cone.height = 1.1
+	for spot in [Vector3(3.4, 2.3, 4.2), Vector3(9.2, 2.5, 7.6)]:
+		var shaft := instance(scenery, cone, spot, mat)
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _enable_key_light(glow: Color) -> void:
+	var sun := get_node_or_null("Warm_key_light") as DirectionalLight3D
+	if sun == null:
+		return
+	sun.visible = true
+	sun.light_color = glow.lightened(0.4)
+	sun.light_energy = 0.85 if low_spec else 1.3
+	# Shadow maps stall llvmpipe. Screenshots use a display; headless tests do not.
+	var show_shadows := not low_spec and DisplayServer.get_name() != "headless"
+	sun.shadow_enabled = show_shadows
+	sun.directional_shadow_max_distance = 26.0
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.0
+
 func build_cave_walls(sim) -> void:
 	# Merge occupied rectangles so a continuous cave edge does not become a row
 	# of round pillars. Every blocked cell still has visible wall geometry.
@@ -481,6 +701,25 @@ func cave_wall_mesh(dimensions: Vector3) -> ArrayMesh:
 	mesh_cache[key] = mesh
 	return mesh
 
+func _wide_pull() -> Vector3:
+	## Ultrawide views need a step back so Pell, Wren, and the foe stay in frame.
+	if camera == null:
+		return Vector3.ZERO
+	var view := get_viewport().get_visible_rect().size
+	var aspect := view.x / maxf(1.0, view.y)
+	if aspect > 2.0:
+		camera.fov = 50.0
+	elif aspect > 1.5:
+		camera.fov = 42.0
+	elif not (view.y > view.x * 1.12):
+		# 4:3 still has to keep the foe, who stands several tiles to the side, on screen.
+		camera.fov = 48.0
+		return Vector3(0, 1.5, 1.6)
+	if aspect <= 1.5:
+		return Vector3.ZERO
+	var pull := (aspect - 1.5) * 3.2
+	return Vector3(0, pull, pull * 0.8)
+
 func camera_focus(position_value: Vector3) -> Vector3:
 	var viewport_size = get_viewport().get_visible_rect().size
 	var aspect: float = viewport_size.x / maxf(1.0, viewport_size.y)
@@ -509,7 +748,7 @@ func sync(sim, instant: bool = false) -> void:
 	super.sync(sim, instant)
 	if instant or rebuilt:
 		focus = camera_focus(hero_target)
-		camera.position = focus + CAMERA_OFFSET + camera_extra
+		camera.position = focus + CAMERA_OFFSET + camera_extra + _wide_pull()
 		camera.look_at(focus)
 		_apply_floor_roster(sim)
 	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
@@ -523,9 +762,11 @@ func sync(sim, instant: bool = false) -> void:
 	if not instant:
 		if enemy_lost > 0:
 			_float_damage(foe.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
+			_shockwave(foe.position, Color("ffe1a1"))
 			_trigger_pose(FOE_KEY, "faint" if sim.enemy_hp <= 0 else "hit", 0.7 if sim.enemy_hp <= 0 else 0.28)
 		if hero_lost > 0:
 			_float_damage(hero.position + Vector3(0, 1.55, 0), hero_lost, Color("f59977"))
+			_shockwave(hero.position, Color("f59977"))
 			_trigger_pose(HERO_KEY, "hit", 0.32)
 			_trigger_pose(PARTNER_KEY, "hit", 0.32)
 			shake = minf(0.42, 0.1 + float(hero_lost) * 0.04)
@@ -764,7 +1005,7 @@ func _process(delta: float) -> void:
 		shake_off = Vector3(sin(clock * 47.0), cos(clock * 53.0) * 0.35, sin(clock * 41.0)) * shake
 	if boss_telegraph:
 		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
-	camera.position = focus + CAMERA_OFFSET + camera_extra + shake_off
+	camera.position = focus + CAMERA_OFFSET + camera_extra + _wide_pull() + shake_off
 	for i in range(pickups.size() - 1, -1, -1):
 		var arc: Dictionary = pickups[i]
 		arc["t"] = float(arc["t"]) + delta * 1.6
@@ -790,7 +1031,11 @@ func _process(delta: float) -> void:
 			velocity.y -= delta * 3.2
 			effect.velocity = velocity
 			effect.node.position += velocity * delta
-			effect.node.scale = Vector3.ONE * maxf(0.05, effect.life / 0.65)
+			if bool(effect.get("ring", false)):
+				var grow: float = 1.0 + (0.35 - float(effect.life)) * 6.0
+				effect.node.scale = Vector3(grow, 1.0, grow)
+			else:
+				effect.node.scale = Vector3.ONE * maxf(0.05, effect.life / 0.65)
 
 func enemy_screen_position() -> Vector2:
 	return camera.unproject_position(foe.position + Vector3(0, 1.9, 0))

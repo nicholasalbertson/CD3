@@ -382,7 +382,7 @@ func layout_surface() -> void:
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if narrow or touch_ui_wanted():
 		# Below the phone minimap, above Pell, so the hint does not cover the map.
-		log_label.position = Vector2(72.0 + side_pad, hud.position.y + hud.size.y + 64.0)
+		log_label.position = Vector2(72.0 + side_pad, hud.position.y + hud.size.y + 96.0)
 		log_label.size = Vector2(maxf(80.0, hud.size.x - 150.0), 44.0)
 	else:
 		log_label.position = Vector2(8.0 + side_pad, logical_height - 50.0)
@@ -418,11 +418,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP: art.camera.fov = maxf(30, art.camera.fov - 2)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: art.camera.fov = minf(52, art.camera.fov + 2)
 
+func _hud_icon(canvas: Node2D, at: Vector2, color: Color) -> void:
+	canvas.draw_circle(at, 5.0, color)
+	canvas.draw_arc(at, 7.0, 0.0, TAU, 12, Color("f4e2c4"), 1.2)
+
 func _draw_screen(canvas: Node2D, heading: String, lines: PackedStringArray) -> void:
 	var view := get_viewport_rect().size / ui_root.scale
 	var box := Rect2(view.x * 0.08, view.y * 0.16, view.x * 0.84, view.y * 0.62)
-	canvas.draw_rect(box, Color(0.08, 0.06, 0.05, 0.94))
-	canvas.draw_rect(box.grow(-3), Color(0.93, 0.84, 0.62, 0.9), false, 2.0)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.14, 0.09, 0.06, 0.94)
+	panel.border_color = Color("e2b56a")
+	panel.set_border_width_all(3)
+	panel.set_corner_radius_all(16)
+	canvas.draw_style_box(panel, box)
 	canvas.draw_string(HUD_FONT, box.position + Vector2(16, 36), heading, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 28, Color("f4e2c4"))
 	for i in range(lines.size()):
 		canvas.draw_string(DIALOGUE_FONT, box.position + Vector2(16, 72 + i * 26), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 20, Color("f4f0ee"))
@@ -681,7 +689,7 @@ func _apply_saved_quality(mode: String = "") -> void:
 	if mode != "":
 		quality = mode
 	var low := quality == "low"
-	render_height = 140 if low else 240
+	render_height = 140 if low else 360
 	if is_instance_valid(render_surface):
 		render_surface.target_height = render_height
 	if is_instance_valid(art):
@@ -987,7 +995,12 @@ func capture() -> void:
 func draw_hud(canvas: Node2D) -> void:
 	if canvas != dialogue_root:
 		var panel := Rect2(hud.position.x - 4.0, hud.position.y, hud.size.x + 8.0, hud.size.y + 18.0)
-		canvas.draw_rect(panel, Color(0.07, 0.05, 0.04, 0.78))
+		var hud_box := StyleBoxFlat.new()
+		hud_box.bg_color = Color(0.16, 0.09, 0.06, 0.82)
+		hud_box.border_color = Color("e2b56a")
+		hud_box.set_border_width_all(2)
+		hud_box.set_corner_radius_all(12)
+		canvas.draw_style_box(hud_box, panel)
 		var hp_ratio := clampf(float(sim.hp) / float(Simulation.MAX_HP), 0.0, 1.0)
 		var en_ratio := clampf(float(sim.energy) / 100.0, 0.0, 1.0)
 		var bar_y: float = panel.position.y + panel.size.y - 12.0
@@ -997,6 +1010,7 @@ func draw_hud(canvas: Node2D) -> void:
 		canvas.draw_rect(Rect2(panel.position.x + 18.0 + bar_w, bar_y, bar_w * 0.72, 8), Color(0.08, 0.12, 0.06, 0.95))
 		var en_color := Color(0.95, 0.55, 0.18) if sim.energy < 25 else Color(0.42, 0.74, 0.38)
 		canvas.draw_rect(Rect2(panel.position.x + 18.0 + bar_w, bar_y, bar_w * 0.72 * en_ratio, 8), en_color)
+		_hud_icon(canvas, Vector2(panel.position.x + 6.0, bar_y + 4.0), Color("e25b4a"))
 		if not map_open and get_viewport_rect().size.x >= 900.0:
 			_draw_minimap(canvas, Vector2(16.0, panel.position.y + panel.size.y + 28.0), 8.0)
 		elif not map_open and get_viewport_rect().size.x < 760.0:
@@ -1009,9 +1023,16 @@ func draw_hud(canvas: Node2D) -> void:
 			_draw_minimap(canvas, Vector2(panel.position.x + 12.0, panel.position.y + panel.size.y + 70.0), 16.0)
 		if title_open:
 			var view := get_viewport_rect().size / ui_root.scale
-			canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.08, 0.05, 0.03, 0.92))
-			canvas.draw_string(HUD_FONT, Vector2(view.x * 0.5 - 180.0, view.y * 0.38), "ASHLANTERN", HORIZONTAL_ALIGNMENT_LEFT, 400, 42, Color("f4e2c4"))
-			canvas.draw_string(DIALOGUE_FONT, Vector2(view.x * 0.5 - 180.0, view.y * 0.38 + 48.0), "Pell and Wren  ·  press any key", HORIZONTAL_ALIGNMENT_LEFT, 420, 22, Color("f4f0ee"))
+			canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.11, 0.07, 0.05, 0.9))
+			var card := Rect2(view.x * 0.5 - 220.0, view.y * 0.3, 440.0, 160.0)
+			var title_box := StyleBoxFlat.new()
+			title_box.bg_color = Color(0.22, 0.13, 0.08, 0.94)
+			title_box.border_color = Color("e2b56a")
+			title_box.set_border_width_all(3)
+			title_box.set_corner_radius_all(18)
+			canvas.draw_style_box(title_box, card)
+			canvas.draw_string(HUD_FONT, Vector2(card.position.x + 36.0, card.position.y + 64.0), "ASHLANTERN", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 40, Color("f4e2c4"))
+			canvas.draw_string(DIALOGUE_FONT, Vector2(card.position.x + 36.0, card.position.y + 108.0), "Pell and Wren  ·  press any key", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 20, Color("f4f0ee"))
 	if canvas == dialogue_root:
 		if not dialogue_open: return
 		var outer = StyleBoxFlat.new()

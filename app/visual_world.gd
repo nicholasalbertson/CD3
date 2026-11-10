@@ -43,8 +43,8 @@ var last_hp: int = 20
 var last_enemy_hp: int = 12
 var strike: float = 0.0
 var squash: float = 0.0
-var tile_material: StandardMaterial3D
-var wall_material: StandardMaterial3D
+var tile_material: Material
+var wall_material: Material
 var accent: Color = Color("70c8d0")
 
 func setup(sim) -> void:
@@ -385,7 +385,7 @@ func make_texture(base: Color, wall: bool) -> Dictionary:
 			normal_image.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5))
 	return {"albedo": ImageTexture.create_from_image(image), "normal": ImageTexture.create_from_image(normal_image)}
 
-func stone_material(base: Color, wall: bool) -> StandardMaterial3D:
+func stone_material(base, wall: bool) -> Material:
 	var key = "%d|%s|%s" % [current_floor, wall, base]
 	if stone_cache.has(key):
 		return stone_cache[key]

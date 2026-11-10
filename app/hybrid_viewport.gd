@@ -30,6 +30,9 @@ func configure(display_size: Vector2) -> void:
 		post_process.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var mat = ShaderMaterial.new()
 		mat.shader = preload("res://shaders/psx_post_process.gdshader")
+		mat.set_shader_parameter("polish", 1.0)
+		mat.set_shader_parameter("dither_strength", 0.0)
+		mat.set_shader_parameter("scanline_strength", 0.0)
 		post_process.material = mat
 		# Process the 3D framebuffer before scaling, so the shader costs only one
 		# low-resolution pass. Sampling our own ViewportTexture would feed back.

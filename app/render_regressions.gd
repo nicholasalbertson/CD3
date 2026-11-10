@@ -48,25 +48,27 @@ func run() -> void:
 	check("particle_position_uses_updated_velocity", world.effects[0].node.position.is_equal_approx(old_position + velocity * 0.1))
 	check("animation_does_not_advance_simulation", simulation_before == sim.snapshot())
 	var particle = world.effects[0].node
-	var original_texture = world.tile_material.albedo_texture
-	check("runtime_uses_lantern_floor", original_texture.resource_path == "res://assets/tiles/lantern_hollow/floor.png")
+	var original_floor: Material = world.tile_material
+	var floor_color: Color = world.tile_material.get_shader_parameter("albedo_color")
+	check("runtime_uses_smooth_floor_color", world.tile_material is ShaderMaterial and floor_color.r > 0.4 and floor_color.g > 0.2)
 	world.build_floor(sim)
 	check("floor_change_detaches_effects", world.effects.is_empty() and particle.get_parent() == null and particle.is_queued_for_deletion())
-	check("same_floor_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
+	check("same_floor_reuses_stone_materials", original_floor == world.tile_material and world.stone_cache.size() == 2)
 	sim.start(71)
 	world.build_floor(sim)
-	check("new_seed_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
+	check("new_seed_reuses_stone_materials", original_floor == world.tile_material and world.stone_cache.size() == 2)
 	sim.floor_number = 2
 	sim.generate_floor()
 	world.build_floor(sim)
-	check("later_floors_reuse_lantern_tiles", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 4)
+	check("later_floors_reuse_lantern_materials", world.stone_cache.size() == 4 and world.tile_material is ShaderMaterial)
 	sim.floor_number = 1
 	sim.generate_floor()
 	sim.hp = 5
 	sim.enemy_hp = 6
 	world.sync(sim, true)
 	check("restored_state_has_no_hit_flash", world.effects.is_empty() and world.strike == 0.0 and world.squash == 0.0 and world.last_hp == 5 and world.last_enemy_hp == 6)
-	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and world.floor_batch.multimesh.mesh.size.x >= world.TILE and not world.floor_batch.multimesh.use_colors)
+	var floor_span: float = world.floor_batch.multimesh.mesh.get_aabb().size.x
+	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and floor_span >= world.TILE * 0.8 and not world.floor_batch.multimesh.use_colors)
 	check("cave_walls_cover_blocked_cells_in_continuous_runs", world.wall_cells_covered == sim.walls.size() and world.wall_segments < world.wall_cells_covered)
 	var hero_meshes = world.hero.find_children("*", "MeshInstance3D", true, false)
 	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Pell.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())

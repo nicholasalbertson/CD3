@@ -62,8 +62,8 @@ static func control_rects(view: Vector2, safe: Rect2) -> Dictionary:
 
 func _build_styles() -> void:
 	_style_normal = StyleBoxFlat.new()
-	_style_normal.bg_color = Color(0.1, 0.09, 0.08, 0.42)
-	_style_normal.border_color = Color(0.92, 0.90, 0.84, 0.55)
+	_style_normal.bg_color = Color(0.18, 0.11, 0.07, 0.5)
+	_style_normal.border_color = Color("e2b56a")
 	_style_normal.set_border_width_all(2)
 	_style_normal.set_corner_radius_all(14)
 	_style_pressed = _style_normal.duplicate()
