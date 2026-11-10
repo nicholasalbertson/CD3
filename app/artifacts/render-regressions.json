@@ -101,6 +101,14 @@
       "passed": true
     },
     {
+      "name": "phone_layouts_keep_pell_clear_of_touch_controls",
+      "passed": true
+    },
+    {
+      "name": "phone_controls_stay_inside_safe_area",
+      "passed": true
+    },
+    {
       "name": "detail_mode_uses_640_by_400",
       "passed": true
     },

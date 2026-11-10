@@ -30,6 +30,36 @@ func _ready() -> void:
 func relayout() -> void:
 	_layout()
 
+## Pure layout so tests can check 390×844 without resizing the OS window.
+## `safe` is the rectangle that must contain every control (notch and home bar already removed).
+static func control_rects(view: Vector2, safe: Rect2) -> Dictionary:
+	var portrait: bool = view.y > view.x * 1.05
+	var short_side: float = minf(view.x, view.y)
+	# ESTIMATE: keep clusters in the corners. 44px is the floor so a thumb can still hit them.
+	var btn: float = clampf(short_side * (0.112 if portrait else 0.1), 44.0, 72.0)
+	var gap: float = clampf(btn * 0.12, 4.0, 10.0)
+	var dpad_span: float = btn * 3.0 + gap * 2.0
+	var cluster_w: float = btn * 2.35 + gap
+	var cluster_h: float = btn * 3.55 + gap * 2.0
+	var left_m: float = safe.position.x + 8.0
+	var right_edge: float = safe.position.x + safe.size.x - 8.0
+	var bottom_edge: float = safe.position.y + safe.size.y - 10.0
+	var top_m: float = safe.position.y + (48.0 if portrait else 8.0)
+	var dpad := Rect2(left_m, bottom_edge - dpad_span, dpad_span, dpad_span)
+	var actions := Rect2(right_edge - cluster_w, bottom_edge - cluster_h, cluster_w, cluster_h)
+	var util_w: float = btn * 1.05
+	var util_h: float = btn * 0.62
+	var utils := Rect2(right_edge - util_w, top_m, util_w, util_h * 5.0 + gap * 4.0)
+	return {
+		"portrait": portrait,
+		"btn": btn,
+		"gap": gap,
+		"dpad": dpad,
+		"actions": actions,
+		"utils": utils,
+		"safe": safe,
+	}
+
 func _build_styles() -> void:
 	_style_normal = StyleBoxFlat.new()
 	_style_normal.bg_color = Color(0.12, 0.12, 0.14, 0.55)
@@ -190,49 +220,44 @@ func _finish_swipe(pos: Vector2) -> void:
 	_emit_move(dir)
 
 func _layout() -> void:
-	var safe := DisplayServer.get_display_safe_area()
 	var view := get_viewport_rect()
-	# Convert safe area into this control's local space (viewport coords).
-	var left_m: float = maxf(12.0, float(safe.position.x) - view.position.x + 8.0)
-	var bottom_m: float = maxf(18.0, (view.position.y + view.size.y) - float(safe.position.y + safe.size.y) + 12.0)
-	var right_m: float = maxf(12.0, (view.position.x + view.size.x) - float(safe.position.x + safe.size.x) + 8.0)
-	var portrait: bool = view.size.y > view.size.x * 1.05
-	var scale_btn: float = clampf(minf(view.size.x, view.size.y) / 720.0, 0.85, 1.35)
-	var btn: float = BTN * scale_btn
-	var gap: float = GAP * scale_btn
-
-	# D-pad: bottom-left (or centered-left on portrait)
-	var dpad_span: float = btn * 3.0 + gap * 2.0
-	dpad.size = Vector2(dpad_span, dpad_span)
-	dpad.position = Vector2(left_m, view.size.y - bottom_m - dpad_span)
+	var display_safe := DisplayServer.get_display_safe_area()
+	var safe := Rect2(view.position, view.size)
+	if display_safe.size.x > 1.0 and display_safe.size.y > 1.0:
+		var left: float = maxf(view.position.x, float(display_safe.position.x))
+		var top: float = maxf(view.position.y, float(display_safe.position.y))
+		var right: float = minf(view.position.x + view.size.x, float(display_safe.position.x + display_safe.size.x))
+		var bottom: float = minf(view.position.y + view.size.y, float(display_safe.position.y + display_safe.size.y))
+		safe = Rect2(left, top, maxf(1.0, right - left), maxf(1.0, bottom - top))
+	var metrics: Dictionary = control_rects(view.size, Rect2(safe.position - view.position, safe.size))
+	var btn: float = float(metrics.btn)
+	var gap: float = float(metrics.gap)
+	var dpad_rect: Rect2 = metrics.dpad
+	var action_rect: Rect2 = metrics.actions
+	var util_rect: Rect2 = metrics.utils
+	dpad.position = dpad_rect.position
+	dpad.size = dpad_rect.size
 	_place(dpad.get_node("Up"), Vector2(btn + gap, 0), Vector2(btn, btn))
 	_place(dpad.get_node("Left"), Vector2(0, btn + gap), Vector2(btn, btn))
 	_place(dpad.get_node("SwipePad"), Vector2(btn + gap, btn + gap), Vector2(btn, btn))
 	_place(dpad.get_node("Right"), Vector2((btn + gap) * 2.0, btn + gap), Vector2(btn, btn))
 	_place(dpad.get_node("Down"), Vector2(btn + gap, (btn + gap) * 2.0), Vector2(btn, btn))
-
-	# Actions: bottom-right cluster
-	var cluster_w: float = btn * 2.4 + gap
-	var cluster_h: float = btn * 3.9 + gap * 2.0
-	actions.size = Vector2(cluster_w, cluster_h)
-	actions.position = Vector2(view.size.x - right_m - cluster_w, view.size.y - bottom_m - cluster_h)
-	_place(actions.get_node("Attack"), Vector2(btn * 0.9, 0), Vector2(btn + 8, btn + 8))
-	_place(actions.get_node("Heal"), Vector2(0, btn * 1.05), Vector2(btn, btn))
-	_place(actions.get_node("Stairs"), Vector2(btn * 1.15, btn * 1.05), Vector2(btn, btn))
-	_place(actions.get_node("Wait"), Vector2(btn * 0.55, btn * 2.15), Vector2(btn, btn))
-	_place(actions.get_node("Forge"), Vector2(btn * 0.2, btn * 3.15), Vector2(btn * 1.15, btn * 0.6))
-	_place(actions.get_node("Face"), Vector2(btn * 1.35, btn * 3.15), Vector2(btn * 1.0, btn * 0.6))
-	# Utility strip: top-right under safe notch / dynamic island
-	var top_m: float = maxf(10.0, float(safe.position.y) - view.position.y + 8.0)
-	var util_w: float = btn * 1.1
-	var util_h: float = btn * 0.65
-	utils.size = Vector2(util_w, util_h * 5.0 + gap * 4.0)
-	utils.position = Vector2(view.size.x - right_m - util_w, top_m + (56.0 if portrait else 8.0))
-	_place(utils.get_node("Map"), Vector2(0, 0), Vector2(util_w, util_h))
-	_place(utils.get_node("Help"), Vector2(0, util_h + gap), Vector2(util_w, util_h))
-	_place(utils.get_node("Retry"), Vector2(0, (util_h + gap) * 2.0), Vector2(util_w, util_h))
-	_place(utils.get_node("Partner"), Vector2(0, (util_h + gap) * 3.0), Vector2(util_w, util_h))
-	_place(utils.get_node("Pause"), Vector2(0, (util_h + gap) * 4.0), Vector2(util_w, util_h))
+	actions.position = action_rect.position
+	actions.size = action_rect.size
+	_place(actions.get_node("Attack"), Vector2(btn * 0.85, 0), Vector2(btn, btn))
+	_place(actions.get_node("Heal"), Vector2(0, btn + gap), Vector2(btn, btn))
+	_place(actions.get_node("Stairs"), Vector2(btn + gap, btn + gap), Vector2(btn, btn))
+	_place(actions.get_node("Wait"), Vector2(btn * 0.45, (btn + gap) * 2.0), Vector2(btn, btn))
+	_place(actions.get_node("Forge"), Vector2(0, (btn + gap) * 2.0 + btn), Vector2(btn * 1.05, btn * 0.55))
+	_place(actions.get_node("Face"), Vector2(btn + gap, (btn + gap) * 2.0 + btn), Vector2(btn * 1.05, btn * 0.55))
+	utils.position = util_rect.position
+	utils.size = util_rect.size
+	var util_h: float = btn * 0.62
+	_place(utils.get_node("Map"), Vector2(0, 0), Vector2(util_rect.size.x, util_h))
+	_place(utils.get_node("Help"), Vector2(0, util_h + gap), Vector2(util_rect.size.x, util_h))
+	_place(utils.get_node("Retry"), Vector2(0, (util_h + gap) * 2.0), Vector2(util_rect.size.x, util_h))
+	_place(utils.get_node("Partner"), Vector2(0, (util_h + gap) * 3.0), Vector2(util_rect.size.x, util_h))
+	_place(utils.get_node("Pause"), Vector2(0, (util_h + gap) * 4.0), Vector2(util_rect.size.x, util_h))
 
 func _place(node: Control, pos: Vector2, size: Vector2) -> void:
 	node.position = pos

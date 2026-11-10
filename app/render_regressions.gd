@@ -2,6 +2,7 @@ extends SceneTree
 const VisualWorld = preload("res://reference_world.gd")
 const Simulation = preload("res://simulation.gd")
 const HybridViewport = preload("res://hybrid_viewport.gd")
+const TouchControls = preload("res://touch_controls.gd")
 var checks: Array[Dictionary] = []
 
 func _initialize() -> void:
@@ -110,6 +111,36 @@ func run() -> void:
 	check("four_three_sixteen_nine_and_ultrawide_keep_aspect", ratios_ok)
 	check("reference_camera_keeps_characters_in_frame_across_aspects", characters_framed)
 	print("ASPECT_RATIO_MEASUREMENTS ", measured)
+	var phone_clear: bool = true
+	var phone_safe: bool = true
+	var phone_notes: Array[Dictionary] = []
+	for phone_size in [Vector2(390, 844), Vector2(844, 390), Vector2(360, 780)]:
+		hybrid.target_height = 240
+		hybrid.resize_surface(phone_size)
+		await process_frame
+		var phone_internal: Vector2i = hybrid.world_viewport.size
+		world.set_retro_options(Vector2(phone_internal), 0.35, 0.65)
+		world.sync(sim, true)
+		var notch := 47.0
+		var home := 34.0
+		var safe := Rect2(0, notch, phone_size.x, phone_size.y - notch - home)
+		if phone_size.x > phone_size.y:
+			safe = Rect2(notch, home, phone_size.x - notch - home, phone_size.y - home)
+		var metrics: Dictionary = TouchControls.control_rects(phone_size, safe)
+		for control_name in ["dpad", "actions", "utils"]:
+			var box: Rect2 = metrics[control_name]
+			phone_safe = phone_safe and safe.encloses(box)
+		var hero_internal: Rect2 = world.hero_viewport_rect()
+		var to_display := Vector2(phone_size.x / float(phone_internal.x), phone_size.y / float(phone_internal.y))
+		var hero_display := Rect2(hero_internal.position * to_display, hero_internal.size * to_display)
+		var blocked: bool = hero_display.intersects(metrics.dpad) or hero_display.intersects(metrics.actions) or hero_display.intersects(metrics.utils)
+		var on_screen: bool = hero_display.position.x > 1.0 and hero_display.end.x < phone_size.x - 1.0 and hero_display.position.y > 1.0 and hero_display.end.y < phone_size.y - 1.0
+		phone_clear = phone_clear and not blocked and on_screen
+		phone_notes.append({"display": str(phone_size), "hero": str(hero_display), "blocked": blocked, "on_screen": on_screen, "dpad": str(metrics.dpad)})
+	check("phone_layouts_keep_pell_clear_of_touch_controls", phone_clear)
+	check("phone_controls_stay_inside_safe_area", phone_safe)
+	print("PHONE_LAYOUT ", phone_notes)
+	world.set_retro_options(Vector2(640, 400), 0.35, 0.65)
 	hybrid.target_height = 400
 	hybrid.resize_surface(Vector2(1280, 800))
 	await process_frame

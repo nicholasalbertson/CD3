@@ -23,6 +23,9 @@ var shake: float = 0.0
 var boss_telegraph: bool = false
 var trap_markers: Array = []
 var current_theme: String = ""
+var billboard_fit: float = 1.0
+var base_quad_size: Dictionary = {}
+var camera_extra: Vector3 = Vector3.ZERO
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -89,9 +92,7 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	if idle.has("south"):
 		texture = _first_frame(idle["south"])
 	var quad = QuadMesh.new()
-	quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
-	# Bottom vertices sit above ground, independent of camera pitch and animation.
-	quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
+	_fit_quad(key, quad, height, texture)
 	var mat = ShaderMaterial.new()
 	mat.shader = PSX_SHADER
 	mat.set_shader_parameter("albedo_texture", texture)
@@ -130,8 +131,7 @@ func _retarget_billboard(key: String, path: String, stem: String, height: float)
 	var texture: Texture2D = _first_frame(idle["south"]) if idle.has("south") else load(path)
 	var quad := artwork[key].mesh as QuadMesh
 	if quad:
-		quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
-		quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
+		_fit_quad(key, quad, height, texture)
 	artwork[key].material_override.set_shader_parameter("albedo_texture", texture)
 
 func _apply_floor_roster(sim) -> void:
@@ -419,7 +419,7 @@ func sync(sim, instant: bool = false) -> void:
 	super.sync(sim, instant)
 	if instant or rebuilt:
 		focus = camera_focus(hero_target)
-		camera.position = focus + CAMERA_OFFSET
+		camera.position = focus + CAMERA_OFFSET + camera_extra
 		camera.look_at(focus)
 		_apply_floor_roster(sim)
 	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
@@ -488,8 +488,44 @@ func sync(sim, instant: bool = false) -> void:
 			anim_facing[key2] = Vector2i(signi(fd.x), signi(fd.z))
 			anim_moving[key2] = true
 
+func _fit_quad(key: String, quad: QuadMesh, height: float, texture: Texture2D) -> void:
+	var natural := Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
+	base_quad_size[key] = natural
+	quad.size = natural * billboard_fit
+	quad.center_offset = Vector3(0, quad.size.y * 0.5 + 0.025, 0)
+
+func apply_phone_fit(resolution: Vector2) -> void:
+	## Narrow and portrait views shrink the sprites and step the camera back
+	## so Pell sits above the touch pad instead of filling the lower half.
+	var portrait: bool = resolution.y > resolution.x * 1.12
+	var cramped: bool = portrait or resolution.x < 220.0
+	billboard_fit = 0.78 if cramped else 1.0
+	camera_extra = Vector3(0, 2.4, 1.8) if cramped else Vector3.ZERO
+	if camera:
+		camera.fov = 48.0 if cramped else 42.0
+	for key in artwork.keys():
+		var quad := artwork[key].mesh as QuadMesh
+		if quad and base_quad_size.has(key):
+			quad.size = base_quad_size[key] * billboard_fit
+			quad.center_offset = Vector3(0, quad.size.y * 0.5 + 0.025, 0)
+
+func hero_viewport_rect() -> Rect2:
+	var height := 1.2
+	var aspect := 0.7
+	if artwork.has(HERO_KEY) and artwork[HERO_KEY].mesh is QuadMesh:
+		var quad := artwork[HERO_KEY].mesh as QuadMesh
+		height = quad.size.y
+		aspect = quad.size.x / maxf(0.01, quad.size.y)
+	var feet: Vector2 = camera.unproject_position(hero.position)
+	var crown: Vector2 = camera.unproject_position(hero.position + Vector3(0, height, 0))
+	var top: float = minf(feet.y, crown.y)
+	var pix_h: float = maxf(1.0, absf(crown.y - feet.y))
+	var pix_w: float = pix_h * aspect
+	return Rect2(feet.x - pix_w * 0.5, top, pix_w, pix_h)
+
 func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
 	super.set_retro_options(resolution, jitter, affine)
+	apply_phone_fit(resolution)
 	for mat in artwork_materials:
 		mat.set_shader_parameter("snap_resolution", resolution)
 		mat.set_shader_parameter("jitter_strength", jitter * 0.35)
@@ -590,7 +626,7 @@ func _process(delta: float) -> void:
 		shake_off = Vector3(sin(clock * 47.0), cos(clock * 53.0) * 0.35, sin(clock * 41.0)) * shake
 	if boss_telegraph:
 		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
-	camera.position = focus + CAMERA_OFFSET + shake_off
+	camera.position = focus + CAMERA_OFFSET + camera_extra + shake_off
 	for i in range(effects.size() - 1, -1, -1):
 		var effect = effects[i]
 		effect.life -= delta
