@@ -10,7 +10,7 @@ Every number below is an unmeasured prototype estimate, not an original-game val
 
 | Parameter | Estimate |
 | --- | --- |
-| Grid / floors | 13 × 11, three floors |
+| Grid / floors | 13 × 11, five floors (`max_floors`, ESTIMATE) |
 | Random interior wall chance | 0.18; keep a connected route |
 | Starting HP / Energy / bottles | 20 / 100 / 1 |
 | Dew healing / player damage | 10 / 6 HP |
@@ -34,7 +34,14 @@ Screenshot: sh run.sh -- --screenshot artifacts/prototype.png, using the install
 
 The supplied screenshots are useful qualitative visual references. Test success demonstrates this prototype's rules, not original-game fidelity. Exact timing, speeds, original formulas, map generation, companion semantics and transition behavior remain unknown. Equipment, town, story, gameplay feather abilities and identification are outside this slice. Rendering and presentation animation never advance enemy ATB.
 
-The classic HUD reads actual floor, HP and Energy values. `Lv1` is an estimated display placeholder until an XP/level system exists. Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.
+The classic HUD reads actual floor, HP, Energy, dew bottles and enemy ATB. Level/XP is omitted until a progression system exists (see `UPGRADE_ROADMAP.md` S1.1). Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.
+
+Sequenced upgrades: **`UPGRADE_ROADMAP.md`** (S0–S5 implemented at ESTIMATE/G1; L0 measurement lab blocked without a private disc).
+
+### Roadmap systems now in `simulation.gd` (all ESTIMATE)
+- 8-direction move/attack; `enemies[]` with speed + optional charge AI
+- Claw/saddle durability, inventory, stove forge, death inventory wipe + half money
+- Room/corridor generator with room tags; partner ids mog/cid/shiroma; theme bands by floor
 
 ## Presentation performance and directional animation
 - Default low-resolution hybrid target height is **ESTIMATE** `240` (`main.gd` `render_height`) for soft-GL performance; F1 / `--render-height` can raise detail.

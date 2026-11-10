@@ -93,23 +93,27 @@ func _build_actions() -> void:
 	var heal := _make_btn("HEAL")
 	var stairs := _make_btn("DOWN")
 	var wait_btn := _make_btn("WAIT")
+	var forge := _make_btn("FORGE", Vector2(BTN * 1.15, BTN * 0.65))
 	face_toggle = _make_btn("FACE", Vector2(BTN * 1.35, BTN * 0.7))
 	attack.add_theme_font_size_override("font_size", 18)
 	heal.add_theme_font_size_override("font_size", 16)
 	stairs.add_theme_font_size_override("font_size", 16)
 	wait_btn.add_theme_font_size_override("font_size", 16)
+	forge.add_theme_font_size_override("font_size", 14)
 	face_toggle.add_theme_font_size_override("font_size", 16)
 	attack.name = "Attack"
 	heal.name = "Heal"
 	stairs.name = "Stairs"
 	wait_btn.name = "Wait"
+	forge.name = "Forge"
 	face_toggle.name = "Face"
-	for b in [attack, heal, stairs, wait_btn, face_toggle]:
+	for b in [attack, heal, stairs, wait_btn, forge, face_toggle]:
 		actions.add_child(b)
 	attack.pressed.connect(func(): action_requested.emit("attack", Vector2i.ZERO))
 	heal.pressed.connect(func(): action_requested.emit("heal", Vector2i.ZERO))
-	stairs.pressed.connect(func(): action_requested.emit("stairs", Vector2i.ZERO))
+	stairs.pressed.connect(func(): action_requested.emit("stairs_or_enter", Vector2i.ZERO))
 	wait_btn.pressed.connect(func(): action_requested.emit("wait", Vector2i.ZERO))
+	forge.pressed.connect(func(): action_requested.emit("forge", Vector2i.ZERO))
 	face_toggle.toggled.connect(_on_face_toggled)
 	face_toggle.toggle_mode = true
 
@@ -121,17 +125,25 @@ func _build_utils() -> void:
 	var map_btn := _make_btn("MAP", Vector2(BTN * 1.1, BTN * 0.7))
 	var help := _make_btn("HELP", Vector2(BTN * 1.1, BTN * 0.7))
 	var retry := _make_btn("RETRY", Vector2(BTN * 1.1, BTN * 0.7))
+	var partner := _make_btn("ALLY", Vector2(BTN * 1.1, BTN * 0.7))
+	var pause_btn := _make_btn("II", Vector2(BTN * 1.1, BTN * 0.7))
 	map_btn.add_theme_font_size_override("font_size", 16)
 	help.add_theme_font_size_override("font_size", 16)
 	retry.add_theme_font_size_override("font_size", 16)
+	partner.add_theme_font_size_override("font_size", 16)
+	pause_btn.add_theme_font_size_override("font_size", 16)
 	map_btn.name = "Map"
 	help.name = "Help"
 	retry.name = "Retry"
-	for b in [map_btn, help, retry]:
+	partner.name = "Partner"
+	pause_btn.name = "Pause"
+	for b in [map_btn, help, retry, partner, pause_btn]:
 		utils.add_child(b)
 	map_btn.pressed.connect(func(): action_requested.emit("map", Vector2i.ZERO))
 	help.pressed.connect(func(): action_requested.emit("help", Vector2i.ZERO))
 	retry.pressed.connect(func(): action_requested.emit("retry", Vector2i.ZERO))
+	partner.pressed.connect(func(): action_requested.emit("partner", Vector2i.ZERO))
+	pause_btn.pressed.connect(func(): action_requested.emit("pause", Vector2i.ZERO))
 
 func _on_face_toggled(pressed: bool) -> void:
 	face_mode = pressed
@@ -201,23 +213,26 @@ func _layout() -> void:
 
 	# Actions: bottom-right cluster
 	var cluster_w: float = btn * 2.4 + gap
-	var cluster_h: float = btn * 3.2 + gap * 2.0
+	var cluster_h: float = btn * 3.9 + gap * 2.0
 	actions.size = Vector2(cluster_w, cluster_h)
 	actions.position = Vector2(view.size.x - right_m - cluster_w, view.size.y - bottom_m - cluster_h)
 	_place(actions.get_node("Attack"), Vector2(btn * 0.9, 0), Vector2(btn + 8, btn + 8))
 	_place(actions.get_node("Heal"), Vector2(0, btn * 1.05), Vector2(btn, btn))
 	_place(actions.get_node("Stairs"), Vector2(btn * 1.15, btn * 1.05), Vector2(btn, btn))
 	_place(actions.get_node("Wait"), Vector2(btn * 0.55, btn * 2.15), Vector2(btn, btn))
-	_place(actions.get_node("Face"), Vector2(0, cluster_h - btn * 0.7), Vector2(btn * 1.35, btn * 0.65))
+	_place(actions.get_node("Forge"), Vector2(btn * 0.2, btn * 3.15), Vector2(btn * 1.15, btn * 0.6))
+	_place(actions.get_node("Face"), Vector2(btn * 1.35, btn * 3.15), Vector2(btn * 1.0, btn * 0.6))
 	# Utility strip: top-right under safe notch / dynamic island
 	var top_m: float = maxf(10.0, float(safe.position.y) - view.position.y + 8.0)
 	var util_w: float = btn * 1.1
-	var util_h: float = btn * 0.7
-	utils.size = Vector2(util_w, util_h * 3.0 + gap * 2.0)
+	var util_h: float = btn * 0.65
+	utils.size = Vector2(util_w, util_h * 5.0 + gap * 4.0)
 	utils.position = Vector2(view.size.x - right_m - util_w, top_m + (56.0 if portrait else 8.0))
 	_place(utils.get_node("Map"), Vector2(0, 0), Vector2(util_w, util_h))
 	_place(utils.get_node("Help"), Vector2(0, util_h + gap), Vector2(util_w, util_h))
 	_place(utils.get_node("Retry"), Vector2(0, (util_h + gap) * 2.0), Vector2(util_w, util_h))
+	_place(utils.get_node("Partner"), Vector2(0, (util_h + gap) * 3.0), Vector2(util_w, util_h))
+	_place(utils.get_node("Pause"), Vector2(0, (util_h + gap) * 4.0), Vector2(util_w, util_h))
 
 func _place(node: Control, pos: Vector2, size: Vector2) -> void:
 	node.position = pos

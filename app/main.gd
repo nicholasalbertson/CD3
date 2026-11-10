@@ -38,6 +38,8 @@ var benchmark_count: int = 0
 var benchmark_warmup: float = 0.0
 var benchmark_path: String = ""
 var force_touch: bool = false
+var paused: bool = false
+var force_hide_touch: bool = false
 
 class HudSurface:
 	extends Node2D
@@ -58,7 +60,7 @@ func _ready() -> void:
 				"--seed": seed_value = int(args[i + 1])
 				"--screenshot", "--screenshot-output", "--render-screenshot": screenshot_path = args[i + 1]
 				"--self-test": test_path = args[i + 1]
-				"--visual-floor": preview_floor = clampi(int(args[i + 1]), 1, 3)
+				"--visual-floor": preview_floor = clampi(int(args[i + 1]), 1, 5)
 				"--psx-jitter": psx_jitter = clampf(float(args[i + 1]), 0, 1)
 				"--psx-affine": psx_affine = clampf(float(args[i + 1]), 0, 1)
 				"--render-height": render_height = clampi(int(args[i + 1]), 120, 480)
@@ -74,9 +76,21 @@ func _ready() -> void:
 			benchmark_left = 3.0
 	if benchmark_path.is_empty():
 		benchmark_path = "user://fps_benchmark.json"
-	sim.start(seed_value)
-	if preview_floor > 1:
+	var begin_town: bool = args.has("--town")
+	var dungeon_arg: int = 0
+	for i in range(args.size()):
+		if args[i] == "--dungeon" and i + 1 < args.size():
+			dungeon_arg = clampi(int(args[i + 1]), 1, 3)
+	# Default play opens Pip's Rest (V1). Captures/tests/visual flags keep direct dungeon entry.
+	if begin_town or (screenshot_path.is_empty() and test_path.is_empty() and not args.has("--visual-floor") and not args.has("--visual-combat") and dungeon_arg == 0 and benchmark_left < 0.0):
+		sim.start(seed_value, true)
+	else:
+		sim.start(seed_value, false)
+		if dungeon_arg >= 1:
+			sim.enter_dungeon(dungeon_arg)
+	if preview_floor > 1 and sim.status == "playing":
 		sim.floor_number = preview_floor
+		sim.max_floors = int(sim.dungeon_meta().floors)
 		sim.generate_floor()
 	if preview_combat:
 		sim.player = Vector2i(5, 3)
@@ -171,7 +185,7 @@ func make_touch_controls() -> void:
 	_update_touch_visibility()
 
 func touch_ui_wanted() -> bool:
-	if not test_path.is_empty():
+	if not test_path.is_empty() or force_hide_touch:
 		return false
 	if force_touch:
 		return true
@@ -194,6 +208,8 @@ func _update_touch_visibility() -> void:
 		hint_button.visible = screenshot_path.is_empty() and not show_touch
 
 func _on_touch_action(action: String, direction: Vector2i) -> void:
+	if paused and action not in ["help", "retry"]:
+		return
 	match action:
 		"map":
 			map_open = not map_open
@@ -202,12 +218,41 @@ func _on_touch_action(action: String, direction: Vector2i) -> void:
 			toggle_dialogue()
 		"retry":
 			restart(false)
+		"pause":
+			toggle_pause()
+		"partner":
+			do_action("cycle_partner")
+		"stairs_or_enter":
+			if sim.status == "town":
+				do_action("enter_1")
+			else:
+				do_action("stairs")
 		_:
 			do_action(action, direction)
 
+func toggle_pause() -> void:
+	paused = not paused
+	if paused:
+		dialogue_open = true
+		dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
+	refresh()
+
 func presentation_hud_text() -> String:
-	# Level is a display placeholder until an XP/level system is implemented.
-	return "%dF           Lv1            HP  %d/%d            %d%%" % [sim.floor_number, sim.hp, Simulation.MAX_HP, sim.energy]
+	# Honest prototype HUD (S1.1 + S2.4/S3 gear). Numeric rules remain ESTIMATE.
+	sim._push_legacy()
+	var charge := ""
+	var pe: Dictionary = sim.primary_enemy()
+	if not pe.is_empty() and str(pe.get("state", "")) == "charge":
+		charge = "*"
+	if sim.status == "town":
+		return "TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
+			sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
+		]
+	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d $%d" % [
+		str(sim.dungeon_meta().name).substr(0, 7), sim.floor_number, sim.max_floors, sim.level,
+		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
+		sim.claw_durability, sim.money
+	]
 
 func toggle_dialogue() -> void:
 	dialogue_open = not dialogue_open
@@ -253,7 +298,7 @@ func sync_render_resolution() -> void:
 	render_surface.post_process.material.set_shader_parameter("render_resolution", resolution)
 
 func restart(new_seed: bool) -> void:
-	sim.start(sim.run_seed + (1 if new_seed else 0))
+	sim.start(sim.run_seed + (1 if new_seed else 0), true)
 	art.sync(sim, true)
 	refresh()
 
@@ -264,16 +309,46 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.keycode == KEY_ESCAPE:
+		toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_T and paused:
+		force_touch = not force_touch
+		force_hide_touch = not force_touch
+		_update_touch_visibility()
+		toggle_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if paused and event.keycode != KEY_F1:
+		get_viewport().set_input_as_handled()
+		return
 	var direction = Vector2i.ZERO
 	match event.keycode:
 		KEY_W, KEY_UP: direction = Vector2i.UP
 		KEY_S, KEY_DOWN: direction = Vector2i.DOWN
 		KEY_A, KEY_LEFT: direction = Vector2i.LEFT
 		KEY_D, KEY_RIGHT: direction = Vector2i.RIGHT
+		KEY_Q: direction = Vector2i(-1, -1) ## NW diagonal (S2.1)
+		KEY_E: direction = Vector2i(1, -1) ## NE
+		KEY_Z: direction = Vector2i(-1, 1) ## SW
+		KEY_C: direction = Vector2i(1, 1) ## SE
 		KEY_SPACE: do_action("attack")
 		KEY_H: do_action("heal")
 		KEY_PERIOD: do_action("wait")
-		KEY_E, KEY_ENTER: do_action("stairs")
+		KEY_ENTER, KEY_G: do_action("stairs")
+		KEY_F: do_action("forge")
+		KEY_B: do_action("book_spark")
+		KEY_V: do_action("book_chill")
+		KEY_U: do_action("feather_escape")
+		KEY_1: do_action("enter_1")
+		KEY_2: do_action("enter_2")
+		KEY_3: do_action("enter_3")
+		KEY_K: do_action("save")
+		KEY_L: do_action("load")
+		KEY_BRACKETLEFT: do_action("store_item")
+		KEY_BRACKETRIGHT: do_action("take_item")
+		KEY_P: do_action("cycle_partner")
 		KEY_R: restart(false)
 		KEY_N: restart(true)
 		KEY_TAB: toggle_dialogue()
@@ -281,12 +356,17 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map_open = not map_open
 			ui_root.queue_redraw()
 		KEY_F1:
-			render_surface.target_height = 180 if render_surface.target_height > 180 else 360
+			render_height = 180 if render_height > 180 else 360
+			render_surface.target_height = render_height
 			layout_surface()
+			if paused:
+				dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
 	if direction != Vector2i.ZERO: do_action("face" if event.shift_pressed else "move", direction)
 	get_viewport().set_input_as_handled()
 
 func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
+	if paused:
+		return
 	var accepted: bool = sim.act(action, direction)
 	if accepted and action != "move":
 		message_time = 2.5
@@ -295,16 +375,20 @@ func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 func refresh() -> void:
 	hud.text = presentation_hud_text()
 	dialogue_root.visible = dialogue_open
-	if touch_ui_wanted():
-		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK strike   HEAL   DOWN stairs   WAIT\nMAP · HELP · RETRY   Keyboard still works"
+	if sim.status == "town":
+		dialogue_text.text = "PIP'S REST (town hub)\n1/2/3 enter dungeon · [/] chest store/take\nK save · L load · Tab close · touch DOWN=enter1"
+	elif touch_ui_wanted():
+		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
 	else:
-		dialogue_text.text = "WASD / arrows: move   Space: strike   H: heal\nE: descend   R: retry   N: new seed   M: map\nShift + direction: face   F1: detail   Tab: close"
+		dialogue_text.text = "WASD/QE/ZC move · Space atk · H heal · G stairs\nF forge · B/V books · U feather · 1–3 dungeons\nK/L save/load · Esc pause · M map · Tab help"
 	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
 	log_label.visible = message_time > 0 and not dialogue_open
-	if sim.status == "won":
-		victory_label.text = "DUNGEON CLEARED\nRETRY or R · N for a new seed"
+	if sim.status == "town":
+		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
+	elif sim.status == "won":
+		victory_label.text = "V1 LOOP COMPLETE\nAll dungeons cleared · R for a new journey"
 	elif sim.status == "lost":
-		victory_label.text = "CHOCOBO HAS FALLEN\nRETRY or R to try again"
+		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
 	else:
 		victory_label.text = ""
 	art.sync(sim)
@@ -390,8 +474,15 @@ func draw_hud(canvas: Node2D) -> void:
 		for x in range(sim.SIZE.x):
 			var cell = Vector2i(x, y)
 			var color = Color("554637") if sim.is_wall(cell) else Color("a29a7f")
+			if sim.room_tags.get(cell, "") == "secret" and sim.secrets_known.has(cell):
+				color = Color("7a5cff")
+			if cell == sim.stove: color = Color("c47a3a")
+			if cell == sim.nut: color = Color("6dba5c")
+			if cell == sim.item: color = Color("8ff0ba")
 			if cell == sim.player: color = Color("f7d93c")
 			if cell == sim.follower: color = Color.WHITE
 			if cell == sim.stairs: color = Color("b5c8f5")
-			if cell == sim.enemy and sim.enemy_alive(): color = Color("d66c58")
+			for e in sim.enemies:
+				if int(e.hp) > 0 and e.pos == cell:
+					color = Color("d66c58")
 			canvas.draw_rect(Rect2(1041 + x * 13, map_y + 12 + y * 15, 11, 13), color)

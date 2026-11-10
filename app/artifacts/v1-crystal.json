@@ -1,0 +1,22 @@
+{
+  "affine": 0.65,
+  "average_fps_including_capture": 31.1688311688312,
+  "capture_frames": 12,
+  "dialogue": false,
+  "draw_calls": 125,
+  "elapsed_ms": 385,
+  "engine": "4.3-stable (official)",
+  "floor": 3,
+  "image": "v1-crystal.png",
+  "internal_resolution": [
+    426,
+    240
+  ],
+  "jitter": 0.35,
+  "last_fps_sample": 1,
+  "output_resolution": [
+    1280,
+    720
+  ],
+  "seed": 7
+}

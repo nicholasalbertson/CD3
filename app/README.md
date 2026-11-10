@@ -4,10 +4,11 @@ The current presentation uses the transparent Chocobo, Mog and goblin PNGs and t
 
 ## Play
 
-Open `project.godot` in Godot 4.7.2, or run `sh run.sh`.
+Open `project.godot` in **Godot 4.3+** (CI/dev often use 4.3 or 4.7.2), or run `sh run.sh`.
+See `UPGRADE_ROADMAP.md` for the sequenced upgrade plan.
 
-- WASD / arrows: move. Shift + direction: face. Space: strike.
-- H: heal. Period: wait. E / Enter: descend while on stairs.
+- WASD / arrows / QE/ZC: 8-direction move. Shift + direction: face. Space: strike.
+- H: heal. Period: wait. G / Enter: descend on stairs. F: forge on stove. P: cycle partner.
 - R: retry. N: change seed. Scroll: zoom.
 - Tab / the Mog button: controls in a blue dialogue panel. M: map.
 - F1: classic/detail world rendering. Text and dialogue remain sharp.
@@ -22,7 +23,7 @@ Touch UI appears on touchscreens, portrait windows, or narrow phone-sized window
 
 The project prefers stretch-expand, keeps the screen awake, emulates mouse↔touch, uses ETC2/ASTC for mobile textures, and ships an iOS export preset (`export_presets.cfg`). Safe-area insets keep the HUD and pads clear of notches. Sign and bundle IDs are placeholders — set your team ID before exporting from Godot on macOS.
 
-Default output is 1280 × 720, with a low-res hybrid world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD reads actual prototype HP/Energy; `Lv1` is a display placeholder until progression is implemented.
+Default output is 1280 × 720, with a low-res hybrid world. The HUD stays at the top and dialogue stays at the bottom in 4:3 and widescreen windows. The HUD shows live floor, HP, energy, dew bottles, and enemy ATB (all numeric rules remain estimates until measured).
 
 ## Verify and capture
 
