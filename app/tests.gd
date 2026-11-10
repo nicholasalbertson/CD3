@@ -769,6 +769,15 @@ func run(output: String, host: Node = null) -> bool:
 	s.energy = 40
 	s.act("use_oil")
 	check("lamp_oil_steadies_hunger", not s.inventory.has("lamp_oil") and int(s.energy) >= 54, {"en": s.energy})
+	s = fresh()
+	s.forge_stock["cinder_chip"] = 2
+	s.money = 20
+	var look_turns: int = int(s.turns)
+	s.act("forge_look")
+	check("forge_preview_is_free", s.turns == look_turns and "8 coins" in s.message and int(s.hook_bonus) == 0, {"msg": s.message})
+	s.player = s.stove
+	s.act("forge_fuse")
+	check("forge_fusion_spends_two_metals", int(s.hook_bonus) == 1 and int(s.money) == 12 and int(s.forge_stock["cinder_chip"]) == 0, {"bonus": s.hook_bonus, "money": s.money})
 	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
 	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
 	edge_file.store_string(JSON.stringify(edge))

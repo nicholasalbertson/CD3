@@ -193,7 +193,21 @@ func _make_enemy(pos: Vector2i, kind: String, speed: float, charges: bool = fals
 		"kind": kind,
 		"charge": 0.0,
 		"charges": charges,
+		"role": _role_for_kind(kind),
 	}
+
+func _role_for_kind(kind: String) -> String:
+	match kind:
+		"bramble", "ashling":
+			return "ranged"
+		"mite":
+			return "caller"
+		"shardling":
+			return "flee"
+		"glint":
+			return "chase"
+		_:
+			return "chase"
 
 func _push_legacy() -> void:
 	var e := primary_enemy()
@@ -590,6 +604,7 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"run_hurt": run_hurt,
 		"lowest_energy": lowest_energy,
 		"wren_level": wren_level,
+		"forge_stock": forge_stock.duplicate(),
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -814,6 +829,11 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	run_hurt = int(data.get("run_hurt", 0))
 	lowest_energy = int(data.get("lowest_energy", energy))
 	wren_level = maxi(1, int(data.get("wren_level", 1)))
+	forge_stock.clear()
+	var raw_stock = data.get("forge_stock", {})
+	if typeof(raw_stock) == TYPE_DICTIONARY:
+		for stock_key in raw_stock.keys():
+			forge_stock[str(stock_key)] = int(raw_stock[stock_key])
 	var loaded_status := status
 	if status == "playing" and dungeon_id >= 1:
 		if dungeon_id == 4:
@@ -908,6 +928,59 @@ func _lore_note() -> String:
 			return "A kiln tag reads: the last fire was banked, not killed. Carry water, not pride."
 		_:
 			return "A soot-stained scrap reads: Pip's Rest was a crossroads. The hollow ate the other three roads."
+
+var forge_stock: Dictionary = {} ## material name -> count. ESTIMATE dungeon metals.
+
+func _material_name() -> String:
+	match theme_id():
+		"crystal_depths":
+			return "prism_shard"
+		"ember_sanctuary":
+			return "kiln_scale"
+		_:
+			return "cinder_chip"
+
+func _gain_material() -> void:
+	var name := _material_name()
+	forge_stock[name] = int(forge_stock.get(name, 0)) + 1
+
+func _forge_preview() -> String:
+	var lines := "Forge. Two matching metals fuse. Fusion costs 8 coins and adds 1 hook bonus, up to the cap (%d). ESTIMATE." % gear_cap()
+	if forge_stock.is_empty():
+		return lines + " No metal yet. Clear a floor to find some."
+	var detail := ""
+	for key in forge_stock.keys():
+		var count := int(forge_stock[key])
+		var next := hook_bonus + 1 if count >= 2 else hook_bonus
+		detail += " %s x%d -> hook +%d." % [key, count, next]
+	return lines + detail
+
+func _forge_craft(action: String) -> bool:
+	if action == "forge_look":
+		note(_forge_preview())
+		return false
+	if status != "town" and player != stove:
+		note("Fuse at the stove, or ask Hale in town.")
+		return false
+	var picked := ""
+	for key in forge_stock.keys():
+		if int(forge_stock[key]) >= 2:
+			picked = str(key)
+			break
+	if picked == "":
+		note(_forge_preview())
+		return false
+	if hook_bonus >= gear_cap():
+		note("The hook is at its cap (%d). ESTIMATE." % gear_cap())
+		return false
+	if money < 8:
+		note("Fusion costs 8 coins. You have %d." % money)
+		return false
+	forge_stock[picked] = int(forge_stock[picked]) - 2
+	money -= 8
+	hook_bonus += 1
+	note("Fused 2 %s. Hook bonus is now +%d. ESTIMATE." % [picked, hook_bonus])
+	return true
 
 func gear_cap() -> int:
 	## ESTIMATE: one forge step at the start, one more for each cleared dungeon, never above 3.
@@ -1039,6 +1112,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		note("Wren braces. She will shoulder %d blow%s." % [wren_cover, "" if wren_cover == 1 else "s"])
 		_push_legacy()
 		return false
+	if action == "forge_look" or action == "forge_fuse":
+		return _forge_craft(action)
 	if action == "order_sync":
 		if wren_level < 2:
 			note("Wren is not ready to strike with you.")
@@ -1282,6 +1357,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			else:
 				note("%s cleared! Back in Pip's Rest." % cleared_name)
 		else:
+			_gain_material()
 			floor_number += 1
 			generate_floor()
 			if dungeon_id == 3:

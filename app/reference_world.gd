@@ -35,6 +35,12 @@ var knock_dir: Vector3 = Vector3.ZERO
 var foe_knock_time: float = 0.0
 var foe_knock_dir: Vector3 = Vector3.ZERO
 var lunge: float = 0.0
+var glide_from: Dictionary = {}
+var glide_goal: Dictionary = {}
+var glide_u: Dictionary = {}
+var intent_label: Label3D
+var pip_label: Label3D
+const STEP_SECONDS := 0.12
 var land_squash: float = 0.0
 var was_moving: float = 0.0
 var dissolve: float = 0.0
@@ -153,7 +159,74 @@ func make_partner() -> Node3D:
 	return make_character(PARTNER_KEY, "res://assets/characters/wren/wren.png", 1.35, 0.75, "wren")
 
 func make_foe() -> Node3D:
-	return make_character(FOE_KEY, "res://assets/enemies/cinderlings/cinderling.png", 1.7, 0.85, "cinderling")
+	var root := make_character(FOE_KEY, "res://assets/enemies/cinderlings/cinderling.png", 1.7, 0.85, "cinderling")
+	intent_label = Label3D.new()
+	intent_label.font_size = 42
+	intent_label.pixel_size = 0.012
+	intent_label.position = Vector3(0, 2.05, 0)
+	intent_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	intent_label.modulate = Color("ffb15a")
+	intent_label.outline_size = 8
+	root.add_child(intent_label)
+	pip_label = Label3D.new()
+	pip_label.font_size = 32
+	pip_label.pixel_size = 0.01
+	pip_label.position = Vector3(0, 1.72, 0)
+	pip_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	pip_label.modulate = Color("f4e2c4")
+	pip_label.outline_size = 6
+	root.add_child(pip_label)
+	return root
+
+func _glide(node: Node3D, target: Vector3, key: String, delta: float, delay: float) -> void:
+	var changed := true
+	if glide_goal.has(key):
+		changed = (glide_goal[key] as Vector3).distance_to(target) > 0.02
+	if changed:
+		glide_from[key] = node.position
+		glide_goal[key] = target
+		glide_u[key] = -delay
+	var u := float(glide_u.get(key, 1.0))
+	if hit_stop <= 0.0:
+		u = minf(1.0, u + delta / STEP_SECONDS)
+	glide_u[key] = u
+	var clamped := clampf(u, 0.0, 1.0)
+	var eased := clamped * clamped * (3.0 - 2.0 * clamped)
+	var origin: Vector3 = glide_from.get(key, target)
+	node.position = origin.lerp(target, eased)
+
+func _read_intent(sim) -> void:
+	if intent_label == null or pip_label == null:
+		return
+	var foe_state: Dictionary = sim.primary_enemy() if sim.has_method("primary_enemy") else {}
+	if foe_state.is_empty() or int(foe_state.get("hp", 0)) <= 0:
+		intent_label.text = ""
+		pip_label.text = ""
+		return
+	var gap: int = int(sim.chebyshev(foe_state.pos, sim.player))
+	var role := str(foe_state.get("role", "chase"))
+	var state := str(foe_state.get("state", "chase"))
+	var text := ""
+	if int(foe_state.get("sleep", 0)) > 0 or state == "sleep":
+		text = "ZZZ"
+	elif state == "flee" or (role == "flee" and int(foe_state.hp) <= 6):
+		text = "FLEE"
+	elif float(foe_state.get("charge", 0.0)) >= 75.0 or state == "telegraph":
+		text = "!"
+	elif role == "ranged" and gap > 1 and gap <= 4:
+		text = "AIM"
+	elif role == "caller":
+		text = "CALL"
+	elif gap <= 4:
+		text = "!"
+	intent_label.text = text
+	if gap <= 4:
+		var pips := ""
+		for _i in mini(8, int(foe_state.hp)):
+			pips += "|"
+		pip_label.text = pips
+	else:
+		pip_label.text = ""
 
 func _retarget_billboard(key: String, path: String, stem: String, height: float) -> void:
 	## Swap an existing billboard onto another original sheet.
@@ -1188,6 +1261,8 @@ func sync(sim, instant: bool = false) -> void:
 		dissolve = minf(1.0, dissolve + 0.35)
 	else:
 		dissolve = 0.0
+	if not instant and hero_target.distance_to(prev_hero) > 0.2:
+		burst(prev_hero + Vector3(0, 0.15, 0), Color("c4a070"), 4)
 	if not instant:
 		if enemy_lost > 0:
 			_float_damage(foe.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
@@ -1239,6 +1314,16 @@ func sync(sim, instant: bool = false) -> void:
 		if str(foe_state.get("kind", "")) in ["warden", "sentinel", "ashhorn"] and float(foe_state.get("charge", 0.0)) >= 75.0 and float(foe_state.get("charge", 0.0)) < float(sim.CHARGE_LIMIT):
 			boss_telegraph = true
 	_sync_trap_markers(sim)
+	_read_intent(sim)
+	if instant:
+		for key in ["Pell", "Wren", "Cinderling"]:
+			glide_u[key] = 1.0
+		glide_from["Pell"] = hero_target
+		glide_goal["Pell"] = hero_target
+		glide_from["Wren"] = companion_target
+		glide_goal["Wren"] = companion_target
+		glide_from["Cinderling"] = foe_target
+		glide_goal["Cinderling"] = foe_target
 	anim_facing["Pell"] = sim.facing
 	anim_moving["Pell"] = hero_target.distance_to(prev_hero) > 0.01
 	if companion_target.distance_to(prev_mog) > 0.01:
@@ -1425,9 +1510,9 @@ func _process(delta: float) -> void:
 		land_squash = 1.0
 	was_moving = moving
 	land_squash = maxf(0.0, land_squash - delta * 3.2)
-	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-motion_delta * 11.0))
-	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-motion_delta * 9.0))
-	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-motion_delta * 10.0))
+	_glide(hero, hero_target, "Pell", motion_delta, 0.0)
+	_glide(companion, companion_target, "Wren", motion_delta, 0.04)
+	_glide(foe, foe_target, "Cinderling", motion_delta, 0.06)
 	if knock_time > 0.0:
 		knock_time = maxf(0.0, knock_time - delta)
 		hero.position += knock_dir * knock_time * 1.6
@@ -1436,7 +1521,7 @@ func _process(delta: float) -> void:
 		foe.position += foe_knock_dir * foe_knock_time * 1.5
 	for i in range(extra_foes.size()):
 		if i < extra_foe_targets.size() and extra_foes[i].visible:
-			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
+			_glide(extra_foes[i], extra_foe_targets[i], "Foe%d" % (i + 1), delta, 0.08 + float(i) * 0.05)
 			if extra_foes[i].position.distance_to(extra_foe_targets[i]) < 0.04:
 				anim_moving["Foe%d" % (i + 1)] = false
 	if hero.position.distance_to(hero_target) < 0.04:

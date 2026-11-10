@@ -84,6 +84,32 @@ Native full quality **31.2 FPS** at height 360. Balance stayed 12/12 (Ember mean
 
 Next work: monster readability and a deeper forge, still without redrawing sprites. Music stays thin until those two move.
 
+## Step, readout, and forge pass (2026-11-10)
+
+A step is a 0.12 s smoothstep. A new direction turns Pell first; a held key then steps, and one extra step is buffered so the chain does not hitch. Each step kicks a dust puff. The footstep sound was already on the move. Foes glide in a short stagger after you, so their turns read one after another.
+
+A nearby foe shows HP pips and an intent mark: ! when alert or charging, AIM when a shooter is in range, FLEE, CALL, or ZZZ. Brambles and ashlings shoot, mites call, shardlings flee, and the others chase. Charge and boss windup still use the ! mark.
+
+The forge has two rules, both ESTIMATE. Two matching metals from cleared floors fuse, and the fusion costs 8 coins to add 1 hook bonus up to the gear cap. `forge_look` prints the preview and spends no turn. Metals are cinder chips, prism shards, or kiln scales, by dungeon.
+
+Native full quality **31.8 FPS** at height 360. Web preset on SwiftShader: probe **14.1 FPS**, steady sample **14.6 FPS**, height 96. Save reload still matches. Balance stayed 12/12 (Ember mean EN 78). Self-test is 105 checks. Shot: `app/artifacts/vis8-combat.png`.
+
+### Gap list after this pass
+
+| Area | Where it stands | Gap |
+| --- | --- | --- |
+| Cohesive art | Rim, shadow, torch tint, staggered brick. | Sprites and rooms are still two styles. Rooms are still blocky. |
+| Combat juice | Stop, shake, lunge, sparks, callouts. | Magic and recovery are still light. |
+| Grid feel | 0.12 s step, face-then-move, buffer, dust. | Closer. A long hold can still feel like a queue, not a run. |
+| Monsters | Intent marks, pips, roles by kind. | One body per dungeon on screen. The roles are text, not a performance. |
+| Items and forge | Identify, oil, charm, two-metal fusion, preview. | One fusion rule pair. No tree of results. |
+| Partner | Sync, cover, mark. | Still one shared blow, not a fight you plan together. |
+| Floor events | Echo, well, kiln, lore, shrine, house, secret. | Many floors still have only one. |
+| Hub | Dialogue tracks clears. Metals wait for the stove. | The town layout does not grow. |
+| Music | A/B loops and boss beds. | Still short synthesized beds. |
+
+Next work: make each monster's role visible in how it moves, and give the forge a second result, still without redrawing sprites.
+
 ## Later areas (same day)
 
 Ember Sanctuary, prepared 4-seed sweep: **3/4** clears, mean EN **46** on the clears (Lantern 4/4 mean 50, Crystal 4/4 mean 27). One Ember seed still dies. ESTIMATE: Ember steps give a heat-break of +22 energy, and Ember blows are 1 lighter.

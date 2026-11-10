@@ -84,6 +84,10 @@ var web_tuned: bool = false
 var web_tune_time: float = 0.0
 var web_tune_frames: int = 0
 var intro_queue: PackedStringArray = PackedStringArray()
+var step_lock: float = 0.0
+var buffered_dir: Vector2i = Vector2i.ZERO
+var turn_dir: Vector2i = Vector2i.ZERO
+var turn_wait: float = 0.0
 
 class HudSurface:
 	extends Node2D
@@ -739,8 +743,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			layout_surface()
 			if paused:
 				dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
-	if direction != Vector2i.ZERO: do_action("face" if event.shift_pressed else "move", direction)
+	if direction != Vector2i.ZERO:
+		if event.shift_pressed:
+			do_action("face", direction)
+		else:
+			_queue_step(direction, event.echo)
 	get_viewport().set_input_as_handled()
+
+func _queue_step(direction: Vector2i, held: bool) -> void:
+	if sim.status != "playing":
+		do_action("move", direction)
+		return
+	if sim.facing != direction:
+		do_action("face", direction)
+		if held:
+			turn_dir = direction
+			turn_wait = 0.05
+		return
+	if step_lock > 0.0:
+		buffered_dir = direction
+		return
+	do_action("move", direction)
+	step_lock = 0.12
 
 func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 	if paused:
@@ -1123,6 +1147,18 @@ func _joy_stick(axis: JoyAxis, value: float) -> void:
 
 func _process(delta: float) -> void:
 	message_time = maxf(0, message_time - delta)
+	if turn_wait > 0.0:
+		turn_wait = maxf(0.0, turn_wait - delta)
+		if turn_wait <= 0.0 and turn_dir != Vector2i.ZERO:
+			var queued := turn_dir
+			turn_dir = Vector2i.ZERO
+			_queue_step(queued, false)
+	if step_lock > 0.0:
+		step_lock = maxf(0.0, step_lock - delta)
+		if step_lock <= 0.0 and buffered_dir != Vector2i.ZERO:
+			var queued_step := buffered_dir
+			buffered_dir = Vector2i.ZERO
+			_queue_step(queued_step, false)
 	if card_time > 0.0:
 		card_time = maxf(0.0, card_time - delta)
 		if card_label:
