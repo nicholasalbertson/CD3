@@ -32,6 +32,32 @@ Shots: `app/artifacts/vis5-town.png`, `vis5-lantern.png`, `vis5-ember.png`.
 
 What still falls short: floor seams are still visible, wall caps read as dark slabs more than chipped stone, Ember's grade is very red, and the town grass still breaks into tiles. The web build was not re-exported this pass.
 
+## Web, brick, and story pass (2026-11-10)
+
+The web preset merges the floor into one mesh and the walls into one MultiMesh, drops point lights and the post pass, and starts at height 96. It then measures FPS and can drop to 64 or rise to 140. Headless Chrome on SwiftShader: warmed probe **13.6 FPS**, steadier autotune sample **14.9 FPS**, against **7.6** before this pass (about 1.9x, just short of 2x). `WEB_CAMPAIGN_SAVED` still matches on reload. A real GPU is not in this machine. Native llvmpipe already holds about 31 FPS at height 360 with shadows, so a laptop or phone GPU on the web preset should be above 30. That is an expectation, not a measurement. See `app/WEB.md`.
+
+Dungeon brick courses are staggered, with mixed widths, tint, grime, and missing bricks (`vis6-lantern.png`, `vis6-ember.png`). New Game plays a three-line original intro. Hale, the stall, and the chest change lines as dungeons are cleared. Each dungeon has two floor events: Lantern echo and a lore scrap, Crystal well and a lore scrap, Ember kiln and a lore scrap. Boss floors play `music_boss_lantern_hollow`, `music_boss_crystal_depths`, and `music_boss_ember_sanctuary`. Settings has a music slider (9/0) and an effects slider (7/8). Wren at level 2 can cover a blow, and at level 3 can mark every trap on the floor.
+
+Native full quality **31.6 FPS** at height 360. Balance stayed 12/12 on all three dungeons (Ember mean EN 78). Self-test is 100 checks. Render checks 31.
+
+## Quality-bar gaps
+
+Judged only as a feel target. Nothing from that game was copied.
+
+| Area | Where it stands | Gap |
+| --- | --- | --- |
+| Cohesive art | Rooms have a palette and props. Sprites are unchanged. | Sprites and rooms still look like two games. Dungeons read as blocks. |
+| Combat juice | Squash, hit-stop, shake, and larger numbers exist. | Hits do not yet feel weighty. Attack recovery is thin. |
+| Grid feel | Steps tween. Hold-to-repeat works. | Turns do not snap with the clarity of a finished crawler. |
+| Monsters | A few roles: chase, flee, shot, call, venom, boss charge. | Not a roster of readable, different creatures. |
+| Items and forge | Unidentified scrap, stove, hook upgrade, a few books. | No real crafting chain or "do I identify this now" tension. |
+| Partner | Follow, guard, lure, stay, cover, mark. Level is saved. | Cover and mark are the only level skills. Little teamwork in a fight. |
+| Floor events | Shrine, house, secret, echo, well, kiln, lore. | Still rare. A floor can feel empty. |
+| Hub | Shop, chest, rest, dialogue that tracks clears. | The town does not change its layout or stock in a memorable way. |
+| Music | Original loops plus three boss beds and stings. | Short and thin. Not yet a theme you would hum. |
+
+Next work, biggest gap first: combat feedback and room readability without redrawing sprites. Then a thicker item and partner loop. Music after that.
+
 ## Later areas (same day)
 
 Ember Sanctuary, prepared 4-seed sweep: **3/4** clears, mean EN **46** on the clears (Lantern 4/4 mean 50, Crystal 4/4 mean 27). One Ember seed still dies. ESTIMATE: Ember steps give a heat-break of +22 energy, and Ember blows are 1 lighter.

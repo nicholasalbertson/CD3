@@ -38,6 +38,7 @@ var dissolve: float = 0.0
 var last_item := Vector2i(-1, -1)
 var pickups: Array = []
 var low_spec: bool = false
+var web_lite: bool = false
 var reduced_motion: bool = false
 var shown_frame: Dictionary = {}
 var frame_clock: int = 0
@@ -336,6 +337,7 @@ func stone_material(sim, wall: bool) -> Material:
 	return mat
 
 func build_floor(sim) -> void:
+	web_lite = OS.has_feature("web")
 	clear_effects()
 	current_floor = sim.floor_number
 	current_seed = sim.run_seed
@@ -365,7 +367,7 @@ func build_floor(sim) -> void:
 	tiles.transform_format = MultiMesh.TRANSFORM_3D
 	tiles.use_custom_data = true
 	tiles.mesh = plane
-	tiles.instance_count = sim.SIZE.x * sim.SIZE.y
+	tiles.instance_count = 1 if web_lite else sim.SIZE.x * sim.SIZE.y
 	floor_batch = MultiMeshInstance3D.new()
 	floor_batch.name = "ContinuousFloor"
 	floor_batch.multimesh = tiles
@@ -384,7 +386,7 @@ func build_floor(sim) -> void:
 	# extend far outside the frustum and leaves a void around the floor.
 	var view_size := get_viewport().get_visible_rect().size
 	var tall: bool = view_size.y > view_size.x
-	var extra: int = 3 if low_spec else (8 if tall else 4)
+	var extra: int = 0 if web_lite else (3 if low_spec else (8 if tall else 4))
 	var outside: int = (sim.SIZE.x + extra * 2) * (sim.SIZE.y + extra * 2) - sim.SIZE.x * sim.SIZE.y
 	var skirt_mm := MultiMesh.new()
 	skirt_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -405,20 +407,32 @@ func build_floor(sim) -> void:
 			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis(Vector3.UP, skirt_spin), world_position(Vector2i(sx, sy)) + Vector3(0, -0.04, 0)))
 			skirt_mm.set_instance_custom_data(skirt_i, Color(float(posmod(sx + sy, 4)), 0.2, 0.7, 1.0))
 			skirt_i += 1
-	for y in range(sim.SIZE.y):
-		for x in range(sim.SIZE.x):
-			var cell = Vector2i(x, y)
-			var pos = world_position(cell)
-			var variant := float((x * 3 + y * 7) % 4)
-			var idx: int = y * sim.SIZE.x + x
-			tiles.set_instance_transform(idx, Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.02, 0)))
-			tiles.set_instance_custom_data(idx, Color(variant, 0.5, 0.5, 1.0))
-	build_cave_walls(sim)
-	_add_wall_trim(sim)
+	if web_lite:
+		var span := Vector3(float(sim.SIZE.x), 1.0, float(sim.SIZE.y))
+		var center := world_position(Vector2i(0, 0)) + Vector3(float(sim.SIZE.x - 1) * TILE * 0.5, 0.02, float(sim.SIZE.y - 1) * TILE * 0.5)
+		tiles.set_instance_transform(0, Transform3D(Basis(Vector3(span.x, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, span.z)), center))
+		tiles.set_instance_custom_data(0, Color(0, 0.5, 0.5, 1))
+	else:
+		for y in range(sim.SIZE.y):
+			for x in range(sim.SIZE.x):
+				var cell = Vector2i(x, y)
+				var pos = world_position(cell)
+				var variant := float((x * 3 + y * 7) % 4)
+				var idx: int = y * sim.SIZE.x + x
+				tiles.set_instance_transform(idx, Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.02, 0)))
+				tiles.set_instance_custom_data(idx, Color(variant, 0.5, 0.5, 1.0))
+	if web_lite:
+		_web_box_walls(sim)
+	else:
+		build_cave_walls(sim)
+		_add_wall_trim(sim)
 	make_portal(world_position(sim.stairs))
 	var colors := _palette(sim)
 	place_colors = colors
-	if str(sim.status) == "town":
+	if web_lite:
+		if str(sim.status) == "town":
+			_dress_town_lite(colors)
+	elif str(sim.status) == "town":
 		_dress_town(colors)
 	else:
 		_dress_dungeon(sim, colors)
@@ -452,7 +466,7 @@ func build_floor(sim) -> void:
 		mat.set_shader_parameter("fog_start", 16.0)
 		mat.set_shader_parameter("fog_end", 400.0 if low_spec else 46.0)
 		mat.set_shader_parameter("fog_color", Vector3(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14))
-	if not low_spec:
+	if not low_spec and not web_lite:
 		_add_theme_glows(glow)
 		_add_motes(glow)
 		_add_light_shafts(glow)
@@ -497,7 +511,7 @@ func _grade_atmosphere(glow: Color) -> void:
 	env.fog_light_color = haze
 	env.fog_light_energy = 0.35
 	env.ambient_light_color = Color(haze.r * 0.45, haze.g * 0.4, haze.b * 0.38)
-	env.ambient_light_energy = 0.2 if low_spec else 0.12
+	env.ambient_light_energy = 0.55 if web_lite else (0.2 if low_spec else 0.12)
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
 	env.adjustment_saturation = float(place_colors.get("grade_sat", 1.1))
@@ -958,9 +972,9 @@ func _enable_key_light(glow: Color) -> void:
 	sun.visible = true
 	sun.light_color = place_colors.get("sun", Color(1.0, 0.82, 0.62))
 	var sun_energy := float(place_colors.get("sun_energy", 0.5))
-	sun.light_energy = sun_energy * 0.8 if low_spec else sun_energy
+	sun.light_energy = 1.15 if web_lite else (sun_energy * 0.8 if low_spec else sun_energy)
 	# Shadow maps stall llvmpipe. Screenshots use a display; headless tests do not.
-	var show_shadows := not low_spec and DisplayServer.get_name() != "headless"
+	var show_shadows := not low_spec and not web_lite and DisplayServer.get_name() != "headless"
 	sun.shadow_enabled = show_shadows
 	if show_shadows:
 		RenderingServer.directional_shadow_atlas_set_size(512, true)
@@ -973,6 +987,54 @@ func _enable_key_light(glow: Color) -> void:
 			child.light_color = Color(0.62, 0.74, 0.92)
 			child.light_energy = 0.22
 			child.shadow_enabled = false
+
+func _web_box_walls(sim) -> void:
+	# One shared box, instanced. Unique bevel meshes do not batch and swamp WebGL.
+	var box := BoxMesh.new()
+	box.size = Vector3(TILE, 1.2, TILE)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = box
+	var cells: Array = []
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			if sim.is_wall(Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	mm.instance_count = cells.size()
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "WebWalls"
+	batch.multimesh = mm
+	batch.material_override = wall_material
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scenery.add_child(batch)
+	for i in range(cells.size()):
+		var cell: Vector2i = cells[i]
+		var tall := 0.45 if cell.y == sim.SIZE.y - 1 else 1.0
+		var basis := Basis(Vector3(1, 0, 0), Vector3(0, tall, 0), Vector3(0, 0, 1))
+		mm.set_instance_transform(i, Transform3D(basis, world_position(cell) + Vector3(0, 0.55 * tall, 0)))
+	wall_segments = 1 if cells.size() > 0 else 0
+	wall_cells_covered = cells.size()
+
+func _dress_town_lite(colors: Dictionary) -> void:
+	var body := BoxMesh.new()
+	body.size = Vector3(1.4, 1.1, 1.2)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = body
+	mm.instance_count = 3
+	var batch := MultiMeshInstance3D.new()
+	batch.name = "WebHouses"
+	batch.multimesh = mm
+	batch.material_override = paint(Color("cbb89a"), 0.0, "wall")
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scenery.add_child(batch)
+	var spots := [Vector2i(3, 1), Vector2i(6, 1), Vector2i(8, 1)]
+	for i in range(spots.size()):
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, world_position(spots[i]) + Vector3(0, 0.6, 0)))
+	var path := PlaneMesh.new()
+	path.orientation = PlaneMesh.FACE_Y
+	path.size = Vector2(TILE * 4.0, TILE * 2.0)
+	_prop(path, world_position(Vector2i(4, 3)) + Vector3(0, 0.03, 0), paint(colors.path, 0.0, "cobble"))
 
 func build_cave_walls(sim) -> void:
 	# Merge occupied rectangles so a continuous cave edge does not become a row

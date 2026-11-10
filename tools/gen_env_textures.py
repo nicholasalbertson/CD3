@@ -67,24 +67,35 @@ def height_to_normal(height: list[float]) -> list[tuple[int, int, int, int]]:
 
 
 def stone(base, mortar, cols, rows, ox: int = 0, oy: int = 0) -> tuple[list, list[float]]:
+    """Staggered courses. Bricks vary in width, tint, and grime. A few are missing."""
     img = fill(mortar)
-    height = [0.2] * (S * S)
-    bw = S // cols
-    bh = S // rows
-    gap = 5
-    for by in range(rows):
-        for bx in range(cols):
-            shift = (bh // 2) if bx % 2 else 0
-            tint = ((bx * 3 + by * 5 + ox) % 7) - 3
-            block = px(base[0] + tint * 10, base[1] + tint * 7, base[2] + tint * 5)
-            edge = px(base[0] - 28, base[1] - 24, base[2] - 18)
-            for y in range(gap, bh - 1):
-                for x in range(gap, bw - 1):
-                    yy = (by * bh + y + shift + oy) % S
-                    xx = (bx * bw + x + ox) % S
-                    color = edge if y < gap + 3 or x < gap + 3 else block
-                    setp(img, xx, yy, color)
-                    height[yy * S + xx] = 0.55 if color == edge else 0.95
+    height = [0.15] * (S * S)
+    rng = random.Random(cols * 17 + rows * 3 + ox + oy * 5)
+    y = 0
+    course = 0
+    while y < S:
+        bh = 14 + (course % 3) * 4
+        x = (bh // 2) if course % 2 else 0
+        while x < S:
+            bw = rng.choice((18, 22, 28, 34))
+            missing = rng.random() < 0.07
+            tint = rng.randint(-18, 14)
+            grime = rng.randint(0, 16)
+            block = px(base[0] + tint - grime, base[1] + tint // 2 - grime, base[2] + tint // 3)
+            edge = px(base[0] - 34, base[1] - 28, base[2] - 22)
+            if not missing:
+                for py in range(2, bh - 2):
+                    for px_ in range(2, bw - 2):
+                        yy = (y + py + oy) % S
+                        xx = (x + px_) % S
+                        color = edge if py < 4 or px_ < 4 else block
+                        if rng.random() < 0.04:
+                            color = px(color[0] - 20, color[1] - 16, color[2] - 12)
+                        setp(img, xx, yy, color)
+                        height[yy * S + xx] = 0.45 if color == edge else 0.9
+            x += bw
+        y += bh
+        course += 1
     return img, height
 
 

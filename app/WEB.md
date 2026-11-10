@@ -37,6 +37,12 @@ Icons already produced by the export (`index.icon.png`, `index.apple-touch-icon.
 
 The game writes `user://ashlantern_save.json` through Godot's web filesystem, which persists in the browser for that origin. A headless Chrome check on this branch played a town-and-dungeon slice, reloaded, and matched inventory, storage, gear, and position. iPhone Safari has not been run.
 
+## Web quality
+
+The browser build uses a web preset: no point lights, no shadow maps, a merged wall MultiMesh, a short town, and an internal height that starts at 96. After about two seconds it measures FPS and drops to 72 if the machine is under 14 FPS, or rises to 140 if it is above 28. `?quality=full` keeps the native full preset. `?fps=1` prints `WEB_FPS`.
+
+SwiftShader in headless Chrome is a CPU rasterizer. A real GPU (a laptop iGPU or a phone) running this same preset should be comfortably above 30 FPS; the native software renderer already holds about 31 FPS at height 360 with shadows on. This host cannot measure that GPU.
+
 ## Touch
 
 On a narrow window or a touch device the on-screen pad is shown. Keyboard play still works. Low quality (the web default unless the URL contains `quality=full`) drops the 3D height to 140 and turns shadows off.

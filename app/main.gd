@@ -34,6 +34,7 @@ var auto_run: bool = false
 var auto_wait: float = 0.0
 var text_scale: float = 1.0
 var music_volume: float = -10.0
+var sfx_volume: float = -6.0
 var play_speed: float = 1.0
 var quality: String = "full"
 var quality_from_cli: bool = false
@@ -79,6 +80,10 @@ var show_fps: bool = false
 var web_fps: bool = false
 var web_fps_time: float = 0.0
 var web_fps_frames: int = 0
+var web_tuned: bool = false
+var web_tune_time: float = 0.0
+var web_tune_frames: int = 0
+var intro_queue: PackedStringArray = PackedStringArray()
 
 class HudSurface:
 	extends Node2D
@@ -164,9 +169,11 @@ func _ready() -> void:
 		if "quality=full" in query:
 			quality = "full"
 		else:
-			quality = "low"
+			quality = "web"
 		web_fps = "fps=1" in query
 	_apply_saved_quality()
+	if OS.has_feature("web") and is_instance_valid(render_surface) and render_surface.post_process:
+		render_surface.post_process.visible = false
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "HighResolutionUI"
 	ui_layer.layer = 2
@@ -454,6 +461,13 @@ func restart(new_seed: bool) -> void:
 	art.sync(sim, true)
 	refresh()
 
+func _advance_intro() -> void:
+	if intro_queue.is_empty():
+		return
+	var line := intro_queue[0]
+	intro_queue.remove_at(0)
+	_show_card("Ashlantern", line)
+
 func _show_card(heading: String, body: String) -> void:
 	card_text = "%s\n%s" % [heading, body]
 	card_time = 3.4
@@ -465,6 +479,12 @@ func _confirm_title() -> void:
 			announced_dungeon = -99
 			art.sync(sim, true)
 			title_open = false
+			intro_queue = PackedStringArray([
+				"Pell strikes a spark into the lantern. The street is the last warm place she trusts.",
+				"Wren shakes soot from her coat and waits at Pell's heel.",
+				"Three depths took the roads out of Pip's Rest. Bring the light back, one floor at a time.",
+			])
+			_advance_intro()
 		1:
 			if FileAccess.file_exists(Simulation.SAVE_PATH) and sim.load_game():
 				announced_dungeon = -99
@@ -520,6 +540,7 @@ func _settings_lines() -> PackedStringArray:
 	return PackedStringArray([
 		"Text size %.1f   (- / =)" % text_scale,
 		"Music %.0f dB   (9 / 0)" % music_volume,
+		"Effects %.0f dB   (7 / 8)" % sfx_volume,
 		"Speed %.1f   (, / . while this is open)" % play_speed,
 		"Quality %s   ([ low / ] full)" % quality,
 		"Motion %s   (F3)   colorblind %s   (F4)" % ["reduced" if reduced_motion else "full", "on" if colorblind else "off"],
@@ -583,6 +604,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_F2:
 		menu_open = not menu_open
+		_play_sfx("sfx_ui")
 		refresh()
 		get_viewport().set_input_as_handled()
 		return
@@ -600,6 +622,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				text_scale = clampf(text_scale - 0.1, 0.8, 1.6)
 			KEY_EQUAL:
 				text_scale = clampf(text_scale + 0.1, 0.8, 1.6)
+			KEY_7:
+				sfx_volume = clampf(sfx_volume - 2.0, -30.0, 0.0)
+				_play_sfx("sfx_ui")
+			KEY_8:
+				sfx_volume = clampf(sfx_volume + 2.0, -30.0, 0.0)
+				_play_sfx("sfx_ui")
 			KEY_9:
 				music_volume = clampf(music_volume - 2.0, -30.0, 0.0)
 				if music:
@@ -753,8 +781,10 @@ func _load_settings() -> void:
 	handle.close()
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	if data.has("quality") and not quality_from_cli:
+	if data.has("quality") and not quality_from_cli and not OS.has_feature("web"):
 		quality = "low" if str(data["quality"]) == "low" else "full"
+	sfx_volume = clampf(float(data.get("sfx_volume", sfx_volume)), -30.0, 0.0)
+	music_volume = clampf(float(data.get("music_volume", music_volume)), -30.0, 0.0)
 	reduced_motion = bool(data.get("reduced_motion", reduced_motion))
 	colorblind = bool(data.get("colorblind", colorblind))
 	text_scale = clampf(float(data.get("text_scale", text_scale)), 0.8, 1.6)
@@ -765,6 +795,8 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var payload := {
 		"quality": quality,
+		"music_volume": music_volume,
+		"sfx_volume": sfx_volume,
 		"reduced_motion": reduced_motion,
 		"colorblind": colorblind,
 		"text_scale": text_scale,
@@ -779,8 +811,8 @@ func _save_settings() -> void:
 func _apply_saved_quality(mode: String = "") -> void:
 	if mode != "":
 		quality = mode
-	var low := quality == "low"
-	render_height = 140 if low else 360
+	var low := quality == "low" or quality == "web"
+	render_height = 96 if quality == "web" else (140 if low else 360)
 	if is_instance_valid(render_surface):
 		render_surface.target_height = render_height
 	if is_instance_valid(art):
@@ -870,7 +902,7 @@ func _setup_audio() -> void:
 	for i in range(4):
 		var voice := AudioStreamPlayer.new()
 		voice.name = "SFX%d" % i
-		voice.volume_db = -6.0
+		voice.volume_db = sfx_volume
 		add_child(voice)
 		sfx_pool.append(voice)
 
@@ -881,6 +913,7 @@ func _play_sfx(stream_name: String) -> void:
 	var voice := sfx_pool[sfx_cursor % sfx_pool.size()]
 	sfx_cursor += 1
 	voice.stream = load(path)
+	voice.volume_db = sfx_volume
 	voice.play()
 
 func tutorial_hint() -> String:
@@ -901,7 +934,11 @@ func _sync_music() -> void:
 	var id := "music_town"
 	if sim.status == "playing" or sim.status == "lost":
 		id = "music_" + sim.theme_id()
-		if sim.floor_number >= 3:
+		if sim.floor_number >= sim.max_floors:
+			var boss_theme := "music_boss_" + sim.theme_id()
+			if ResourceLoader.exists("res://assets/audio/%s.wav" % boss_theme):
+				id = boss_theme
+		elif sim.floor_number >= 3:
 			var deep := id + "_deep"
 			if ResourceLoader.exists("res://assets/audio/%s.wav" % deep):
 				id = deep
@@ -1094,6 +1131,21 @@ func _process(delta: float) -> void:
 			card_label.modulate = Color(1, 1, 1, fade_alpha)
 	elif card_label and card_label.visible:
 		card_label.visible = false
+		if not intro_queue.is_empty():
+			_advance_intro()
+	if OS.has_feature("web") and not web_tuned and not web_fps:
+		web_tune_time += delta
+		web_tune_frames += 1
+		if web_tune_time >= 2.2:
+			var measured := float(web_tune_frames) / web_tune_time
+			web_tuned = true
+			if measured < 14.0:
+				render_height = 64
+			elif measured > 28.0:
+				render_height = 140
+			if is_instance_valid(render_surface):
+				render_surface.target_height = render_height
+			print("WEB_AUTOTUNE ", snapped(measured, 0.1), " height=", render_height)
 	if web_fps:
 		web_fps_time += delta
 		if web_fps_time < 1.5:

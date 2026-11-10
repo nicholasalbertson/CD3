@@ -89,6 +89,7 @@ var run_kills: int = 0
 var run_hurt: int = 0
 var lowest_energy: int = 100
 var wren_level: int = 1
+var wren_cover: int = 0 ## ESTIMATE: hits Wren will shoulder this floor
 
 func dungeon_meta() -> Dictionary:
 	for d in DUNGEONS:
@@ -289,6 +290,7 @@ func generate_floor() -> void:
 	var shrine := Vector2i(3, 7)
 	if not is_wall(shrine) and shrine != stairs and shrine != stove and shrine != player and shrine != item:
 		room_tags[shrine] = "shrine"
+	_tag_floor_events()
 	player = Vector2i(2, 3)
 	follower = Vector2i(1, 3)
 	facing = Vector2i.RIGHT
@@ -850,16 +852,60 @@ func shop_special() -> String:
 	var shelf: Array[String] = ["book_sleep", "book_purge", "coat_plate", "nut"]
 	return shelf[posmod(run_seed, shelf.size())]
 
+func _cleared_count() -> int:
+	var n := 0
+	for id in [1, 2, 3]:
+		if boss_cleared.get(id, false):
+			n += 1
+	return n
+
 func _town_line(action: String) -> String:
+	var n := _cleared_count()
 	match action:
 		"talk_smith":
+			if n >= 3:
+				return "Hale sets the hammer down. \"Three depths, and the hook still holds. Rest. I will mind the stove.\""
+			if n >= 1:
+				return "Hale nods at the soot on your coat. \"One depth down. Leave the hook if it cracks. I still do not march.\""
 			return "Hale taps the stove. \"Leave the hook here if it cracks. I mend. I do not march.\""
 		"talk_shop":
+			if n >= 2:
+				return "The stall keeper lowers her voice. \"The shelf is thin. Take oil if you are going under again.\""
 			return "The stall keeper counts coins. \"Dew, nuts, and whatever the shelf picked this morning.\""
 		"talk_store":
+			if n >= 1:
+				return "The chest clerk taps a slate. \"I kept what you stored. The depths do not give it back themselves.\""
 			return "The chest clerk nods. \"Bracket keys put a thing in, and take a thing out. The town keeps it.\""
 		_:
 			return "Pip's Rest is quiet."
+
+func _tag_floor_events() -> void:
+	var theme := theme_id()
+	if theme == "crystal_depths":
+		_tag_open(Vector2i(5, 7), "well")
+		_tag_open(Vector2i(9, 6), "lore")
+	elif theme == "ember_sanctuary":
+		_tag_open(Vector2i(5, 7), "kiln")
+		_tag_open(Vector2i(4, 8), "lore")
+	else:
+		_tag_open(Vector2i(5, 7), "echo")
+		_tag_open(Vector2i(6, 8), "lore")
+
+func _tag_open(cell: Vector2i, tag: String) -> void:
+	if is_wall(cell) or cell == player or cell == follower or cell == stairs or cell == stove or cell == item or cell == nut:
+		return
+	if room_tags.get(cell, "") in ["house", "shrine", "secret"]:
+		return
+	room_tags[cell] = tag
+
+func _lore_note() -> String:
+	match theme_id():
+		"crystal_depths":
+			return "A glass slip reads: the depths keep what the lantern forgets. Wren sniffs the cold."
+		"ember_sanctuary":
+			return "A kiln tag reads: the last fire was banked, not killed. Carry water, not pride."
+		_:
+			return "A soot-stained scrap reads: Pip's Rest was a crossroads. The hollow ate the other three roads."
 
 func gear_cap() -> int:
 	## ESTIMATE: one forge step at the start, one more for each cleared dungeon, never above 3.
@@ -981,6 +1027,26 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		_advance_tutorial(action)
 		_push_legacy()
 		return false
+	if action == "order_cover":
+		if wren_level < 2:
+			note("Wren is not ready to cover you. She needs another level.")
+			_push_legacy()
+			return false
+		wren_order = "cover"
+		wren_cover = wren_level ## ESTIMATE: one shouldered hit per level
+		note("Wren braces. She will shoulder %d blow%s." % [wren_cover, "" if wren_cover == 1 else "s"])
+		_push_legacy()
+		return false
+	if action == "order_mark":
+		if wren_level < 3:
+			note("Wren cannot mark a floor yet.")
+			_push_legacy()
+			return false
+		for trap_cell in traps.keys():
+			known_traps[trap_cell] = true
+		note("Wren marks every trap she can smell. Level %d." % wren_level)
+		_push_legacy()
+		return false
 	if action == "face":
 		if is_step(direction):
 			facing = direction
@@ -1033,6 +1099,25 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			note("A quiet shrine. You breathe. +4 HP, +8 EN. ESTIMATE.")
 		elif room_tags.get(player, "") == "house":
 			_trigger_monster_house(previous)
+		elif room_tags.get(player, "") == "echo":
+			room_tags[player] = "corridor"
+			hook_durability = mini(HOOK_MAX, hook_durability + 6) ## ESTIMATE
+			note("An echo chamber answers the lantern. The hook steadies (+6). ESTIMATE.")
+		elif room_tags.get(player, "") == "well":
+			room_tags[player] = "corridor"
+			for trap_cell in traps.keys():
+				known_traps[trap_cell] = true
+			note("A still well shows every trap on this floor. Wren's ears stay up.")
+		elif room_tags.get(player, "") == "kiln":
+			room_tags[player] = "corridor"
+			bottles += 1 ## ESTIMATE
+			energy = mini(100, energy + 12)
+			note("A banked kiln leaves a dew and a little warmth (+12 EN). ESTIMATE.")
+		elif room_tags.get(player, "") == "lore":
+			room_tags[player] = "corridor"
+			if inventory.size() < INV_CAP:
+				inventory.append("lore_" + theme_id())
+			note(_lore_note())
 		elif traps.has(player):
 			_spring_trap(player)
 		else:
@@ -1564,6 +1649,10 @@ func _hurt_player(amount: int, text: String) -> void:
 		note("The ward turns the blow.")
 		return
 	var dealt := amount
+	if wren_cover > 0 and chebyshev(follower, player) <= 1:
+		wren_cover -= 1
+		dealt = maxi(1, dealt - mini(2, wren_level)) ## ESTIMATE: Wren's shoulder scales with her level
+		note("Wren shoulders part of the blow.")
 	if dungeon_id == 3:
 		dealt = maxi(1, dealt - 1) ## ESTIMATE: Ember bites, but not harder than the shorter dungeons
 	if hard_mode:

@@ -717,6 +717,39 @@ func run(output: String, host: Node = null) -> bool:
 	s.wren_level = 1
 	s.load_game("user://wren_level.json")
 	check("wren_level_roundtrips", int(s.wren_level) == 3, {"level": s.wren_level})
+	s = fresh()
+	s.act("order_cover")
+	check("wren_cover_needs_a_level", s.wren_cover == 0 and "not ready" in s.message, {"msg": s.message})
+	s.wren_level = 2
+	s.act("order_cover")
+	var hp_before: int = s.hp
+	s._hurt_player(4, "test %d")
+	check("wren_shoulders_a_blow", s.wren_cover == 1 and s.hp == hp_before - 2, {"hp": s.hp, "cover": s.wren_cover})
+	s = fresh()
+	s.wren_level = 3
+	s.traps[Vector2i(4, 4)] = "spike"
+	s.act("order_mark")
+	check("wren_marks_the_floor", s.known_traps.has(Vector2i(4, 4)), {"traps": s.known_traps.keys()})
+	s = fresh()
+	s.walls.erase(Vector2i(4, 4))
+	s.room_tags[Vector2i(4, 4)] = "lore"
+	s.player = Vector2i(4, 3)
+	s.follower = Vector2i(3, 3)
+	s.act("move", Vector2i.DOWN)
+	check("lore_note_is_original", s.inventory.has("lore_lantern_hollow") and "Pip's Rest" in s.message, {"msg": s.message, "inv": s.inventory})
+	s = fresh()
+	s.walls.erase(Vector2i(5, 4))
+	s.room_tags[Vector2i(5, 4)] = "echo"
+	s.player = Vector2i(5, 3)
+	s.follower = Vector2i(4, 3)
+	s.hook_durability = 4
+	s.act("move", Vector2i.DOWN)
+	check("echo_room_steadies_the_hook", s.hook_durability == 10 and "echo" in s.message.to_lower(), {"hook": s.hook_durability})
+	s = fresh()
+	s.go_town()
+	s.boss_cleared[1] = true
+	s.act("talk_smith")
+	check("smith_line_changes_after_a_clear", "One depth" in s.message, {"msg": s.message})
 	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
 	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
 	edge_file.store_string(JSON.stringify(edge))
