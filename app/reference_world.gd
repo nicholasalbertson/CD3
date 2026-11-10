@@ -52,7 +52,7 @@ func setup(sim) -> void:
 	super.setup(sim)
 	camera.fov = 36.0
 	# A 4096 shadow map stalls llvmpipe. 1024 still throws a key-light shadow.
-	RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	RenderingServer.directional_shadow_atlas_set_size(512, true)
 	var sun := get_node_or_null("Warm_key_light") as DirectionalLight3D
 	if sun:
 		sun.visible = true
@@ -251,13 +251,13 @@ func _shockwave(pos: Vector3, color: Color) -> void:
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()
 	label.text = "-%d" % amount
-	label.font_size = 48
+	label.font_size = 72
 	label.modulate = color
-	label.outline_modulate = Color(0.05, 0.02, 0.02, 0.9)
-	label.outline_size = 8
+	label.outline_modulate = Color(0.05, 0.02, 0.02, 0.95)
+	label.outline_size = 16
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = pos
-	label.pixel_size = 0.012
+	label.position = pos + Vector3(0, 0.35, 0)
+	label.pixel_size = 0.02
 	add_child(label)
 	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
 
@@ -265,7 +265,7 @@ func _palette(sim) -> Dictionary:
 	var town := sim != null and str(sim.status) == "town"
 	if town:
 		return {
-			"floor": Color("c5d4ae"),
+			"floor": Color("8f9a78"),
 			"wall": Color("6a5648"),
 			"trim": Color("5c4038"),
 			"cap": Color("4a4036"),
@@ -277,9 +277,9 @@ func _palette(sim) -> Dictionary:
 			"wall_tex": "wood",
 			"sun": Color("fff2d2"),
 			"sun_energy": 0.72,
-			"grade_sat": 1.14,
-			"grade_con": 1.2,
-			"grade_bri": 1.04,
+			"grade_sat": 0.72,
+			"grade_con": 1.08,
+			"grade_bri": 1.0,
 		}
 	var theme := "lantern_hollow"
 	if sim != null and sim.has_method("theme_id"):
@@ -290,9 +290,9 @@ func _palette(sim) -> Dictionary:
 		return {"floor": Color("e4c8bc"), "wall": Color("8a6056"), "trim": Color("6a4038"), "cap": Color("6a4038"), "cap_tex": "cap_crust", "path": Color("6a4036"), "glow": Color("ff6a2a"), "fog": Color("1a0c0a"), "floor_tex": "lava_atlas", "wall_tex": "wall", "sun": Color("ffc0a0"), "sun_energy": 0.52, "grade_sat": 1.16, "grade_con": 1.16, "grade_bri": 1.0}
 	return {"floor": Color("c4a070"), "wall": Color("9a7a62"), "trim": Color("6a5344"), "cap": Color("6e5c4c"), "cap_tex": "cap_moss", "path": Color("8a6848"), "glow": Color("ffb45a"), "fog": Color("241610"), "floor_tex": "stone_atlas", "wall_tex": "wall", "sun": Color("ffd8b0"), "sun_energy": 0.6, "grade_sat": 1.06, "grade_con": 1.14, "grade_bri": 1.0}
 
-func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> ShaderMaterial:
-	var atlas := tex_name.ends_with("_atlas")
-	var key := "%s|%.2f|%s|%s" % [color, emission, tex_name, atlas]
+func paint(color: Color, emission: float = 0.0, tex_name: String = "", world_uv: bool = false) -> ShaderMaterial:
+	var atlas := tex_name.ends_with("_atlas") and not world_uv
+	var key := "%s|%.2f|%s|%s|%s" % [color, emission, tex_name, atlas, world_uv]
 	if paint_cache.has(key):
 		return paint_cache[key]
 	var mat := ShaderMaterial.new()
@@ -302,6 +302,8 @@ func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> Shader
 	mat.set_shader_parameter("emission_strength", emission)
 	mat.set_shader_parameter("roughness_amount", 0.72 if tex_name == "wood" else 0.92)
 	mat.set_shader_parameter("use_atlas", atlas)
+	mat.set_shader_parameter("use_world_uv", world_uv)
+	mat.set_shader_parameter("world_uv_scale", 0.28 if tex_name.begins_with("grass") else 0.42)
 	if tex_name != "":
 		var albedo_path := "res://assets/tiles/crafted/%s.png" % tex_name
 		var normal_path := "res://assets/tiles/crafted/%s_n.png" % tex_name
@@ -309,7 +311,7 @@ func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> Shader
 			mat.set_shader_parameter("use_tex", true)
 			mat.set_shader_parameter("albedo_tex", load(albedo_path))
 		# Atlas floors cover the whole view. Normal maps there blow the llvmpipe frame time.
-		if ResourceLoader.exists(normal_path) and not atlas:
+		if ResourceLoader.exists(normal_path) and not atlas and not world_uv:
 			mat.set_shader_parameter("use_normal", true)
 			mat.set_shader_parameter("normal_tex", load(normal_path))
 	paint_cache[key] = mat
@@ -326,7 +328,10 @@ func stone_material(sim, wall: bool) -> Material:
 	var colors: Dictionary = _palette(sim)
 	var chosen: Color = colors.wall if wall else colors.floor
 	var tex_name := str(colors.wall_tex if wall else colors.floor_tex)
-	var mat := paint(chosen, 0.0, tex_name)
+	# Floors share one continuous texture in world space so the tile edges disappear.
+	if not wall and tex_name.ends_with("_atlas"):
+		tex_name = tex_name.trim_suffix("_atlas")
+	var mat := paint(chosen, 0.0, tex_name, not wall)
 	stone_cache[key] = mat
 	return mat
 
@@ -355,7 +360,7 @@ func build_floor(sim) -> void:
 	# A flat plane, not a box: the box sides read as dark grooves between tiles.
 	var plane := PlaneMesh.new()
 	plane.orientation = PlaneMesh.FACE_Y
-	plane.size = Vector2(TILE * 1.012, TILE * 1.012)
+	plane.size = Vector2(TILE * 1.01, TILE * 1.01)
 	var tiles = MultiMesh.new()
 	tiles.transform_format = MultiMesh.TRANSFORM_3D
 	tiles.use_custom_data = true
@@ -405,11 +410,9 @@ func build_floor(sim) -> void:
 			var cell = Vector2i(x, y)
 			var pos = world_position(cell)
 			var variant := float((x * 3 + y * 7) % 4)
-			var spin := float((x * 5 + y * 3) % 4) * PI * 0.5
-			var jitter := Vector3(float((x * 13 + y) % 5 - 2) * 0.02, 0.02, float((y * 11 + x) % 5 - 2) * 0.02)
 			var idx: int = y * sim.SIZE.x + x
-			tiles.set_instance_transform(idx, Transform3D(Basis(Vector3.UP, spin), pos + jitter))
-			tiles.set_instance_custom_data(idx, Color(variant, float((x * 9) % 7) / 7.0, float((y * 5) % 7) / 7.0, 1.0))
+			tiles.set_instance_transform(idx, Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.02, 0)))
+			tiles.set_instance_custom_data(idx, Color(variant, 0.5, 0.5, 1.0))
 	build_cave_walls(sim)
 	_add_wall_trim(sim)
 	make_portal(world_position(sim.stairs))
@@ -569,24 +572,18 @@ func _sync_trap_markers(sim) -> void:
 func _add_wall_trim(sim) -> void:
 	var colors: Dictionary = _palette(sim)
 	var cap_mat := paint(colors.get("cap", Color("3a3028")), 0.0, str(colors.get("cap_tex", "cap_stone")))
-	var cap := BoxMesh.new()
-	cap.size = Vector3(TILE * 0.92, 0.16, TILE * 0.92)
-	var chip := BoxMesh.new()
-	chip.size = Vector3(TILE * 0.34, 0.08, TILE * 0.22)
+	var slab := BoxMesh.new()
+	slab.size = Vector3(TILE * 0.68, 0.13, TILE * 0.46)
 	for y in range(sim.SIZE.y):
 		for x in range(sim.SIZE.x):
 			if not sim.is_wall(Vector2i(x, y)):
 				continue
 			var height := 0.58 if y == sim.SIZE.y - 1 else 1.62
-			var jx := float((x * 3 + y * 5) % 5 - 2) * 0.03
-			var jz := float((x * 7 + y) % 5 - 2) * 0.03
-			var node := instance(scenery, cap, world_position(Vector2i(x, y)) + Vector3(jx, height + 0.02, jz), cap_mat)
-			node.rotation.y = float((x + y * 2) % 4) * 0.12
+			var origin := world_position(Vector2i(x, y))
+			var flip := (x + y) % 2 == 0
+			var node := instance(scenery, slab, origin + Vector3(-0.16 if flip else 0.18, height + 0.02, 0.12 if flip else -0.14), cap_mat)
+			node.rotation.y = 0.62 if flip else -0.48
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if (x * 4 + y) % 5 == 0:
-				var bit := instance(scenery, chip, world_position(Vector2i(x, y)) + Vector3(0.4, height + 0.1, -0.28), cap_mat)
-				bit.rotation.y = float((x * 3) % 6) * 0.4
-				bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _prop(mesh: Mesh, pos: Vector3, mat: Material, shadow: bool = false) -> MeshInstance3D:
 	var node := instance(scenery, mesh, pos, mat)
@@ -966,7 +963,7 @@ func _enable_key_light(glow: Color) -> void:
 	var show_shadows := not low_spec and DisplayServer.get_name() != "headless"
 	sun.shadow_enabled = show_shadows
 	if show_shadows:
-		RenderingServer.directional_shadow_atlas_set_size(1024, true)
+		RenderingServer.directional_shadow_atlas_set_size(512, true)
 	sun.directional_shadow_max_distance = 26.0
 	sun.shadow_bias = 0.06
 	sun.shadow_normal_bias = 1.0
@@ -1065,6 +1062,17 @@ func make_portal(pos: Vector3) -> void:
 	scenery.add_child(root)
 	for i in range(4):
 		block(root, Vector3(0, 0.04 + i * 0.045, 0.36 - i * 0.22), Vector3(0.92, 0.08, 0.28), wall_material, 0.025)
+	var mark := Label3D.new()
+	mark.text = "STAIRS"
+	mark.font_size = 48
+	mark.modulate = Color("ffe7a8")
+	mark.outline_modulate = Color(0.08, 0.04, 0.02, 0.95)
+	mark.outline_size = 12
+	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	mark.position = Vector3(0, 1.15, 0)
+	mark.pixel_size = 0.012
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mark)
 
 func sync(sim, instant: bool = false) -> void:
 	var theme_now := str(sim.theme_id()) if sim.has_method("theme_id") else current_theme

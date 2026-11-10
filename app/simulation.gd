@@ -26,7 +26,7 @@ const ITEM_MIGRATION := {"claw_mat": "hook_mat", "feather_escape": "hearth_token
 const DUNGEONS := [
 	{"id": 1, "name": "Lantern Hollow", "theme": "lantern_hollow", "floors": 3, "boss_kind": "warden", "boss_hp": 30, "boss_name": "Hollow Warden"},
 	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 4, "boss_kind": "sentinel", "boss_hp": 36, "boss_name": "Crystal Sentinel"},
-	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "ashhorn", "boss_hp": 40, "boss_name": "Ember Ashhorn"},
+	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "ashhorn", "boss_hp": 32, "boss_name": "Ember Ashhorn"},
 ]
 
 var run_seed: int = 42
@@ -355,6 +355,9 @@ func generate_floor() -> void:
 			boss.hp = 40 ## ESTIMATE gallery warden
 			boss.max_hp = 40
 		enemies.append(boss)
+		for tagged in room_tags.keys():
+			if str(room_tags[tagged]) == "house":
+				room_tags[tagged] = "corridor"
 		if dungeon_id == 4:
 			note("Gallery floor — the warden blocks the way. ESTIMATE.")
 		else:
@@ -884,6 +887,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		return false
 	if action == "enter_bonus":
 		return enter_bonus()
+	if action == "return_town":
+		return _return_to_town()
 	if in_hub:
 		if action == "enter_1":
 			return enter_dungeon(1)
@@ -1158,7 +1163,11 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			floor_number += 1
 			generate_floor()
 			if dungeon_id == 3:
-				energy = mini(100, energy + 22) ## ESTIMATE: Ember floors give a heat-break so the long run stays fair
+				energy = mini(100, energy + 32) ## ESTIMATE: Ember floors give a heat-break so the long run stays fair
+				hp = mini(MAX_HP, hp + 4) ## ESTIMATE: the same breath steadies a bruised warden
+				if floor_number >= max_floors:
+					bottles += 2 ## ESTIMATE: the last hearth stocks two dew for the ashhorn
+					hook_durability = HOOK_MAX ## ESTIMATE: and mends the hook for that fight
 			note("Floor %d/%d. Gear and hunger carry onward." % [floor_number, max_floors])
 		_push_legacy()
 		return true
@@ -1290,6 +1299,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 
 func _tick_hunger_and_status() -> void:
 	var hunger_drain := 2 if status == "playing" and floor_number >= 2 else 1 ## ESTIMATE: deeper floors bite harder
+	if dungeon_id == 3 and status == "playing":
+		hunger_drain = 1 ## ESTIMATE: Ember's heat is the tax, not a double hunger tick
 	if hard_mode and status == "playing":
 		hunger_drain += 1 ## ESTIMATE
 	var before_hp := hp
@@ -1427,6 +1438,37 @@ func fuzz_steps(seed_value: int, count: int) -> bool:
 			return false
 		if status not in ["town", "playing", "won", "lost"]:
 			return false
+	return true
+
+func _return_to_town() -> bool:
+	## Death keeps the halved purse and an empty pack. A clear keeps the rewards.
+	## Either way the player is standing in Pip's Rest again, able to leave.
+	if status == "lost":
+		var kept_money := money
+		go_town()
+		player = Vector2i(2, 3)
+		follower = Vector2i(1, 3)
+		facing = Vector2i.RIGHT
+		money = kept_money
+		hp = MAX_HP
+		energy = 100
+		bottles = 0
+		inventory.clear()
+		hook_durability = HOOK_MAX
+		coat_durability = COAT_MAX
+		note("Back in Pip's Rest. The pack is empty. Half your coins remain.")
+		return true
+	if status == "won":
+		status = "town"
+		player = Vector2i(2, 3)
+		follower = Vector2i(1, 3)
+		facing = Vector2i.RIGHT
+		note("Pip's Rest. The three depths stay lit.")
+		return true
+	if status == "town":
+		return false
+	go_town()
+	note("You walk back into Pip's Rest.")
 	return true
 
 func _on_defeat() -> void:

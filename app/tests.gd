@@ -47,7 +47,7 @@ func _clear_dungeon(s, dungeon: int) -> bool:
 		if int(s.hp) <= 10 and (int(s.bottles) > 0 or s.inventory.has("dew") or s.inventory.has("nut")):
 			s.act("heal")
 			continue
-		if int(s.hook_durability) < 6 and s.player != s.stove:
+		if s.floor_number < s.max_floors and int(s.hook_durability) < 6 and int(s.bottles) > 1 and s.player != s.stove:
 			var to_stove: Vector2i = _toward(s, s.stove)
 			if to_stove == Vector2i.ZERO:
 				var dx := clampi(s.stove.x - s.player.x, -1, 1)
@@ -60,7 +60,7 @@ func _clear_dungeon(s, dungeon: int) -> bool:
 			else:
 				s.act("move", to_stove)
 			continue
-		if s.player == s.stove and int(s.hook_durability) < Simulation.HOOK_MAX:
+		if s.floor_number < s.max_floors and s.player == s.stove and int(s.hook_durability) < Simulation.HOOK_MAX and int(s.bottles) > 1:
 			s.act("forge")
 			continue
 		if s.item.x >= 0 and int(s.bottles) < 2:
@@ -76,7 +76,9 @@ func _clear_dungeon(s, dungeon: int) -> bool:
 		if s.floor_number >= s.max_floors and s.enemy_alive():
 			var boss: Dictionary = s.primary_enemy()
 			var boss_pos: Vector2i = boss.pos
-			if s.chebyshev(s.player, boss_pos) <= 1:
+			if s.chebyshev(s.player, boss_pos) <= 2 and s.inventory.has("book_spark"):
+				s.act("book_spark")
+			elif s.chebyshev(s.player, boss_pos) <= 1:
 				s.facing = boss_pos - s.player
 				s.act("attack")
 			else:
@@ -162,6 +164,9 @@ func run(output: String, host: Node = null) -> bool:
 	s.act("move", Vector2i.DOWN)
 	check("defeat_terminal", s.status == "lost" and s.hp == 0 and s.snapshot() == before, s.snapshot())
 	check("defeat_clears_inventory", s.inventory.is_empty() and s.bottles == 0, {"money": s.money})
+	var kept_money: int = int(s.money)
+	s.act("return_town")
+	check("defeat_returns_to_town", s.status == "town" and int(s.money) == kept_money and s.inventory.is_empty() and s.hp == Simulation.MAX_HP and s.player == Vector2i(2, 3), {"money": s.money, "status": s.status})
 	s.start(42)
 	check("restart", s.hp == 20 and s.energy == 100 and s.turns == 0 and s.status == "playing" and s.floor_number == 1, s.snapshot())
 	s = fresh()
@@ -644,7 +649,7 @@ func run(output: String, host: Node = null) -> bool:
 	var sweeps := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0, "runs": 0, "by_dungeon": {}}
 	for sweep_dungeon in [1, 2, 3]:
 		var row := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0}
-		for sweep_seed in range(4):
+		for sweep_seed in range(12):
 			var sweep = fresh(sweep_seed)
 			sweep.go_town()
 			sweep.act("rest")
@@ -672,7 +677,7 @@ func run(output: String, host: Node = null) -> bool:
 	var ember_row: Dictionary = sweeps.by_dungeon["3"]
 	var ember_clears: int = int(ember_row.clears)
 	var ember_mean: int = 0 if ember_clears == 0 else int(ember_row.hunger) / ember_clears
-	check("ember_clear_rate_and_energy_margin", ember_clears >= 3 and ember_mean >= 12, {"clears": ember_clears, "mean_en": ember_mean, "row": ember_row})
+	check("ember_clear_rate_and_energy_margin", ember_clears >= 12 and ember_mean >= 12, {"clears": ember_clears, "mean_en": ember_mean, "row": ember_row})
 	print("BALANCE_SWEEP ", sweeps)
 	if host != null:
 		host.binds["attack"] = KEY_J

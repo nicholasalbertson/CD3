@@ -23,6 +23,13 @@ var map_open: bool = false
 var inventory_open: bool = false
 var menu_open: bool = false
 var title_open: bool = false
+var title_index: int = 0
+var title_buttons: Array[Button] = []
+var card_text: String = ""
+var card_time: float = 0.0
+var card_label: Label
+var announced_floor: int = -1
+var announced_dungeon: int = -99
 var auto_run: bool = false
 var auto_wait: float = 0.0
 var text_scale: float = 1.0
@@ -69,6 +76,9 @@ var prev_hp_seen: int = -1
 var prev_message: String = ""
 var prev_status: String = ""
 var show_fps: bool = false
+var web_fps: bool = false
+var web_fps_time: float = 0.0
+var web_fps_frames: int = 0
 
 class HudSurface:
 	extends Node2D
@@ -155,6 +165,7 @@ func _ready() -> void:
 			quality = "full"
 		else:
 			quality = "low"
+		web_fps = "fps=1" in query
 	_apply_saved_quality()
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "HighResolutionUI"
@@ -229,6 +240,27 @@ func make_ui() -> void:
 	victory_label = make_label(ui_root, Vector2(320, 260), "", 32)
 	victory_label.size = Vector2(640, 140)
 	victory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_label = make_label(ui_root, Vector2(160, 70), "", 18, HUD_FONT)
+	card_label.size = Vector2(640, 48)
+	card_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_label.visible = false
+	for i in range(3):
+		var choice := Button.new()
+		var label := "New game" if i == 0 else ("Continue" if i == 1 else "Options")
+		choice.text = label
+		choice.position = Vector2(470, 340 + i * 48)
+		choice.size = Vector2(340, 40)
+		choice.focus_mode = Control.FOCUS_NONE
+		choice.add_theme_font_override("font", HUD_FONT)
+		choice.add_theme_font_size_override("font_size", 22)
+		var idx := i
+		choice.pressed.connect(func() -> void:
+			title_index = idx
+			_confirm_title()
+		)
+		choice.visible = false
+		ui_root.add_child(choice)
+		title_buttons.append(choice)
 
 func make_touch_controls() -> void:
 	touch_controls = TouchControls.new()
@@ -394,14 +426,17 @@ func layout_surface() -> void:
 		log_label.size = Vector2(900.0, 48.0)
 	dialogue_root.position.y = logical_height - 720.0
 	hint_button.position.y = logical_height - 38.0
-	if narrow:
-		victory_label.position = Vector2(72.0 + side_pad, hud.position.y + hud.size.y + 2.0)
-		victory_label.size = Vector2(minf(240.0, hud.size.x - 80.0), 58.0)
-		victory_label.add_theme_font_size_override("font_size", 16)
-	else:
-		victory_label.position = Vector2(320.0, logical_height * 0.38)
-		victory_label.size = Vector2(640.0, 140.0)
+	# Area names and results sit under the HUD, not across the playfield.
+	victory_label.position = Vector2(hud.position.x, hud.position.y + hud.size.y + 4.0)
+	victory_label.size = Vector2(hud.size.x, 44.0 if narrow else 36.0)
+	victory_label.add_theme_font_size_override("font_size", 16 if narrow else 22)
+	if card_label:
+		card_label.position = Vector2(hud.position.x + 148.0, hud.position.y + hud.size.y + 28.0)
+		card_label.size = Vector2(minf(hud.size.x - 148.0, 640.0), 48.0)
 	_update_touch_visibility()
+	for i in range(title_buttons.size()):
+		title_buttons[i].position = Vector2((1280.0 if not narrow else display_size.x) * 0.5 - 160.0, logical_height * 0.42 + float(i) * 48.0)
+		title_buttons[i].size = Vector2(320.0, 42.0)
 	if touch_controls != null and touch_controls.has_method("relayout"):
 		touch_controls.relayout()
 	art.set_retro_options(Vector2(render_surface.internal_resolution), psx_jitter, psx_affine)
@@ -415,10 +450,39 @@ func sync_render_resolution() -> void:
 
 func restart(new_seed: bool) -> void:
 	sim.start(sim.run_seed + (1 if new_seed else 0), true)
+	announced_dungeon = -99
 	art.sync(sim, true)
 	refresh()
 
+func _show_card(heading: String, body: String) -> void:
+	card_text = "%s\n%s" % [heading, body]
+	card_time = 3.4
+
+func _confirm_title() -> void:
+	match title_index:
+		0:
+			sim.start((randi() % 90000) + 100, true)
+			announced_dungeon = -99
+			art.sync(sim, true)
+			title_open = false
+		1:
+			if FileAccess.file_exists(Simulation.SAVE_PATH) and sim.load_game():
+				announced_dungeon = -99
+				art.sync(sim, true)
+				title_open = false
+			else:
+				_show_card("No save yet", "Choose New game. Press K in town to keep a journey.")
+		2:
+			menu_open = true
+	refresh()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_joy_button(event.button_index)
+		return
+	if event is InputEventJoypadMotion and absf(event.axis_value) > 0.55 and event.axis < 2:
+		_joy_stick(event.axis, event.axis_value)
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP: art.camera.fov = maxf(30, art.camera.fov - 2)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: art.camera.fov = minf(52, art.camera.fov + 2)
@@ -494,9 +558,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var run_key: bool = event.keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
 	if event.echo and not run_key:
 		return
-	if title_open:
-		title_open = false
+	if title_open and not menu_open:
+		if event.keycode in [KEY_UP, KEY_W]:
+			title_index = posmod(title_index - 1, 3)
+		elif event.keycode in [KEY_DOWN, KEY_S]:
+			title_index = posmod(title_index + 1, 3)
+		elif event.keycode == KEY_1:
+			title_index = 0
+			_confirm_title()
+		elif event.keycode == KEY_2:
+			title_index = 1
+			_confirm_title()
+		elif event.keycode == KEY_3:
+			title_index = 2
+			_confirm_title()
+		elif event.keycode in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER]:
+			_confirm_title()
 		refresh()
+		get_viewport().set_input_as_handled()
+		return
+	if (sim.status == "lost" or sim.status == "won") and event.keycode in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER, KEY_R]:
+		do_action("return_town")
 		get_viewport().set_input_as_handled()
 		return
 	if event.keycode == KEY_F2:
@@ -604,7 +686,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_BRACKETLEFT: do_action("store_item")
 		KEY_BRACKETRIGHT: do_action("take_item")
 		KEY_P: do_action("cycle_partner")
-		KEY_R: restart(false)
+		KEY_R:
+			if sim.status == "lost" or sim.status == "won":
+				do_action("return_town")
+			else:
+				restart(false)
 		KEY_N: restart(true)
 		KEY_TAB: toggle_dialogue()
 		KEY_I:
@@ -865,7 +951,9 @@ func _sync_stings() -> void:
 
 func _sync_cues() -> void:
 	var cue := ""
-	if sim.status == "playing" and sim.energy < 25:
+	if sim.status == "playing" and sim.player == sim.stairs:
+		cue = "STAIRS"
+	elif sim.status == "playing" and sim.energy < 25:
 		cue = "HUNGER"
 	var near_trap := false
 	for cell in sim.known_traps.keys():
@@ -916,21 +1004,109 @@ func refresh() -> void:
 		log_lines.append(str(sim.history[i]))
 	log_label.text = "\n".join(log_lines)
 	log_label.visible = sim.history.size() > 0 and not dialogue_open and not title_open
-	if sim.status == "town":
-		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
-	elif sim.status == "won":
-		victory_label.text = "THE LANTERN HOLDS\nPell and Wren walk back into Pip's Rest.\nThe three depths stay lit.\n" + "\n".join(sim.summary_lines())
+	if sim.status == "won":
+		victory_label.text = "THE LANTERN HOLDS — Enter walks back into Pip's Rest"
 	elif sim.status == "lost":
-		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
+		victory_label.text = "EJECTED — Enter returns to Pip's Rest. The pack is empty."
 	else:
 		victory_label.text = ""
 	victory_label.visible = not title_open and victory_label.text != ""
+	if sim.status == "playing" and (sim.floor_number != announced_floor or sim.dungeon_id != announced_dungeon):
+		announced_floor = sim.floor_number
+		announced_dungeon = sim.dungeon_id
+		var goal := "Defeat the guardian, then take the stairs." if sim.floor_number >= sim.max_floors else "Find the glowing stairs. Hunger falls each step."
+		_show_card("%s   %d / %d" % [sim.dungeon_meta().name, sim.floor_number, sim.max_floors], goal)
+	elif sim.status == "town" and announced_dungeon != 0:
+		announced_dungeon = 0
+		announced_floor = 0
+		_show_card("Pip's Rest", "1 Lantern · 2 Crystal · 3 Ember. Tab lists the controls.")
+	for i in range(title_buttons.size()):
+		title_buttons[i].visible = title_open and not menu_open
+		title_buttons[i].modulate = Color("f4e2c4") if i == title_index else Color(0.75, 0.7, 0.62)
 	art.sync(sim)
 	ui_root.queue_redraw()
 	dialogue_root.queue_redraw()
 
+func _joy_button(button: JoyButton) -> void:
+	if title_open and not menu_open:
+		if button == JOY_BUTTON_DPAD_UP:
+			title_index = posmod(title_index - 1, 3)
+		elif button == JOY_BUTTON_DPAD_DOWN:
+			title_index = posmod(title_index + 1, 3)
+		elif button in [JOY_BUTTON_A, JOY_BUTTON_START]:
+			_confirm_title()
+		refresh()
+		return
+	if button == JOY_BUTTON_START:
+		toggle_pause()
+		return
+	if paused:
+		return
+	if (sim.status == "lost" or sim.status == "won") and button in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		do_action("return_town")
+		return
+	match button:
+		JOY_BUTTON_DPAD_UP:
+			do_action("move", Vector2i.UP)
+		JOY_BUTTON_DPAD_DOWN:
+			do_action("move", Vector2i.DOWN)
+		JOY_BUTTON_DPAD_LEFT:
+			do_action("move", Vector2i.LEFT)
+		JOY_BUTTON_DPAD_RIGHT:
+			do_action("move", Vector2i.RIGHT)
+		JOY_BUTTON_A:
+			do_action("attack")
+		JOY_BUTTON_B:
+			do_action("heal")
+		JOY_BUTTON_X:
+			do_action("stairs")
+		JOY_BUTTON_Y:
+			do_action("wait")
+		JOY_BUTTON_BACK:
+			menu_open = not menu_open
+			ui_root.queue_redraw()
+
+var _stick_gate := Vector2.ZERO
+
+func _joy_stick(axis: JoyAxis, value: float) -> void:
+	if title_open or paused or menu_open:
+		return
+	var horizontal: bool = axis == JOY_AXIS_LEFT_X
+	var sign_value := 1 if value > 0.0 else -1
+	var gate := _stick_gate.x if horizontal else _stick_gate.y
+	if sign_value == int(gate):
+		return
+	if horizontal:
+		_stick_gate.x = sign_value
+		do_action("move", Vector2i(sign_value, 0))
+	else:
+		_stick_gate.y = sign_value
+		do_action("move", Vector2i(0, sign_value))
+
 func _process(delta: float) -> void:
 	message_time = maxf(0, message_time - delta)
+	if card_time > 0.0:
+		card_time = maxf(0.0, card_time - delta)
+		if card_label:
+			card_label.visible = true
+			card_label.text = card_text
+			var fade_alpha := 1.0 if card_time >= 0.8 else clampf(card_time / 0.8, 0.0, 1.0)
+			card_label.modulate = Color(1, 1, 1, fade_alpha)
+	elif card_label and card_label.visible:
+		card_label.visible = false
+	if web_fps:
+		web_fps_time += delta
+		if web_fps_time < 1.5:
+			return
+		web_fps_frames += 1
+		if web_fps_time >= 3.5:
+			var measured := web_fps_time - 1.5
+			print("WEB_FPS ", snapped(float(web_fps_frames) / measured, 0.1), " quality=", quality, " height=", render_height)
+			web_fps = false
+	if absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_X)) < 0.4:
+		_stick_gate.x = 0
+	if absf(Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)) < 0.4:
+		_stick_gate.y = 0
 	if log_label != null: log_label.visible = sim.history.size() > 0 and not dialogue_open and not title_open
 	fps_accum += delta
 	fps_frames += 1
@@ -1038,18 +1214,28 @@ func draw_hud(canvas: Node2D) -> void:
 			_draw_screen(canvas, "Settings", _settings_lines())
 		if map_open:
 			_draw_minimap(canvas, Vector2(panel.position.x + 12.0, panel.position.y + panel.size.y + 70.0), 16.0)
+		if paused and not title_open:
+			var pause_box := Rect2(hud.position.x, hud.position.y + hud.size.y + 70.0, minf(420.0, hud.size.x), 92.0)
+			var pause_style := StyleBoxFlat.new()
+			pause_style.bg_color = Color(0.1, 0.06, 0.04, 0.92)
+			pause_style.border_color = Color("e2b56a")
+			pause_style.set_border_width_all(2)
+			pause_style.set_corner_radius_all(12)
+			canvas.draw_style_box(pause_style, pause_box)
+			canvas.draw_string(HUD_FONT, pause_box.position + Vector2(16, 32), "Paused", HORIZONTAL_ALIGNMENT_LEFT, pause_box.size.x - 32, 22, Color("f4e2c4"))
+			canvas.draw_string(DIALOGUE_FONT, pause_box.position + Vector2(16, 62), "Esc or Start resumes. F2 opens settings.", HORIZONTAL_ALIGNMENT_LEFT, pause_box.size.x - 32, 16, Color("f4f0ee"))
 		if title_open:
 			var view := get_viewport_rect().size / ui_root.scale
 			canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.11, 0.07, 0.05, 0.9))
-			var card := Rect2(view.x * 0.5 - 220.0, view.y * 0.3, 440.0, 160.0)
+			var card := Rect2(view.x * 0.5 - 240.0, view.y * 0.18, 480.0, 360.0)
 			var title_box := StyleBoxFlat.new()
 			title_box.bg_color = Color(0.22, 0.13, 0.08, 0.94)
 			title_box.border_color = Color("e2b56a")
 			title_box.set_border_width_all(3)
 			title_box.set_corner_radius_all(18)
 			canvas.draw_style_box(title_box, card)
-			canvas.draw_string(HUD_FONT, Vector2(card.position.x + 36.0, card.position.y + 64.0), "ASHLANTERN", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 40, Color("f4e2c4"))
-			canvas.draw_string(DIALOGUE_FONT, Vector2(card.position.x + 36.0, card.position.y + 108.0), "Pell and Wren  ·  press any key", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 20, Color("f4f0ee"))
+			canvas.draw_string(HUD_FONT, Vector2(card.position.x + 36.0, card.position.y + 64.0), "ASHLANTERN", HORIZONTAL_ALIGNMENT_LEFT, 400.0, 40, Color("f4e2c4"))
+			canvas.draw_string(DIALOGUE_FONT, Vector2(card.position.x + 36.0, card.position.y + 104.0), "Pell and Wren", HORIZONTAL_ALIGNMENT_LEFT, 400.0, 20, Color("f4f0ee"))
 	if canvas == dialogue_root:
 		if not dialogue_open: return
 		var outer = StyleBoxFlat.new()

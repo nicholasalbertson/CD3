@@ -16,7 +16,19 @@ Shadow maps run only with a display and full quality, at a 1024 map so llvmpipe 
 
 Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s after a 0.75 s warmup: before this cap-and-town pass, full quality was **41.5 FPS** at height 360. After it, two samples were **32.1** and **31.3 FPS**. Low quality was **48.8 FPS** at height 140 (it was 82.8 before the extra caps and props). Both stay above 30. The dev FPS label is hidden unless `--debug-fps` is passed.
 
-After shots: `app/artifacts/vis4-town.png`, `vis4-lantern.png`, `vis4-crystal.png`, `vis4-ember.png`.
+After shots from the cap pass: `app/artifacts/vis4-town.png`, `vis4-lantern.png`, `vis4-crystal.png`, `vis4-ember.png`.
+
+## Play and lawn pass (2026-11-10)
+
+Town grass is a desaturated olive sampled in world space, with tiles overlapped so the lawn reads as one surface. The area name is a fading card under the HUD, clear of the minimap, instead of a banner across the middle. Wall caps are smaller rotated slabs so the top edge is broken. The title offers New game, Continue, and Options. Enter after a loss or a clear returns to Pip's Rest (a loss keeps the halved purse and an empty pack). Stairs are marked in the world and on the cue line. Gamepad: D-pad and stick move, A attacks, B heals, X takes the stairs, Y waits, Start pauses, Back opens settings.
+
+Balance, 12 seeds per dungeon, rest plus up to 3 dew, ESTIMATE: Lantern 12/12 mean EN 48, Crystal 12/12 mean EN 27, Ember 12/12 mean EN 77. Ember hunger stays at one tick, the boss floor does not ambush, and the last hearth mends the hook and leaves two dew.
+
+Native frame time, same llvmpipe command: full quality **31.2 FPS** at height 360 with a 512 shadow map. Low quality **45.0 FPS** at height 140.
+
+Web export `app/build/web` (gitignored). Headless Chrome, SwiftShader: `WEB_CAMPAIGN_SAVED`, then reload `WEB_CAMPAIGN_MATCH` with the same fingerprint, then `WEB_CORRUPT_REJECTED` and `WEB_V1_MIGRATED`. Warmed browser FPS **7.6** at both low (height 140) and full (height 360). iPhone Safari was not run.
+
+Shots: `app/artifacts/vis5-town.png`, `vis5-lantern.png`, `vis5-ember.png`.
 
 What still falls short: floor seams are still visible, wall caps read as dark slabs more than chipped stone, Ember's grade is very red, and the town grass still breaks into tiles. The web build was not re-exported this pass.
 

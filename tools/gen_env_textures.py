@@ -130,9 +130,9 @@ def dirt() -> tuple[list, list[float]]:
 
 
 def grass() -> tuple[list, list[float]]:
-    img = fill(px(70, 118, 46))
+    img = fill(px(96, 108, 74))
     height = [0.45] * (S * S)
-    colors = [px(42, 86, 28), px(96, 150, 58), px(58, 108, 36), px(120, 168, 72)]
+    colors = [px(78, 90, 58), px(108, 114, 78), px(88, 98, 66), px(116, 118, 86)]
     for row in range(0, S, 6):
         for col in range(0, S, 5):
             color = colors[(row // 6 + col // 5) % len(colors)]
@@ -211,9 +211,9 @@ def lava_variant(seed: int) -> tuple[list, list[float]]:
 
 def grass_variant(seed: int) -> tuple[list, list[float]]:
     rng = random.Random(seed)
-    img = fill(px(58 + seed % 3 * 6, 108, 40))
+    img = fill(px(90 + seed % 3 * 4, 100, 70))
     height = [0.4] * (S * S)
-    colors = [px(42, 86, 28), px(96, 150, 58), px(58, 108, 36), px(120, 168, 72), px(70, 124, 44)]
+    colors = [px(78, 90, 58), px(108, 114, 78), px(88, 98, 66), px(116, 118, 86), px(84, 94, 62)]
     for _tuft in range(70):
         x = rng.randint(0, S - 1)
         y = rng.randint(0, S - 1)
