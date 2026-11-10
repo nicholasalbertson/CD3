@@ -637,10 +637,10 @@ func run(output: String, host: Node = null) -> bool:
 	var bonus_ok: bool = s.act("enter_bonus")
 	check("bonus_gallery_reuses_a_dungeon", bonus_ok and s.dungeon_id == 4 and s.status == "playing" and s.theme_id() in ["lantern_hollow", "crystal_depths", "ember_sanctuary"], {"theme": s.theme_id(), "floors": s.max_floors})
 	var fuzz_ok := true
-	for fuzz_seed in range(12):
+	for fuzz_seed in range(20):
 		var fuzz = fresh(fuzz_seed)
-		fuzz_ok = fuzz_ok and fuzz.fuzz_steps(fuzz_seed, 30)
-	check("fuzz_inputs_stay_in_bounds", fuzz_ok, {"seeds": 12, "steps": 30})
+		fuzz_ok = fuzz_ok and fuzz.fuzz_steps(fuzz_seed, 40)
+	check("fuzz_inputs_stay_in_bounds", fuzz_ok, {"seeds": 20, "steps": 40})
 	var sweeps := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0, "runs": 0, "by_dungeon": {}}
 	for sweep_dungeon in [1, 2, 3]:
 		var row := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0}
@@ -669,6 +669,10 @@ func run(output: String, host: Node = null) -> bool:
 	var sweep_runs: int = int(sweeps.runs)
 	var sweep_clears: int = int(sweeps.clears)
 	check("balance_sweep_clears_a_majority", sweep_clears * 2 >= sweep_runs, sweeps)
+	var ember_row: Dictionary = sweeps.by_dungeon["3"]
+	var ember_clears: int = int(ember_row.clears)
+	var ember_mean: int = 0 if ember_clears == 0 else int(ember_row.hunger) / ember_clears
+	check("ember_clear_rate_and_energy_margin", ember_clears >= 3 and ember_mean >= 12, {"clears": ember_clears, "mean_en": ember_mean, "row": ember_row})
 	print("BALANCE_SWEEP ", sweeps)
 	if host != null:
 		host.binds["attack"] = KEY_J
@@ -680,6 +684,41 @@ func run(output: String, host: Node = null) -> bool:
 		host.colorblind = false
 		host._load_settings()
 		check("settings_remap_and_access_roundtrip", host._bound("attack") == KEY_J and host.reduced_motion and host.colorblind, {"attack": host._bound("attack")})
+	s = fresh()
+	s.go_town()
+	var before_talk: Dictionary = s.snapshot()
+	s.act("talk_smith")
+	check("town_talk_is_free", s.snapshot() == before_talk and "Hale" in s.message, {"msg": s.message})
+	s.act("buy_special")
+	check("shop_rotation_sells_a_seeded_good", s.inventory.has(s.shop_special()) and int(s.money) == 50 - 22, {"good": s.shop_special(), "money": s.money})
+	s = fresh()
+	s.act("order_stay")
+	var stayed: Vector2i = s.follower
+	s.act("move", Vector2i.RIGHT)
+	check("wren_stay_holds_her_cell", s.wren_order == "stay" and s.follower == stayed, {"follower": s.follower})
+	s = fresh()
+	s.walls.erase(Vector2i(3, 6))
+	s.walls.erase(Vector2i(3, 7))
+	s.room_tags[Vector2i(3, 7)] = "shrine"
+	s.player = Vector2i(3, 6)
+	s.follower = Vector2i(2, 6)
+	s.hp = 10
+	s.energy = 40
+	s.act("move", Vector2i.DOWN)
+	check("shrine_room_restores_a_little", s.player == Vector2i(3, 7) and int(s.hp) == 14 and int(s.energy) >= 47, {"hp": s.hp, "en": s.energy, "msg": s.message})
+	s = fresh()
+	s.wren_level = 3
+	s.save_game("user://wren_level.json")
+	s.wren_level = 1
+	s.load_game("user://wren_level.json")
+	check("wren_level_roundtrips", int(s.wren_level) == 3, {"level": s.wren_level})
+	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
+	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
+	edge_file.store_string(JSON.stringify(edge))
+	edge_file.close()
+	s = fresh()
+	var edge_ok: bool = s.load_game("user://edge_save.json")
+	check("out_of_bounds_save_cell_is_not_used", edge_ok and s.player.x >= 0 and s.player.y >= 0 and s.player.x < s.SIZE.x and s.player.y < s.SIZE.y, {"player": s.player})
 	var all_ok = true
 	for result in results:
 		all_ok = all_ok and result.passed

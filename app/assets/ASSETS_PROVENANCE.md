@@ -20,7 +20,7 @@ Each sheet has idle, walk, attack, hit, and faint clips in four directions. Fram
 
 ## Tiles
 
-`tiles/lantern_hollow/`, `tiles/crystal_depths/`, and `tiles/ember_sanctuary/` are 128×128 procedural bricks, normals included, from the same script. They are not screenshot crops.
+`tiles/lantern_hollow/`, `tiles/crystal_depths/`, and `tiles/ember_sanctuary/` are 128×128 procedural bricks from the same script. They are not screenshot crops. The running floors and walls do not sample those PNGs. They use `shaders/env_smooth.gdshader` and flat per-place colors. Character and enemy sprites are unchanged.
 
 ## Audio
 

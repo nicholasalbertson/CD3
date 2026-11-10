@@ -67,6 +67,7 @@ var ambience_id: String = ""
 var cue_label: Label
 var prev_hp_seen: int = -1
 var prev_message: String = ""
+var prev_status: String = ""
 
 class HudSurface:
 	extends Node2D
@@ -847,6 +848,17 @@ func _sync_ambience() -> void:
 	ambience.volume_db = music_volume - 8.0
 	ambience.play()
 
+func _sync_stings() -> void:
+	if sim.status == prev_status:
+		return
+	if prev_status != "" and sim.status == "won":
+		_play_sfx("sting_victory")
+	elif prev_status != "" and sim.status == "lost":
+		_play_sfx("sting_defeat")
+	elif sim.status == "playing" and sim.floor_number >= sim.max_floors and "Boss floor" in sim.message:
+		_play_sfx("sting_boss")
+	prev_status = sim.status
+
 func _sync_cues() -> void:
 	var cue := ""
 	if sim.status == "playing" and sim.energy < 25:
@@ -884,6 +896,7 @@ func refresh() -> void:
 	hud.text = presentation_hud_text()
 	_sync_cues()
 	_sync_music()
+	_sync_stings()
 	dialogue_root.visible = dialogue_open
 	if sim.status == "town":
 		dialogue_text.text = "PIP'S REST — shop, chest, Hale's rest.\n1/2/3 dungeons · Y rest · I pack · F2 settings · X auto\n[/] chest · K save · M map · Tab close"
@@ -902,7 +915,7 @@ func refresh() -> void:
 	if sim.status == "town":
 		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
 	elif sim.status == "won":
-		victory_label.text = "V1 LOOP COMPLETE\nAll dungeons cleared · R for a new journey\n" + "\n".join(sim.summary_lines())
+		victory_label.text = "THE LANTERN HOLDS\nPell and Wren walk back into Pip's Rest.\nThe three depths stay lit.\n" + "\n".join(sim.summary_lines())
 	elif sim.status == "lost":
 		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
 	else:

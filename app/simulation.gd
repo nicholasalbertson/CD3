@@ -88,6 +88,7 @@ var tutorial_done: bool = false
 var run_kills: int = 0
 var run_hurt: int = 0
 var lowest_energy: int = 100
+var wren_level: int = 1
 
 func dungeon_meta() -> Dictionary:
 	for d in DUNGEONS:
@@ -132,6 +133,7 @@ func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
 	run_kills = 0
 	run_hurt = 0
 	lowest_energy = 100
+	wren_level = 1
 	known_traps.clear()
 	presented_action = ""
 	if begin_in_town:
@@ -284,6 +286,9 @@ func generate_floor() -> void:
 	var house := Vector2i(7, 6)
 	walls.erase(house)
 	room_tags[house] = "house"
+	var shrine := Vector2i(3, 7)
+	if not is_wall(shrine) and shrine != stairs and shrine != stove and shrine != player and shrine != item:
+		room_tags[shrine] = "shrine"
 	player = Vector2i(2, 3)
 	follower = Vector2i(1, 3)
 	facing = Vector2i.RIGHT
@@ -420,6 +425,8 @@ func is_step(dir: Vector2i) -> bool:
 
 func partner_follow_step(previous: Vector2i) -> void:
 	# ESTIMATE partner AI. Hale lags. Wren fetches a nut when hunger is loud.
+	if partner_id == "wren" and wren_order == "stay":
+		return
 	if partner_id == "wren" and wren_order == "follow" and energy < 25 and nut.x >= 0:
 		var fetch: Vector2i = _step_toward(follower, nut, [player])
 		if fetch != follower and enemy_at(fetch) < 0:
@@ -575,6 +582,7 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"run_kills": run_kills,
 		"run_hurt": run_hurt,
 		"lowest_energy": lowest_energy,
+		"wren_level": wren_level,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -782,7 +790,7 @@ func load_game(path: String = SAVE_PATH) -> bool:
 			boss_cleared[int(boss_key)] = bool(raw_bosses[boss_key])
 	partner_id = _migrate_partner(str(data.get("partner", "wren")))
 	wren_order = str(data.get("wren_order", "follow"))
-	if wren_order not in ["follow", "guard", "lure"]:
+	if wren_order not in ["follow", "guard", "lure", "stay"]:
 		wren_order = "follow"
 	hook_bonus = int(data.get("hook_bonus", 0))
 	hook_affix = str(data.get("hook_affix", ""))
@@ -798,6 +806,7 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	run_kills = int(data.get("run_kills", 0))
 	run_hurt = int(data.get("run_hurt", 0))
 	lowest_energy = int(data.get("lowest_energy", energy))
+	wren_level = maxi(1, int(data.get("wren_level", 1)))
 	var loaded_status := status
 	if status == "playing" and dungeon_id >= 1:
 		if dungeon_id == 4:
@@ -833,6 +842,22 @@ func _restore_actor(data: Dictionary, key: String, is_player: bool) -> void:
 			return
 		follower = cell
 
+func shop_special() -> String:
+	## ESTIMATE shelf. The offered good depends on the journey seed, not a copied shop table.
+	var shelf: Array[String] = ["book_sleep", "book_purge", "coat_plate", "nut"]
+	return shelf[posmod(run_seed, shelf.size())]
+
+func _town_line(action: String) -> String:
+	match action:
+		"talk_smith":
+			return "Hale taps the stove. \"Leave the hook here if it cracks. I mend. I do not march.\""
+		"talk_shop":
+			return "The stall keeper counts coins. \"Dew, nuts, and whatever the shelf picked this morning.\""
+		"talk_store":
+			return "The chest clerk nods. \"Bracket keys put a thing in, and take a thing out. The town keeps it.\""
+		_:
+			return "Pip's Rest is quiet."
+
 func gear_cap() -> int:
 	## ESTIMATE: one forge step at the start, one more for each cleared dungeon, never above 3.
 	return mini(3, 1 + gear_rank)
@@ -840,6 +865,14 @@ func gear_cap() -> int:
 func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	# Town hub actions (V1). A finished run stays in the hub with status won.
 	var in_hub := status == "town" or status == "won"
+	if action == "talk_smith" or action == "talk_shop" or action == "talk_store":
+		note(_town_line(action))
+		return false
+	if action == "order_stay":
+		wren_order = "stay"
+		note("Wren sits. She will not follow until you call her.")
+		_advance_tutorial(action)
+		return false
 	if action == "tutorial_skip":
 		tutorial_done = true
 		tutorial_step = -1
@@ -895,6 +928,19 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			inventory.append("book_spark")
 			note("Bought a spark book for 28. ESTIMATE price.")
 			return true
+		elif action == "buy_special":
+			var goods := shop_special()
+			var price := 22 ## ESTIMATE
+			if inventory.has(goods) and goods != "nut":
+				note("You already carry today's %s." % goods)
+				return false
+			if money < price or inventory.size() >= INV_CAP:
+				note("Today's good costs %d, and you need room." % price)
+				return false
+			money -= price
+			inventory.append(goods)
+			note("Bought %s for %d. ESTIMATE. The shelf changes with the journey." % [goods, price])
+			return true
 		elif action == "buy_dew":
 			if money < 12:
 				note("A dew bottle costs 12.")
@@ -910,7 +956,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			return false
 	if status != "playing" and not in_hub:
 		return false
-	if in_hub and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load", "rest", "buy_dew", "buy_nut", "buy_spark"]:
+	if in_hub and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load", "rest", "buy_dew", "buy_nut", "buy_spark", "buy_special", "talk_smith", "talk_shop", "talk_store"]:
 		return false
 	_pull_legacy()
 	if sleep_turns > 0 and action in ["move", "attack", "heal", "wait", "forge", "stairs", "book_spark", "book_chill", "book_mend", "book_ward", "book_sleep"]:
@@ -975,6 +1021,11 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				note("Secret cache: unidentified item (???). Stand on stove to ID.")
 			else:
 				note("Secret room noted on your map.")
+		elif room_tags.get(player, "") == "shrine":
+			room_tags[player] = "corridor"
+			hp = mini(MAX_HP, hp + 4) ## ESTIMATE
+			energy = mini(100, energy + 8) ## ESTIMATE
+			note("A quiet shrine. You breathe. +4 HP, +8 EN. ESTIMATE.")
 		elif room_tags.get(player, "") == "house":
 			_trigger_monster_house(previous)
 		elif traps.has(player):
@@ -1000,6 +1051,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				while xp >= level * 20:
 					xp -= level * 20
 					level += 1
+					wren_level += 1
 					hp = mini(MAX_HP, hp + 2)
 					leveled = true
 				note(("Level up! Now Lv%d." % level) if leveled else "Foe falls. The path clears.")
@@ -1105,6 +1157,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		else:
 			floor_number += 1
 			generate_floor()
+			if dungeon_id == 3:
+				energy = mini(100, energy + 22) ## ESTIMATE: Ember floors give a heat-break so the long run stays fair
 			note("Floor %d/%d. Gear and hunger carry onward." % [floor_number, max_floors])
 		_push_legacy()
 		return true
@@ -1249,7 +1303,7 @@ func _tick_hunger_and_status() -> void:
 	if poison > 0 and status == "playing":
 		hp = maxi(0, hp - 1) ## ESTIMATE
 		poison -= 1
-		note("Poison bites. PSN %d. ESTIMATE." % poison)
+		note("Poison bites. PSN %d. Wren wrinkles her nose. ESTIMATE." % poison)
 	if confusion > 0:
 		confusion -= 1
 	run_hurt += maxi(0, before_hp - hp)
@@ -1414,6 +1468,8 @@ func advance_enemies(base_amount: float) -> void:
 				enemies[i]["state"] = "attack"
 				enemy_actions += 1
 				var dmg := ENEMY_DAMAGE
+				if dungeon_id == 3:
+					dmg = maxi(1, dmg - 1) ## ESTIMATE
 				if coat_durability > 0:
 					coat_durability = maxi(0, coat_durability - 1)
 				else:
@@ -1466,6 +1522,8 @@ func _hurt_player(amount: int, text: String) -> void:
 		note("The ward turns the blow.")
 		return
 	var dealt := amount
+	if dungeon_id == 3:
+		dealt = maxi(1, dealt - 1) ## ESTIMATE: Ember bites, but not harder than the shorter dungeons
 	if hard_mode:
 		dealt += 1 ## ESTIMATE
 	if coat_durability > 0:

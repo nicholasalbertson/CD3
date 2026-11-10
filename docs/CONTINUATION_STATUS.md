@@ -18,6 +18,12 @@ Screenshots: `app/artifacts/vis3-town.png`, `vis3-lantern.png`, `vis3-crystal.pn
 
 What still falls short: the sprites are the old pixels on top of the new rooms, the town is a handful of blocks rather than a street, light shafts are simple cones, and SSAO does not appear on this renderer.
 
+## Later areas (same day)
+
+Ember Sanctuary, prepared 4-seed sweep: **3/4** clears, mean EN **46** on the clears (Lantern 4/4 mean 50, Crystal 4/4 mean 27). One Ember seed still dies. ESTIMATE: Ember steps give a heat-break of +22 energy, and Ember blows are 1 lighter.
+
+Also in this tree: a shrine room, a seeded shop special (22 coins), Wren's stay order and a saved partner level, three Pip's Rest lines, an ending blurb, victory/defeat/boss stings, a 20×40 fuzz, an out-of-bounds save cell that is ignored, and `app/WEB.md` plus `app/web/manifest.webmanifest`. Self-test is 93 checks.
+
 ## Working
 
 - Pip's Rest is a hub: chest, dew/nut/spark shop (ESTIMATE prices), Y rest (Hale mends gear), dungeon keys 1–3.
