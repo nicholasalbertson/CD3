@@ -71,7 +71,10 @@ def loop_bed(notes: list[float], seconds: float, kind: str, pad: float) -> list[
     step = count // len(notes)
     for index, freq in enumerate(notes):
         mix_at(buffer, index * step, tone(freq, 0.55, 0.16, kind))
-        mix_at(buffer, index * step, tone(freq / 2.0, 0.9, 0.05, "sine"))
+        mix_at(buffer, index * step, tone(freq / 2.0, 0.9, 0.06, "sine"))
+        mix_at(buffer, index * step, tone(freq * 2.0, 0.35, 0.035, "sine"))
+        if index % 2 == 0:
+            mix_at(buffer, index * step, noise(0.04, 0.035, index + 11))
     for i in range(count):
         buffer[i] += math.sin(2.0 * math.pi * pad * (i / SR)) * 0.04
         # Soft crossfade so a forward loop does not click.
@@ -80,6 +83,25 @@ def loop_bed(notes: list[float], seconds: float, kind: str, pad: float) -> list[
             buffer[i] *= edge / float(SR * 0.05)
     peak = max(1e-6, max(abs(s) for s in buffer))
     return [s / peak * 0.7 for s in buffer]
+
+
+def ambience(seconds: float, hum: float, seed: int) -> list[float]:
+    """A quiet original bed: filtered noise plus a slow hum. No samples."""
+    count = int(SR * seconds)
+    rng = random.Random(seed)
+    low = 0.0
+    out: list[float] = []
+    for i in range(count):
+        white = rng.random() * 2.0 - 1.0
+        low = low * 0.94 + white * 0.06
+        t = i / SR
+        sample = low * 0.18 + math.sin(2.0 * math.pi * hum * t) * 0.035
+        sample += math.sin(2.0 * math.pi * hum * 0.5 * t) * 0.02
+        edge = min(i, count - 1 - i, int(SR * 0.12))
+        if edge < int(SR * 0.12):
+            sample *= edge / float(SR * 0.12)
+        out.append(sample)
+    return out
 
 
 def main() -> None:
@@ -98,6 +120,10 @@ def main() -> None:
     write_wav(ROOT / "sfx_telegraph.wav", tone(180, 0.22, 0.22, "tri") + tone(360, 0.18, 0.12, "sine"))
     write_wav(ROOT / "sfx_step.wav", noise(0.04, 0.12, 4))
     write_wav(ROOT / "sfx_ui.wav", tone(880, 0.05, 0.12, "sine"))
+    write_wav(ROOT / "ambience_town.wav", ambience(4.0, 196.0, 2))
+    write_wav(ROOT / "ambience_lantern_hollow.wav", ambience(4.4, 146.0, 5))
+    write_wav(ROOT / "ambience_crystal_depths.wav", ambience(4.2, 220.0, 8))
+    write_wav(ROOT / "ambience_ember_sanctuary.wav", ambience(4.6, 110.0, 13))
     print("wrote audio under", ROOT)
 
 

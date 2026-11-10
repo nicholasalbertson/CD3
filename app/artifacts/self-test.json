@@ -224,6 +224,16 @@
       "step": "pause_help_map_are_free"
     },
     {
+      "detail": "{\"paused\":false}",
+      "passed": true,
+      "step": "inventory_and_settings_are_free"
+    },
+    {
+      "detail": "{\"hint\":\"Bump a foe to strike. H drinks dew. Hunger ticks each step.\"}",
+      "passed": true,
+      "step": "tutorial_hint_is_free"
+    },
+    {
       "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":2,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "complete_playable_loop"
@@ -362,6 +372,11 @@
       "detail": "{\"bonus\":0,\"order\":\"follow\"}",
       "passed": true,
       "step": "save_v2_migrates_to_v3"
+    },
+    {
+      "detail": "{\"step\":[1,0]}",
+      "passed": true,
+      "step": "auto_step_is_legal"
     }
   ],
   "tests": [
@@ -2290,6 +2305,20 @@
     },
     {
       "details": {
+        "paused": false
+      },
+      "name": "inventory_and_settings_are_free",
+      "passed": true
+    },
+    {
+      "details": {
+        "hint": "Bump a foe to strike. H drinks dew. Hunger ticks each step."
+      },
+      "name": "tutorial_hint_is_free",
+      "passed": true
+    },
+    {
+      "details": {
         "atb": 0,
         "bottles": 1,
         "coat": 20,
@@ -2697,6 +2726,16 @@
         "order": "follow"
       },
       "name": "save_v2_migrates_to_v3",
+      "passed": true
+    },
+    {
+      "details": {
+        "step": [
+          1,
+          0
+        ]
+      },
+      "name": "auto_step_is_legal",
       "passed": true
     }
   ],

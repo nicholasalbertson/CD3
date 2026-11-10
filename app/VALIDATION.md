@@ -1,6 +1,6 @@
 # Validation
 
-**2026-11-10:** Fresh `sh app/build.sh --tests-only` on Godot 4.7.2 passed import, 57 self-test checks, 29 render checks, and smoke. Older FPS sentences in this file are historical llvmpipe notes, not a new hardware measurement. See `docs/CONTINUATION_STATUS.md`. — reference visual pass, 2026-11-07
+**2026-11-10:** Fresh `sh app/build.sh --tests-only` on Godot 4.7.2 passed import, 75 self-test checks, 31 render checks, and smoke. A native llvmpipe sample was about 50 FPS. Headless Chrome loaded the web export at about 7.5 FPS and printed `WEB_SAVE_RELOAD_OK`. Older FPS sentences below are historical notes. See `docs/CONTINUATION_STATUS.md`.
 
 ## Executed checks
 

@@ -1174,6 +1174,30 @@ func advance_enemy(amount: int) -> void:
 	# Legacy name used by older call sites.
 	advance_enemies(float(amount))
 
+func auto_step() -> Vector2i:
+	## One legal step toward the stairs. Does not spend a turn by itself.
+	if status != "playing" or player == stairs:
+		return Vector2i.ZERO
+	var origin: Vector2i = player
+	var queue: Array[Vector2i] = [origin]
+	var parent := {origin: origin}
+	var index := 0
+	while index < queue.size():
+		var current: Vector2i = queue[index]
+		index += 1
+		if current == stairs and current != origin:
+			var step: Vector2i = current
+			while parent[step] != origin:
+				step = parent[step]
+			return step - origin
+		for d in STEP_DIRS:
+			var nxt: Vector2i = current + d
+			if parent.has(nxt) or is_wall(nxt) or enemy_at(nxt) >= 0 or nxt == follower:
+				continue
+			parent[nxt] = current
+			queue.append(nxt)
+	return Vector2i.ZERO
+
 func next_enemy_step() -> Vector2i:
 	_pull_legacy()
 	var e := primary_enemy()

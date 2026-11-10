@@ -26,6 +26,14 @@ var current_theme: String = ""
 var billboard_fit: float = 1.0
 var base_quad_size: Dictionary = {}
 var camera_extra: Vector3 = Vector3.ZERO
+var hit_stop: float = 0.0
+var knock_time: float = 0.0
+var knock_dir: Vector3 = Vector3.ZERO
+var land_squash: float = 0.0
+var was_moving: float = 0.0
+var dissolve: float = 0.0
+var last_item := Vector2i(-1, -1)
+var pickups: Array = []
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -249,6 +257,26 @@ func build_floor(sim) -> void:
 	floor_batch.multimesh = tiles
 	floor_batch.material_override = tile_material
 	scenery.add_child(floor_batch)
+	# Small tiles, not one giant plane: the PSX vertex snap breaks meshes that
+	# extend far outside the frustum and leaves a void around the floor.
+	var extra: int = 10
+	var outside: int = (sim.SIZE.x + extra * 2) * (sim.SIZE.y + extra * 2) - sim.SIZE.x * sim.SIZE.y
+	var skirt_mm := MultiMesh.new()
+	skirt_mm.transform_format = MultiMesh.TRANSFORM_3D
+	skirt_mm.mesh = plane
+	skirt_mm.instance_count = outside
+	var skirt_batch := MultiMeshInstance3D.new()
+	skirt_batch.name = "GroundFill"
+	skirt_batch.multimesh = skirt_mm
+	skirt_batch.material_override = tile_material
+	scenery.add_child(skirt_batch)
+	var skirt_i := 0
+	for sy in range(-extra, sim.SIZE.y + extra):
+		for sx in range(-extra, sim.SIZE.x + extra):
+			if sx >= 0 and sy >= 0 and sx < sim.SIZE.x and sy < sim.SIZE.y:
+				continue
+			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis.IDENTITY, world_position(Vector2i(sx, sy)) + Vector3(0, -0.02, 0)))
+			skirt_i += 1
 	for y in range(sim.SIZE.y):
 		for x in range(sim.SIZE.x):
 			var cell = Vector2i(x, y)
@@ -283,10 +311,12 @@ func build_floor(sim) -> void:
 		mat.set_shader_parameter("key_color", key)
 		mat.set_shader_parameter("light_direction", Vector3(0.1, 0.85, 0.5))
 		mat.set_shader_parameter("point_light_count", 0)
-		mat.set_shader_parameter("fog_start", 14.0)
-		mat.set_shader_parameter("fog_end", 32.0)
+		mat.set_shader_parameter("fog_start", 16.0)
+		mat.set_shader_parameter("fog_end", 46.0)
+		mat.set_shader_parameter("fog_color", Vector3(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14))
 	_add_theme_glows(glow)
 	_add_motes(glow)
+	_grade_atmosphere(glow)
 	var cave_material: ShaderMaterial = retro_material(wall_material)
 	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
 	cave_material.set_shader_parameter("use_top_texture", true)
@@ -315,6 +345,37 @@ func _add_theme_glows(glow: Color) -> void:
 		light.position = spot
 		light.shadow_enabled = false
 		scenery.add_child(light)
+
+func _grade_atmosphere(glow: Color) -> void:
+	if environment == null or environment.environment == null:
+		return
+	var env := environment.environment
+	var haze := Color(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14)
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = haze
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.012
+	env.fog_light_color = haze
+	env.fog_light_energy = 0.55
+	env.ambient_light_energy = 0.42
+
+func _arc_pickup(from: Vector3, to: Vector3, color: Color) -> void:
+	var gem := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.12
+	mesh.height = 0.24
+	gem.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 2.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gem.material_override = mat
+	gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(gem)
+	pickups.append({"node": gem, "from": from + Vector3(0, 0.4, 0), "to": to, "t": 0.0})
 
 func _add_motes(glow: Color) -> void:
 	for i in range(10):
@@ -445,6 +506,13 @@ func sync(sim, instant: bool = false) -> void:
 		camera.look_at(focus)
 		_apply_floor_roster(sim)
 	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
+	if sim.item.x < 0 and last_item.x >= 0:
+		_arc_pickup(world_position(last_item), world_position(sim.player) + Vector3(0, 1.1, 0), Color("8ff0ba"))
+	last_item = sim.item
+	if str(sim.status) == "lost":
+		dissolve = minf(1.0, dissolve + 0.35)
+	else:
+		dissolve = 0.0
 	if not instant:
 		if enemy_lost > 0:
 			_float_damage(foe.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
@@ -454,6 +522,10 @@ func sync(sim, instant: bool = false) -> void:
 			_trigger_pose(HERO_KEY, "hit", 0.32)
 			_trigger_pose(PARTNER_KEY, "hit", 0.32)
 			shake = minf(0.42, 0.1 + float(hero_lost) * 0.04)
+			hit_stop = 0.07
+			knock_time = 0.16
+			var away := hero.position - foe.position
+			knock_dir = away.normalized() if away.length() > 0.05 else Vector3(0, 0, 1)
 		if str(sim.presented_action) == "attack":
 			_trigger_pose(HERO_KEY, "attack", 0.34)
 			_trigger_pose(PARTNER_KEY, "attack", 0.34)
@@ -521,6 +593,8 @@ func apply_phone_fit(resolution: Vector2) -> void:
 	## so Pell sits above the touch pad instead of filling the lower half.
 	var portrait: bool = resolution.y > resolution.x * 1.12
 	var cramped: bool = portrait or resolution.x < 220.0
+	# Fill a tall phone with the ground instead of stepping the camera away into empty space.
+	# Keep Pell readable. The extended ground and fog fill the space around the floor.
 	billboard_fit = 0.78 if cramped else 1.0
 	camera_extra = Vector3(0, 2.4, 1.8) if cramped else Vector3.ZERO
 	if camera:
@@ -604,6 +678,8 @@ func _apply_dir_frame(key: String, delta: float) -> void:
 	if float(flash_time.get(key, 0.0)) > 0.0:
 		tint = Color(1.5, 1.22, 1.05)
 		flash_time[key] = maxf(0.0, float(flash_time[key]) - delta)
+	if dissolve > 0.0 and (key == HERO_KEY or key == PARTNER_KEY):
+		tint.a = maxf(0.05, 1.0 - dissolve)
 	artwork[key].material_override.set_shader_parameter("albedo_color", tint)
 
 func _process(delta: float) -> void:
@@ -612,10 +688,20 @@ func _process(delta: float) -> void:
 	if preview_mode:
 		delta = 1.0 / 60.0
 	clock += delta
+	if hit_stop > 0.0:
+		hit_stop = maxf(0.0, hit_stop - delta)
+	var motion_delta: float = delta * (0.18 if hit_stop > 0.0 else 1.0)
 	var moving: float = clampf(hero.position.distance_to(hero_target), 0.0, 1.0)
-	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
-	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
-	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-delta * 11.0))
+	if was_moving > 0.35 and moving < 0.18:
+		land_squash = 1.0
+	was_moving = moving
+	land_squash = maxf(0.0, land_squash - delta * 3.2)
+	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-motion_delta * 11.0))
+	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-motion_delta * 9.0))
+	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-motion_delta * 10.0))
+	if knock_time > 0.0:
+		knock_time = maxf(0.0, knock_time - delta)
+		hero.position += knock_dir * knock_time * 1.4
 	for i in range(extra_foes.size()):
 		if i < extra_foe_targets.size() and extra_foes[i].visible:
 			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
@@ -635,7 +721,9 @@ func _process(delta: float) -> void:
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
 	artwork.Pell.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
-	artwork.Pell.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
+	var stretch: float = moving * 0.1
+	var squat: float = land_squash * 0.16 + squash * 0.1
+	artwork.Pell.scale = Vector3(1.0 - stretch + squat, 1.0 + stretch * 0.8 - squat, 1.0)
 	# Strike lunge toward camera plane while hit flash scales the foe (S1.2).
 	artwork.Pell.position.z = -strike * 0.22
 	artwork.Wren.position.y = absf(sin(clock * 2.8)) * 0.015
@@ -653,6 +741,16 @@ func _process(delta: float) -> void:
 	if boss_telegraph:
 		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
 	camera.position = focus + CAMERA_OFFSET + camera_extra + shake_off
+	for i in range(pickups.size() - 1, -1, -1):
+		var arc: Dictionary = pickups[i]
+		arc["t"] = float(arc["t"]) + delta * 1.6
+		var t: float = clampf(float(arc["t"]), 0.0, 1.0)
+		var pos: Vector3 = arc["from"].lerp(arc["to"], t)
+		pos.y += sin(t * PI) * 0.85
+		arc["node"].position = pos
+		if t >= 1.0:
+			arc["node"].queue_free()
+			pickups.remove_at(i)
 	for mote in motes:
 		if is_instance_valid(mote["node"]):
 			mote["node"].position = mote["origin"] + Vector3(sin(clock * 0.6 + float(mote["phase"])) * 0.18, sin(clock * 0.9 + float(mote["phase"])) * 0.12, 0)

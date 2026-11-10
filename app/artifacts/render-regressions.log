@@ -28,7 +28,7 @@ PASS reference_camera_keeps_characters_in_frame_across_aspects
 ASPECT_RATIO_MEASUREMENTS [{ "display": "(1440.0, 1080.0)", "internal": "(240, 180)" }, { "display": "(1920.0, 1080.0)", "internal": "(320, 180)" }, { "display": "(2520.0, 1080.0)", "internal": "(420, 180)" }]
 PASS phone_layouts_keep_pell_clear_of_touch_controls
 PASS phone_controls_stay_inside_safe_area
-PHONE_LAYOUT [{ "display": "(390.0, 844.0)", "hero": "[P: (112.0636, 385.1422), S: (79.48007, 55.35074)]", "blocked": false, "on_screen": true, "dpad": "[P: (8.0, 657.44), S: (142.56, 142.56)]" }, { "display": "(844.0, 390.0)", "hero": "[P: (170.2094, 149.3639), S: (70.09798, 49.06859)]", "blocked": false, "on_screen": true, "dpad": "[P: (55.0, 237.44), S: (142.56, 142.56)]" }, { "display": "(360.0, 780.0)", "hero": "[P: (103.7456, 355.937), S: (73.07648, 51.15353)]", "blocked": false, "on_screen": true, "dpad": "[P: (8.0, 593.44), S: (142.56, 142.56)]" }]
+PHONE_LAYOUT [{ "display": "(390.0, 844.0)", "hero": "[P: (112.0636, 385.1422), S: (79.48007, 55.35074)]", "blocked": false, "on_screen": true, "dpad": "[P: (8.0, 569.744), S: (230.256, 230.256)]" }, { "display": "(844.0, 390.0)", "hero": "[P: (170.2094, 149.3639), S: (70.09798, 49.06859)]", "blocked": false, "on_screen": true, "dpad": "[P: (55.0, 209.44), S: (170.56, 170.56)]" }, { "display": "(360.0, 780.0)", "hero": "[P: (103.7456, 355.937), S: (73.07648, 51.15353)]", "blocked": false, "on_screen": true, "dpad": "[P: (8.0, 523.456), S: (212.544, 212.544)]" }]
 PASS detail_mode_uses_640_by_400
 PASS feathers_share_two_sided_material
 PASS shadows_share_shader_material

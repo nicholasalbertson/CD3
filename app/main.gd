@@ -20,6 +20,17 @@ var dialogue_text: Label
 var victory_label: Label
 var dialogue_open: bool = false
 var map_open: bool = false
+var inventory_open: bool = false
+var menu_open: bool = false
+var title_open: bool = false
+var auto_run: bool = false
+var auto_wait: float = 0.0
+var text_scale: float = 1.0
+var music_volume: float = -10.0
+var play_speed: float = 1.0
+var fade: float = 0.0
+var seen_floor: int = -1
+var fade_rect: ColorRect
 var message_time: float = 0.0
 var psx_jitter: float = 0.35
 var psx_affine: float = 0.65
@@ -41,8 +52,11 @@ var force_touch: bool = false
 var paused: bool = false
 var force_hide_touch: bool = false
 var music: AudioStreamPlayer
-var sfx_player: AudioStreamPlayer
+var ambience: AudioStreamPlayer
+var sfx_pool: Array[AudioStreamPlayer] = []
+var sfx_cursor: int = 0
 var music_id: String = ""
+var ambience_id: String = ""
 var cue_label: Label
 var prev_hp_seen: int = -1
 var prev_message: String = ""
@@ -82,6 +96,7 @@ func _ready() -> void:
 			benchmark_left = 3.0
 	if benchmark_path.is_empty():
 		benchmark_path = "user://fps_benchmark.json"
+	title_open = screenshot_path.is_empty() and test_path.is_empty() and not args.has("--town") and not args.has("--dungeon")
 	var begin_town: bool = args.has("--town")
 	var dungeon_arg: int = 0
 	for i in range(args.size()):
@@ -156,6 +171,8 @@ func make_ui() -> void:
 	hud = make_label(ui_root, Vector2(30, 5), "", 48, HUD_FONT)
 	hud.size = Vector2(1220, 65)
 	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud.clip_text = false
 	fps_label = make_label(ui_root, Vector2(24, 70), "FPS --", 20)
 	log_label = make_label(ui_root, Vector2(54, 670), "", 17)
 	log_label.visible = false
@@ -192,6 +209,11 @@ func make_touch_controls() -> void:
 	touch_controls.name = "TouchControls"
 	touch_controls.action_requested.connect(_on_touch_action)
 	ui_layer.add_child(touch_controls)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0.05, 0.03, 0.02, 0)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_layer.add_child(fade_rect)
 	_update_touch_visibility()
 
 func touch_ui_wanted() -> bool:
@@ -223,9 +245,19 @@ func _on_touch_action(action: String, direction: Vector2i) -> void:
 	match action:
 		"map":
 			map_open = not map_open
+			inventory_open = false
 			ui_root.queue_redraw()
 		"help":
 			toggle_dialogue()
+		"menu":
+			menu_open = not menu_open
+			ui_root.queue_redraw()
+		"inventory":
+			inventory_open = not inventory_open
+			map_open = false
+			ui_root.queue_redraw()
+		"auto":
+			auto_run = not auto_run
 		"retry":
 			restart(false)
 		"pause":
@@ -254,12 +286,28 @@ func presentation_hud_text() -> String:
 	var pe: Dictionary = sim.primary_enemy()
 	if not pe.is_empty() and str(pe.get("state", "")) == "charge":
 		charge = "*"
+	var narrow_hud: bool = get_viewport_rect().size.x < 760.0
 	if sim.status == "town":
+		if narrow_hud:
+			return "Pip's Rest  HP %d/%d  EN %d  $%d\nLv%d  cleared %d/3" % [
+				sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
+			]
 		return "TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
 			sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
 		]
+	var place := "Lantern"
+	if sim.theme_id() == "crystal_depths":
+		place = "Crystal"
+	elif sim.theme_id() == "ember_sanctuary":
+		place = "Ember"
+	if narrow_hud:
+		return "%s %dF/%d  HP %d/%d  EN %d\nDEW %d  ATB %d%s  HK%d  $%d" % [
+			place, sim.floor_number, sim.max_floors,
+			sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
+			sim.hook_durability, sim.money
+		]
 	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  HK%d $%d" % [
-		str(sim.dungeon_meta().name).substr(0, 7), sim.floor_number, sim.max_floors, sim.level,
+		place, sim.floor_number, sim.max_floors, sim.level,
 		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
 		sim.hook_durability, sim.money
 	]
@@ -278,25 +326,45 @@ func layout_surface() -> void:
 	var left_inset: float = maxf(0.0, float(safe.position.x) - view.position.x)
 	var right_inset: float = maxf(0.0, (view.position.x + view.size.x) - float(safe.position.x + safe.size.x))
 	# Prefer readable HUD on phones: never shrink classic UI below ~55% unless the window is tiny.
+	var narrow: bool = display_size.x < 760.0
 	var design_w: float = 1280.0
 	var scale_value: float = minf(display_size.x / design_w, display_size.y / 720.0)
-	if scale_value < 0.55 and display_size.x >= 320.0:
+	if narrow:
+		scale_value = 1.0
+	elif scale_value < 0.55 and display_size.x >= 320.0:
 		design_w = minf(1280.0, display_size.x / 0.55)
 		scale_value = display_size.x / design_w
 	ui_root.scale = Vector2.ONE * scale_value
-	ui_root.position = Vector2((display_size.x - 1280.0 * scale_value) * 0.5, top_inset)
+	ui_root.position = Vector2((display_size.x - (display_size.x if narrow else 1280.0) * scale_value) * 0.5, top_inset)
 	var usable_h: float = maxf(1.0, display_size.y - top_inset - bottom_inset)
 	var logical_height: float = usable_h / scale_value
 	var side_pad: float = maxf(left_inset, right_inset) / scale_value
-	hud.position = Vector2(30.0 + side_pad, 5.0)
-	hud.size = Vector2(maxf(320.0, 1220.0 - side_pad * 2.0), 65.0)
-	fps_label.position = Vector2(24.0 + side_pad, 108.0)
+	var hud_font: int = int(clampf(16.0 * text_scale, 14.0, 20.0)) if narrow else int(32.0 * text_scale)
+	hud.add_theme_font_size_override("font_size", hud_font)
+	hud.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var hud_x: float = (14.0 if narrow else 8.0) + side_pad
+	hud.position = Vector2(hud_x, 4.0)
+	hud.size = Vector2(maxf(120.0, (display_size.x if narrow else 1220.0) - hud_x - (18.0 if narrow else 8.0)), 78.0 if narrow else 52.0)
+	fps_label.position = Vector2(8.0 + side_pad, hud.position.y + hud.size.y + 6.0)
 	if cue_label:
-		cue_label.position = Vector2(40.0 + side_pad, 78.0)
+		cue_label.position = Vector2(8.0 + side_pad, fps_label.position.y + 22.0)
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if narrow or touch_ui_wanted():
+		# Below the phone minimap, above Pell, so the hint does not cover the map.
+		log_label.position = Vector2(72.0 + side_pad, hud.position.y + hud.size.y + 64.0)
+		log_label.size = Vector2(maxf(80.0, hud.size.x - 150.0), 44.0)
+	else:
+		log_label.position = Vector2(8.0 + side_pad, logical_height - 50.0)
+		log_label.size = Vector2(900.0, 48.0)
 	dialogue_root.position.y = logical_height - 720.0
-	log_label.position.y = logical_height - 50.0 - (90.0 if touch_ui_wanted() else 0.0)
 	hint_button.position.y = logical_height - 38.0
-	victory_label.position.y = logical_height * 0.4
+	if narrow:
+		victory_label.position = Vector2(72.0 + side_pad, hud.position.y + hud.size.y + 2.0)
+		victory_label.size = Vector2(minf(240.0, hud.size.x - 80.0), 58.0)
+		victory_label.add_theme_font_size_override("font_size", 16)
+	else:
+		victory_label.position = Vector2(320.0, logical_height * 0.38)
+		victory_label.size = Vector2(640.0, 140.0)
 	_update_touch_visibility()
 	if touch_controls != null and touch_controls.has_method("relayout"):
 		touch_controls.relayout()
@@ -319,8 +387,93 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP: art.camera.fov = maxf(30, art.camera.fov - 2)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: art.camera.fov = minf(52, art.camera.fov + 2)
 
+func _draw_screen(canvas: Node2D, heading: String, lines: PackedStringArray) -> void:
+	var view := get_viewport_rect().size / ui_root.scale
+	var box := Rect2(view.x * 0.08, view.y * 0.16, view.x * 0.84, view.y * 0.62)
+	canvas.draw_rect(box, Color(0.08, 0.06, 0.05, 0.94))
+	canvas.draw_rect(box.grow(-3), Color(0.93, 0.84, 0.62, 0.9), false, 2.0)
+	canvas.draw_string(HUD_FONT, box.position + Vector2(16, 36), heading, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 28, Color("f4e2c4"))
+	for i in range(lines.size()):
+		canvas.draw_string(DIALOGUE_FONT, box.position + Vector2(16, 72 + i * 26), lines[i], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 32, 20, Color("f4f0ee"))
+
+func _inventory_lines() -> PackedStringArray:
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("Dew bottles %d   hook +%d %s" % [sim.bottles, sim.hook_bonus, sim.hook_affix])
+	if sim.inventory.is_empty():
+		lines.append("(empty pack)")
+	else:
+		for item_name in sim.inventory:
+			lines.append(str(item_name))
+	lines.append("Chest %d" % sim.storage.size())
+	lines.append("I or the pack button closes this. No turn spent.")
+	return lines
+
+func _settings_lines() -> PackedStringArray:
+	return PackedStringArray([
+		"Text size %.1f   (- / =)" % text_scale,
+		"Music %.0f dB   (9 / 0)" % music_volume,
+		"Speed %.1f   (, / . while this is open)" % play_speed,
+		"F2 closes settings. Nothing here spends a turn.",
+	])
+
+func _draw_minimap(canvas: Node2D, origin: Vector2, cell: float) -> void:
+	canvas.draw_rect(Rect2(origin, Vector2(sim.SIZE.x * cell + 8, sim.SIZE.y * cell + 8)), Color(0, 0, 0, 0.55))
+	for y in range(sim.SIZE.y):
+		for x in range(sim.SIZE.x):
+			var grid := Vector2i(x, y)
+			var color := Color("554637") if sim.is_wall(grid) else Color("a29a7f")
+			if grid == sim.player:
+				color = Color("f7d93c")
+			elif grid == sim.follower:
+				color = Color("d8c4a0")
+			elif grid == sim.stairs:
+				color = Color("b5c8f5")
+			canvas.draw_rect(Rect2(origin + Vector2(4 + x * cell, 4 + y * cell), Vector2(cell - 1, cell - 1)), color)
+
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo: return
+	if not event is InputEventKey or not event.pressed:
+		return
+	var run_key: bool = event.keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+	if event.echo and not run_key:
+		return
+	if title_open:
+		title_open = false
+		refresh()
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_F2:
+		menu_open = not menu_open
+		refresh()
+		get_viewport().set_input_as_handled()
+		return
+	if menu_open:
+		match event.keycode:
+			KEY_MINUS:
+				text_scale = clampf(text_scale - 0.1, 0.8, 1.6)
+			KEY_EQUAL:
+				text_scale = clampf(text_scale + 0.1, 0.8, 1.6)
+			KEY_9:
+				music_volume = clampf(music_volume - 2.0, -30.0, 0.0)
+				if music:
+					music.volume_db = music_volume
+				if ambience:
+					ambience.volume_db = music_volume - 8.0
+			KEY_0:
+				music_volume = clampf(music_volume + 2.0, -30.0, 0.0)
+				if music:
+					music.volume_db = music_volume
+				if ambience:
+					ambience.volume_db = music_volume - 8.0
+			KEY_COMMA:
+				play_speed = clampf(play_speed - 0.25, 0.5, 2.0)
+				Engine.time_scale = play_speed
+			KEY_PERIOD:
+				play_speed = clampf(play_speed + 0.25, 0.5, 2.0)
+				Engine.time_scale = play_speed
+		layout_surface()
+		refresh()
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode == KEY_ESCAPE:
 		toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -365,6 +518,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_R: restart(false)
 		KEY_N: restart(true)
 		KEY_TAB: toggle_dialogue()
+		KEY_I:
+			inventory_open = not inventory_open
+			ui_root.queue_redraw()
+		KEY_X:
+			auto_run = not auto_run
 		KEY_M:
 			map_open = not map_open
 			ui_root.queue_redraw()
@@ -404,19 +562,38 @@ func _setup_audio() -> void:
 		return
 	music = AudioStreamPlayer.new()
 	music.name = "Music"
-	music.volume_db = -10.0
+	music.volume_db = music_volume
 	add_child(music)
-	sfx_player = AudioStreamPlayer.new()
-	sfx_player.name = "SFX"
-	sfx_player.volume_db = -6.0
-	add_child(sfx_player)
+	ambience = AudioStreamPlayer.new()
+	ambience.name = "Ambience"
+	ambience.volume_db = music_volume - 8.0
+	add_child(ambience)
+	for i in range(4):
+		var voice := AudioStreamPlayer.new()
+		voice.name = "SFX%d" % i
+		voice.volume_db = -6.0
+		add_child(voice)
+		sfx_pool.append(voice)
 
 func _play_sfx(stream_name: String) -> void:
 	var path := "res://assets/audio/%s.wav" % stream_name
-	if sfx_player == null or not ResourceLoader.exists(path):
+	if sfx_pool.is_empty() or not ResourceLoader.exists(path):
 		return
-	sfx_player.stream = load(path)
-	sfx_player.play()
+	var voice := sfx_pool[sfx_cursor % sfx_pool.size()]
+	sfx_cursor += 1
+	voice.stream = load(path)
+	voice.play()
+
+func tutorial_hint() -> String:
+	if sim.status == "town" and sim.boss_cleared.is_empty():
+		return "Stairs enter a dungeon. Y rests. I opens the pack."
+	if sim.status == "playing" and int(sim.turns) < 4:
+		return "Bump a foe to strike. H drinks dew. Hunger ticks each step."
+	if sim.status == "playing" and sim.energy < 40 and sim.inventory.has("nut"):
+		return "Eat a nut before the hunger bar empties."
+	if sim.status == "playing" and sim.player == sim.stairs:
+		return "Stair key leaves this floor."
+	return ""
 
 func _sync_music() -> void:
 	var id := "music_town"
@@ -436,7 +613,28 @@ func _sync_music() -> void:
 	if stream is AudioStreamWAV:
 		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
 	music.stream = stream
+	music.volume_db = music_volume
 	music.play()
+	_sync_ambience()
+
+func _sync_ambience() -> void:
+	if ambience == null:
+		return
+	var id := "ambience_town"
+	if sim.status == "playing" or sim.status == "lost":
+		id = "ambience_" + sim.theme_id()
+	if id == ambience_id:
+		return
+	var path := "res://assets/audio/%s.wav" % id
+	if not ResourceLoader.exists(path):
+		return
+	ambience_id = id
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	ambience.stream = stream
+	ambience.volume_db = music_volume - 8.0
+	ambience.play()
 
 func _sync_cues() -> void:
 	var cue := ""
@@ -477,13 +675,19 @@ func refresh() -> void:
 	_sync_music()
 	dialogue_root.visible = dialogue_open
 	if sim.status == "town":
-		dialogue_text.text = "PIP'S REST — shop, chest, Hale's rest.\n1/2/3 dungeons · Y rest · [/] chest\nBuy dew is in the town actions · K save · Tab close"
+		dialogue_text.text = "PIP'S REST — shop, chest, Hale's rest.\n1/2/3 dungeons · Y rest · I pack · F2 settings · X auto\n[/] chest · K save · M map · Tab close"
 	elif touch_ui_wanted():
 		dialogue_text.text = "Wren walks in your footprints.\nD-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
 	else:
 		dialogue_text.text = "Wren walks in your footprints. Eat before the lantern gutters.\nWASD/QE/ZC move · Space atk · H heal · G stairs\nF forge · B/V books · U hearth token · 1–3 dungeons\nK/L save/load · Esc pause · M map · Tab help"
-	log_label.text = sim.message
-	log_label.visible = message_time > 0 and not dialogue_open
+	var log_lines: PackedStringArray = PackedStringArray()
+	var hint := tutorial_hint()
+	if hint != "":
+		log_lines.append(hint)
+	for i in range(mini(2, sim.history.size())):
+		log_lines.append(str(sim.history[i]))
+	log_label.text = "\n".join(log_lines)
+	log_label.visible = sim.history.size() > 0 and not dialogue_open and not title_open
 	if sim.status == "town":
 		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
 	elif sim.status == "won":
@@ -492,19 +696,38 @@ func refresh() -> void:
 		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
 	else:
 		victory_label.text = ""
+	victory_label.visible = not title_open and victory_label.text != ""
 	art.sync(sim)
 	ui_root.queue_redraw()
 	dialogue_root.queue_redraw()
 
 func _process(delta: float) -> void:
 	message_time = maxf(0, message_time - delta)
-	if log_label != null: log_label.visible = message_time > 0 and not dialogue_open
+	if log_label != null: log_label.visible = sim.history.size() > 0 and not dialogue_open and not title_open
 	fps_accum += delta
 	fps_frames += 1
 	if fps_accum >= 0.5 and fps_label != null:
 		fps_label.text = "FPS %.1f  rh=%d" % [fps_frames / fps_accum, render_height]
 		fps_accum = 0.0
 		fps_frames = 0
+	if auto_run and not paused and not menu_open and not title_open and sim.status == "playing":
+		auto_wait += delta
+		if auto_wait >= 0.16:
+			auto_wait = 0.0
+			if sim.player == sim.stairs:
+				do_action("stairs")
+			else:
+				var step: Vector2i = sim.auto_step()
+				if step == Vector2i.ZERO:
+					auto_run = false
+				else:
+					do_action("move", step)
+	if sim.floor_number != seen_floor and seen_floor >= 0:
+		fade = 1.0
+	seen_floor = sim.floor_number
+	fade = maxf(0.0, fade - delta * 1.8)
+	if fade_rect:
+		fade_rect.color = Color(0.05, 0.03, 0.02, fade * 0.85)
 	if is_instance_valid(render_surface) and render_surface.post_process and render_surface.post_process.material:
 		var vignette := 0.12
 		if sim.status == "playing" and sim.energy < 25:
@@ -560,14 +783,32 @@ func capture() -> void:
 
 func draw_hud(canvas: Node2D) -> void:
 	if canvas != dialogue_root:
-		canvas.draw_rect(Rect2(16, 2, 1248, 72), Color(0.04, 0.03, 0.025, 0.66))
+		var panel := Rect2(hud.position.x - 4.0, hud.position.y, hud.size.x + 8.0, hud.size.y + 18.0)
+		canvas.draw_rect(panel, Color(0.07, 0.05, 0.04, 0.78))
 		var hp_ratio := clampf(float(sim.hp) / float(Simulation.MAX_HP), 0.0, 1.0)
 		var en_ratio := clampf(float(sim.energy) / 100.0, 0.0, 1.0)
-		canvas.draw_rect(Rect2(36, 60, 210, 8), Color(0.16, 0.05, 0.05, 0.95))
-		canvas.draw_rect(Rect2(36, 60, 210.0 * hp_ratio, 8), Color(0.86, 0.28, 0.22))
-		canvas.draw_rect(Rect2(260, 60, 150, 8), Color(0.08, 0.12, 0.06, 0.95))
+		var bar_y: float = panel.position.y + panel.size.y - 12.0
+		var bar_w: float = minf(180.0, panel.size.x * 0.28)
+		canvas.draw_rect(Rect2(panel.position.x + 10.0, bar_y, bar_w, 8), Color(0.16, 0.05, 0.05, 0.95))
+		canvas.draw_rect(Rect2(panel.position.x + 10.0, bar_y, bar_w * hp_ratio, 8), Color(0.86, 0.28, 0.22))
+		canvas.draw_rect(Rect2(panel.position.x + 18.0 + bar_w, bar_y, bar_w * 0.72, 8), Color(0.08, 0.12, 0.06, 0.95))
 		var en_color := Color(0.95, 0.55, 0.18) if sim.energy < 25 else Color(0.42, 0.74, 0.38)
-		canvas.draw_rect(Rect2(260, 60, 150.0 * en_ratio, 8), en_color)
+		canvas.draw_rect(Rect2(panel.position.x + 18.0 + bar_w, bar_y, bar_w * 0.72 * en_ratio, 8), en_color)
+		if not map_open and get_viewport_rect().size.x >= 900.0:
+			_draw_minimap(canvas, Vector2(16.0, panel.position.y + panel.size.y + 28.0), 8.0)
+		elif not map_open and get_viewport_rect().size.x < 760.0:
+			_draw_minimap(canvas, Vector2(panel.position.x, panel.position.y + panel.size.y + 2.0), 4.0)
+		if inventory_open:
+			_draw_screen(canvas, "Inventory", _inventory_lines())
+		if menu_open:
+			_draw_screen(canvas, "Settings", _settings_lines())
+		if map_open:
+			_draw_minimap(canvas, Vector2(panel.position.x + 12.0, panel.position.y + panel.size.y + 70.0), 16.0)
+		if title_open:
+			var view := get_viewport_rect().size / ui_root.scale
+			canvas.draw_rect(Rect2(Vector2.ZERO, view), Color(0.08, 0.05, 0.03, 0.92))
+			canvas.draw_string(HUD_FONT, Vector2(view.x * 0.5 - 180.0, view.y * 0.38), "ASHLANTERN", HORIZONTAL_ALIGNMENT_LEFT, 400, 42, Color("f4e2c4"))
+			canvas.draw_string(DIALOGUE_FONT, Vector2(view.x * 0.5 - 180.0, view.y * 0.38 + 48.0), "Pell and Wren  ·  press any key", HORIZONTAL_ALIGNMENT_LEFT, 420, 22, Color("f4f0ee"))
 	if canvas == dialogue_root:
 		if not dialogue_open: return
 		var outer = StyleBoxFlat.new()

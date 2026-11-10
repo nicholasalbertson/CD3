@@ -310,6 +310,19 @@ func run(output: String, host: Node = null) -> bool:
 		host.map_open = false
 		host.refresh()
 		check("pause_help_map_are_free", before_ui == host.sim.snapshot() and not host.paused, {"paused": host.paused})
+		var before_panels: Dictionary = host.sim.snapshot()
+		host.inventory_open = true
+		host.menu_open = true
+		host.text_scale = 1.3
+		host.refresh()
+		host.inventory_open = false
+		host.menu_open = false
+		host.text_scale = 1.0
+		host.refresh()
+		check("inventory_and_settings_are_free", before_panels == host.sim.snapshot(), {"paused": host.paused})
+		var before_hint: Dictionary = host.sim.snapshot()
+		var hint_text: String = host.tutorial_hint()
+		check("tutorial_hint_is_free", hint_text != "" and before_hint == host.sim.snapshot(), {"hint": hint_text})
 	s = fresh()
 	# Playable loop: stair-warp dungeon 1 with boss force-clear → town.
 	s.act("move", Vector2i.RIGHT)
@@ -551,6 +564,9 @@ func run(output: String, host: Node = null) -> bool:
 	s = fresh()
 	var v2_ok: bool = s.load_game("user://ash_v2_save.json")
 	check("save_v2_migrates_to_v3", v2_ok and s.wren_order == "follow" and int(s.hook_bonus) == 0 and int(s.hook_durability) == 9 and int(s.hp) == 12, {"order": s.wren_order, "bonus": s.hook_bonus})
+	s = fresh()
+	var auto_dir: Vector2i = s.auto_step()
+	check("auto_step_is_legal", auto_dir != Vector2i.ZERO and not s.is_wall(s.player + auto_dir) and int(s.turns) == 0, {"step": [auto_dir.x, auto_dir.y]})
 	var all_ok = true
 	for result in results:
 		all_ok = all_ok and result.passed

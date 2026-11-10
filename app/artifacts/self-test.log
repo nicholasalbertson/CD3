@@ -44,6 +44,8 @@ PASS classic_hud_tracks_damage_and_floor { "visible_label_text": "Lantern 2F/3 L
 PASS dialogue_keeps_sharp_parent_viewport { "visible": true }
 PASS dialogue_does_not_spend_game_actions { "seed": 42, "floor": 2, "max_floors": 3, "hp": 11, "energy": 99, "bottles": 1, "player": [3, 3], "follower": [2, 3], "enemy": [7, 3], "enemy_hp": 12, "atb": 25, "enemy_actions": 0, "turns": 1, "status": "playing", "enemies": [{ "pos": [7, 3], "hp": 12, "atb": 25, "speed": 1.0, "state": "chase", "kind": "cinderling", "charge": 0 }], "partner": "wren", "wren_order": "follow", "hook": 20, "coat": 20, "hook_bonus": 0, "hook_affix": "", "money": 50, "inventory": ["dew", "book_spark", "hearth_token"], "theme": "lantern_hollow", "xp": 0, "level": 1, "nut": [3, 5] }
 PASS pause_help_map_are_free { "paused": false }
+PASS inventory_and_settings_are_free { "paused": false }
+PASS tutorial_hint_is_free { "hint": "Bump a foe to strike. H drinks dew. Hunger ticks each step." }
 PASS complete_playable_loop { "seed": 42, "floor": 3, "max_floors": 3, "hp": 20, "energy": 98, "bottles": 1, "player": [10, 8], "follower": [1, 3], "enemy": [-1, -1], "enemy_hp": 0, "atb": 0, "enemy_actions": 0, "turns": 2, "status": "town", "enemies": [], "partner": "wren", "wren_order": "follow", "hook": 20, "coat": 20, "hook_bonus": 0, "hook_affix": "", "money": 75, "inventory": ["dew", "book_spark", "hearth_token"], "theme": "lantern_hollow", "xp": 0, "level": 1, "nut": [3, 5] }
 PASS town_hub { "seed": 42, "floor": 1, "max_floors": 3, "hp": 20, "energy": 100, "bottles": 1, "player": [2, 3], "follower": [1, 3], "enemy": [-1, -1], "enemy_hp": 0, "atb": 0, "enemy_actions": 0, "turns": 0, "status": "town", "enemies": [], "partner": "wren", "wren_order": "follow", "hook": 20, "coat": 20, "hook_bonus": 0, "hook_affix": "", "money": 50, "inventory": ["dew", "book_spark", "hearth_token"], "theme": "lantern_hollow", "xp": 0, "level": 1, "nut": [3, 5] }
 PASS enter_crystal { "d": 2, "t": "crystal_depths" }
@@ -72,4 +74,5 @@ PASS book_mend_repairs { "hook": 10 }
 PASS book_ward_absorbs { "hp": 20, "guard": 0 }
 PASS forge_upgrade_hook { "bonus": 1, "money": 10 }
 PASS save_v2_migrates_to_v3 { "order": "follow", "bonus": 0 }
-SELF_TEST 72 checks, passed=true output=/workspace/app/artifacts/self-test.json
+PASS auto_step_is_legal { "step": [1, 0] }
+SELF_TEST 75 checks, passed=true output=/workspace/app/artifacts/self-test.json

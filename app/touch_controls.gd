@@ -35,9 +35,9 @@ func relayout() -> void:
 static func control_rects(view: Vector2, safe: Rect2) -> Dictionary:
 	var portrait: bool = view.y > view.x * 1.05
 	var short_side: float = minf(view.x, view.y)
-	# ESTIMATE: keep clusters in the corners. 44px is the floor so a thumb can still hit them.
-	var btn: float = clampf(short_side * (0.112 if portrait else 0.1), 44.0, 72.0)
-	var gap: float = clampf(btn * 0.12, 4.0, 10.0)
+	# Large thumb targets. Landscape stays shorter so the cross fits above the playfield.
+	var btn: float = clampf(short_side * (0.18 if portrait else 0.13), 56.0 if portrait else 52.0, 84.0)
+	var gap: float = clampf(btn * 0.14, 6.0, 12.0)
 	var dpad_span: float = btn * 3.0 + gap * 2.0
 	var cluster_w: float = btn * 2.35 + gap
 	var cluster_h: float = btn * 3.55 + gap * 2.0
@@ -62,7 +62,7 @@ static func control_rects(view: Vector2, safe: Rect2) -> Dictionary:
 
 func _build_styles() -> void:
 	_style_normal = StyleBoxFlat.new()
-	_style_normal.bg_color = Color(0.12, 0.12, 0.14, 0.55)
+	_style_normal.bg_color = Color(0.1, 0.09, 0.08, 0.42)
 	_style_normal.border_color = Color(0.92, 0.90, 0.84, 0.55)
 	_style_normal.set_border_width_all(2)
 	_style_normal.set_corner_radius_all(14)
@@ -84,6 +84,11 @@ func _make_btn(label: String, size: Vector2 = Vector2(BTN, BTN)) -> Button:
 	b.add_theme_stylebox_override("hover", _style_normal)
 	b.add_theme_stylebox_override("pressed", _style_pressed)
 	b.add_theme_stylebox_override("focus", _style_normal)
+	var icon := TouchIcon.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(icon)
+	b.text = ""
 	return b
 
 func _build_dpad() -> void:
@@ -263,3 +268,42 @@ func _place(node: Control, pos: Vector2, size: Vector2) -> void:
 	node.position = pos
 	node.size = size
 	node.custom_minimum_size = size
+
+class TouchIcon:
+	extends Control
+	func _draw() -> void:
+		var label := ""
+		if get_parent():
+			label = str(get_parent().name)
+		var ink := Color(0.97, 0.94, 0.88, 0.95)
+		var c := size * 0.5
+		var s := minf(size.x, size.y) * 0.28
+		match label:
+			"Up":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.85, s * 0.65), c + Vector2(-s * 0.85, s * 0.65)]), ink)
+			"Down":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, s), c + Vector2(s * 0.85, -s * 0.65), c + Vector2(-s * 0.85, -s * 0.65)]), ink)
+			"Left":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-s, 0), c + Vector2(s * 0.65, s * 0.85), c + Vector2(s * 0.65, -s * 0.85)]), ink)
+			"Right":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(s, 0), c + Vector2(-s * 0.65, s * 0.85), c + Vector2(-s * 0.65, -s * 0.85)]), ink)
+			"Attack":
+				draw_line(c + Vector2(-s, s), c + Vector2(s * 0.2, -s), ink, 4.0)
+				draw_circle(c + Vector2(s * 0.35, -s * 0.15), s * 0.28, ink)
+			"Heal":
+				draw_rect(Rect2(c + Vector2(-s * 0.22, -s), Vector2(s * 0.44, s * 2.0)), ink)
+				draw_rect(Rect2(c + Vector2(-s, -s * 0.22), Vector2(s * 2.0, s * 0.44)), ink)
+			"Stairs":
+				for i in range(3):
+					draw_rect(Rect2(c + Vector2(-s + i * s * 0.45, s * 0.4 - i * s * 0.45), Vector2(s * 0.7, s * 0.22)), ink)
+			"Wait":
+				draw_arc(c, s, 0, TAU * 0.75, 16, ink, 3.0)
+			"Forge":
+				draw_rect(Rect2(c + Vector2(-s, -s * 0.2), Vector2(s * 1.4, s * 0.35)), ink)
+				draw_rect(Rect2(c + Vector2(s * 0.2, -s), Vector2(s * 0.28, s * 1.3)), ink)
+			"Face":
+				draw_circle(c, s * 0.55, ink)
+			"Map", "Help", "Retry", "Partner", "Pause":
+				draw_rect(Rect2(c + Vector2(-s, -s * 0.7), Vector2(s * 2.0, s * 1.4)), ink, false, 3.0)
+			_:
+				draw_circle(c, s * 0.35, ink)
