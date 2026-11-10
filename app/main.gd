@@ -355,6 +355,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_1: do_action("enter_1")
 		KEY_2: do_action("enter_2")
 		KEY_3: do_action("enter_3")
+		KEY_Y: do_action("rest")
 		KEY_K: do_action("save")
 		KEY_L: do_action("load")
 		KEY_BRACKETLEFT: do_action("store_item")
@@ -407,6 +408,10 @@ func _sync_music() -> void:
 	var id := "music_town"
 	if sim.status == "playing" or sim.status == "lost":
 		id = "music_" + sim.theme_id()
+		if sim.floor_number >= 3:
+			var deep := id + "_deep"
+			if ResourceLoader.exists("res://assets/audio/%s.wav" % deep):
+				id = deep
 	if id == music_id or music == null:
 		return
 	var path := "res://assets/audio/%s.wav" % id
@@ -458,7 +463,7 @@ func refresh() -> void:
 	_sync_music()
 	dialogue_root.visible = dialogue_open
 	if sim.status == "town":
-		dialogue_text.text = "PIP'S REST — Pell, with Wren the soot-fox.\n1/2/3 enter dungeon · [/] chest store/take\nK save · L load · Tab close · touch DOWN=enter1"
+		dialogue_text.text = "PIP'S REST — shop, chest, Hale's rest.\n1/2/3 dungeons · Y rest · [/] chest\nBuy dew is in the town actions · K save · Tab close"
 	elif touch_ui_wanted():
 		dialogue_text.text = "Wren walks in your footprints.\nD-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
 	else:

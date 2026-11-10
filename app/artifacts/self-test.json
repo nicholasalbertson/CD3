@@ -4,87 +4,87 @@
   "passed": true,
   "steps": [
     {
-      "detail": "{\"after\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0},\"before\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0},\"seconds\":10}",
+      "detail": "{\"after\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0},\"before\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0},\"seconds\":10}",
       "passed": true,
       "step": "idle"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "move"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "follower"
     },
     {
-      "detail": "{\"atb\":75,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":75,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"xp\":0}",
+      "detail": "{\"atb\":75,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":75,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "scheduler_before_threshold"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":96,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":4,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":96,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":4,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "scheduler_threshold"
     },
     {
-      "detail": "{\"atb\":20,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":20,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"xp\":0}",
+      "detail": "{\"atb\":20,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":20,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "scheduler_remainder"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "action_weights"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "item_effect"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "empty_item_rejected"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "invalid_actions_free"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,1],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,1],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "wall_collision"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "companion_swap"
     },
     {
-      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,3],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,3],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "act"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":0,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"dead\"}],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":18,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":55,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":8}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":0,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"dead\"}],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":18,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":55,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"wren_order\":\"follow\",\"xp\":8}",
       "passed": true,
       "step": "enemy_defeat"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[3,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"dew\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[4,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
+      "detail": "{\"atb\":50,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[3,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"dew\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[4,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "item_pickup"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":19,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":17,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":19,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":17,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "enemy_damage"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":0,\"coat\":18,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":2,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":0,\"hp\":0,\"inventory\":[],\"level\":1,\"max_floors\":3,\"money\":25,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"lost\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":0,\"coat\":18,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":2,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":0,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":0,\"inventory\":[],\"level\":1,\"max_floors\":3,\"money\":25,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"lost\",\"theme\":\"lantern_hollow\",\"turns\":2,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "defeat_terminal"
     },
@@ -94,17 +94,17 @@
       "step": "defeat_clears_inventory"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "restart"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":0,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":19,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":0,\"floor\":1,\"follower\":[2,4],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":19,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "energy_starvation"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"},{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"shardling\",\"pos\":[9,3],\"speed\":1.5,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":63,\"floor\":2,\"follower\":[1,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"},{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"shardling\",\"pos\":[9,3],\"speed\":1.5,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":63,\"floor\":2,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "floor_transition"
     },
@@ -114,12 +114,12 @@
       "step": "multi_enemy_on_floor2"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":63,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":63,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "victory_returns_town"
     },
     {
-      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":95,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":71,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":5,\"xp\":0}",
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":95,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":71,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":5,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "deterministic_replay"
     },
@@ -134,17 +134,17 @@
       "step": "generated_floor_connectivity"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":14,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":10,\"enemy_hp\":12,\"energy\":60,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":2,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":40,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":14,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":10,\"enemy_hp\":12,\"energy\":60,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":2,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":40,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "enemy_collision"
     },
     {
-      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,2],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,2],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,2],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,2],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "diagonal_bump_attack"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,2],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,2],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "diagonal_step_supported"
     },
@@ -164,7 +164,7 @@
       "step": "partner_v1_locks_wren"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"hale\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"hale\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "hale_loose_follow"
     },
@@ -179,7 +179,7 @@
       "step": "nut_pickup"
     },
     {
-      "detail": "{\"atb\":30,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":30,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,4],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[5,5],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":30,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":30,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,4],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[5,5],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "identify_at_stove"
     },
@@ -214,17 +214,22 @@
       "step": "dialogue_keeps_sharp_parent_viewport"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":2,\"follower\":[2,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":2,\"follower\":[2,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "dialogue_does_not_spend_game_actions"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
+      "detail": "{\"paused\":false}",
+      "passed": true,
+      "step": "pause_help_map_are_free"
+    },
+    {
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":2,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "complete_playable_loop"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "town_hub"
     },
@@ -239,12 +244,12 @@
       "step": "trap_spike"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "book_spark_consumes"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hook_affix\":\"\",\"hook_bonus\":0,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"wren_order\":\"follow\",\"xp\":0}",
       "passed": true,
       "step": "local_save_roundtrip"
     },
@@ -287,6 +292,76 @@
       "detail": "{\"floors\":3,\"seeds\":150}",
       "passed": true,
       "step": "lantern_150_seeds_reach_stairs"
+    },
+    {
+      "detail": "{\"dungeons\":3,\"seeds\":150}",
+      "passed": true,
+      "step": "softlock_150_seeds_each_dungeon"
+    },
+    {
+      "detail": "{\"inv\":[\"dew\",\"book_spark\"],\"storage\":[]}",
+      "passed": true,
+      "step": "town_storage_roundtrip"
+    },
+    {
+      "detail": "{\"status\":\"town\"}",
+      "passed": true,
+      "step": "hearth_token_returns_to_town"
+    },
+    {
+      "detail": "{\"bosses\":{\"1\":true,\"2\":true,\"3\":true},\"hp\":12,\"status\":\"won\",\"turns\":68}",
+      "passed": true,
+      "step": "v1_three_dungeon_clear"
+    },
+    {
+      "detail": "{\"hp\":17,\"pos\":\"(6, 3)\"}",
+      "passed": true,
+      "step": "ranged_enemy_shoots_without_closing"
+    },
+    {
+      "detail": "{\"pos\":\"(5, 2)\"}",
+      "passed": true,
+      "step": "wounded_enemy_flees"
+    },
+    {
+      "detail": "{\"ally\":65.0}",
+      "passed": true,
+      "step": "caller_boosts_allies"
+    },
+    {
+      "detail": "{\"follower\":\"(1, 3)\",\"turns\":0}",
+      "passed": true,
+      "step": "wren_guard_holds_distance"
+    },
+    {
+      "detail": "{\"follower\":\"(2, 4)\",\"msg\":\"Wren darts toward the nut. Eat.\"}",
+      "passed": true,
+      "step": "wren_fetches_nut_when_hungry"
+    },
+    {
+      "detail": "{\"inv\":[\"dew\",\"hearth_token\",\"nut\",\"book_spark\"],\"money\":12}",
+      "passed": true,
+      "step": "town_shop_nut_and_spark"
+    },
+    {
+      "detail": "{\"hook\":10}",
+      "passed": true,
+      "step": "book_mend_repairs"
+    },
+    {
+      "detail": "{\"guard\":0,\"hp\":20}",
+      "passed": true,
+      "step": "book_ward_absorbs"
+    },
+    {
+      "detail": "{\"bonus\":1,\"money\":10}",
+      "passed": true,
+      "step": "forge_upgrade_hook"
+    },
+    {
+      "detail": "{\"bonus\":0,\"order\":\"follow\"}",
+      "passed": true,
+      "step": "save_v2_migrates_to_v3"
     }
   ],
   "tests": [
@@ -323,6 +398,8 @@
             3
           ],
           "hook": 20,
+          "hook_affix": "",
+          "hook_bonus": 0,
           "hp": 20,
           "inventory": [
             "dew",
@@ -345,6 +422,7 @@
           "status": "playing",
           "theme": "lantern_hollow",
           "turns": 0,
+          "wren_order": "follow",
           "xp": 0
         },
         "before": {
@@ -378,6 +456,8 @@
             3
           ],
           "hook": 20,
+          "hook_affix": "",
+          "hook_bonus": 0,
           "hp": 20,
           "inventory": [
             "dew",
@@ -400,6 +480,7 @@
           "status": "playing",
           "theme": "lantern_hollow",
           "turns": 0,
+          "wren_order": "follow",
           "xp": 0
         },
         "seconds": 10
@@ -439,6 +520,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -461,6 +544,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "move",
@@ -498,6 +582,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -520,6 +606,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "follower",
@@ -557,6 +644,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -579,6 +668,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 3,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "scheduler_before_threshold",
@@ -616,6 +706,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -638,6 +730,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 4,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "scheduler_threshold",
@@ -675,6 +768,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -697,6 +792,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 3,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "scheduler_remainder",
@@ -734,6 +830,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 15,
         "inventory": [
           "book_spark",
@@ -755,6 +853,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "action_weights",
@@ -792,6 +891,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 15,
         "inventory": [
           "book_spark",
@@ -813,6 +914,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "item_effect",
@@ -850,6 +952,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 15,
         "inventory": [
           "book_spark",
@@ -871,6 +975,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "empty_item_rejected",
@@ -908,6 +1013,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -930,6 +1037,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "invalid_actions_free",
@@ -967,6 +1075,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -989,6 +1099,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "wall_collision",
@@ -1026,6 +1137,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1048,6 +1161,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "companion_swap",
@@ -1085,6 +1199,8 @@
           3
         ],
         "hook": 19,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1107,6 +1223,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "act",
@@ -1144,6 +1261,8 @@
           3
         ],
         "hook": 18,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1166,6 +1285,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 2,
+        "wren_order": "follow",
         "xp": 8
       },
       "name": "enemy_defeat",
@@ -1203,6 +1323,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1226,6 +1348,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 2,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "item_pickup",
@@ -1263,6 +1386,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 17,
         "inventory": [
           "dew",
@@ -1285,6 +1410,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "enemy_damage",
@@ -1322,6 +1448,8 @@
           3
         ],
         "hook": 0,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 0,
         "inventory": [],
         "level": 1,
@@ -1340,6 +1468,7 @@
         "status": "lost",
         "theme": "lantern_hollow",
         "turns": 2,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "defeat_terminal",
@@ -1384,6 +1513,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1406,6 +1537,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "restart",
@@ -1439,10 +1571,12 @@
         "energy": 0,
         "floor": 1,
         "follower": [
-          1,
-          3
+          2,
+          4
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 19,
         "inventory": [
           "dew",
@@ -1465,6 +1599,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "energy_starvation",
@@ -1514,6 +1649,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 11,
         "inventory": [
           "dew",
@@ -1536,6 +1673,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "floor_transition",
@@ -1568,6 +1706,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 11,
         "inventory": [
           "dew",
@@ -1590,6 +1730,7 @@
         "status": "town",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "victory_returns_town",
@@ -1627,6 +1768,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1650,6 +1793,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 5,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "deterministic_replay",
@@ -1703,6 +1847,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 2,
         "inventory": [
           "dew",
@@ -1726,6 +1872,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 40,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "enemy_collision",
@@ -1763,6 +1910,8 @@
           3
         ],
         "hook": 19,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1785,6 +1934,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "diagonal_bump_attack",
@@ -1822,6 +1972,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1844,6 +1996,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "diagonal_step_supported",
@@ -1903,6 +2056,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -1925,6 +2080,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "hale_loose_follow",
@@ -1982,6 +2138,8 @@
           4
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -2005,6 +2163,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "identify_at_stove",
@@ -2092,6 +2251,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 11,
         "inventory": [
           "dew",
@@ -2114,9 +2275,17 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "dialogue_does_not_spend_game_actions",
+      "passed": true
+    },
+    {
+      "details": {
+        "paused": false
+      },
+      "name": "pause_help_map_are_free",
       "passed": true
     },
     {
@@ -2138,6 +2307,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -2160,6 +2331,7 @@
         "status": "town",
         "theme": "lantern_hollow",
         "turns": 2,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "complete_playable_loop",
@@ -2184,6 +2356,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -2206,6 +2380,7 @@
         "status": "town",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "town_hub",
@@ -2258,6 +2433,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -2279,6 +2456,7 @@
         "status": "playing",
         "theme": "lantern_hollow",
         "turns": 1,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "book_spark_consumes",
@@ -2303,6 +2481,8 @@
           3
         ],
         "hook": 20,
+        "hook_affix": "",
+        "hook_bonus": 0,
         "hp": 20,
         "inventory": [
           "dew",
@@ -2325,6 +2505,7 @@
         "status": "town",
         "theme": "lantern_hollow",
         "turns": 0,
+        "wren_order": "follow",
         "xp": 0
       },
       "name": "local_save_roundtrip",
@@ -2394,6 +2575,128 @@
         "seeds": 150
       },
       "name": "lantern_150_seeds_reach_stairs",
+      "passed": true
+    },
+    {
+      "details": {
+        "dungeons": 3,
+        "seeds": 150
+      },
+      "name": "softlock_150_seeds_each_dungeon",
+      "passed": true
+    },
+    {
+      "details": {
+        "inv": [
+          "dew",
+          "book_spark"
+        ],
+        "storage": []
+      },
+      "name": "town_storage_roundtrip",
+      "passed": true
+    },
+    {
+      "details": {
+        "status": "town"
+      },
+      "name": "hearth_token_returns_to_town",
+      "passed": true
+    },
+    {
+      "details": {
+        "bosses": {
+          "1": true,
+          "2": true,
+          "3": true
+        },
+        "hp": 12,
+        "status": "won",
+        "turns": 68
+      },
+      "name": "v1_three_dungeon_clear",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 17,
+        "pos": "(6, 3)"
+      },
+      "name": "ranged_enemy_shoots_without_closing",
+      "passed": true
+    },
+    {
+      "details": {
+        "pos": "(5, 2)"
+      },
+      "name": "wounded_enemy_flees",
+      "passed": true
+    },
+    {
+      "details": {
+        "ally": 65.0
+      },
+      "name": "caller_boosts_allies",
+      "passed": true
+    },
+    {
+      "details": {
+        "follower": "(1, 3)",
+        "turns": 0
+      },
+      "name": "wren_guard_holds_distance",
+      "passed": true
+    },
+    {
+      "details": {
+        "follower": "(2, 4)",
+        "msg": "Wren darts toward the nut. Eat."
+      },
+      "name": "wren_fetches_nut_when_hungry",
+      "passed": true
+    },
+    {
+      "details": {
+        "inv": [
+          "dew",
+          "hearth_token",
+          "nut",
+          "book_spark"
+        ],
+        "money": 12
+      },
+      "name": "town_shop_nut_and_spark",
+      "passed": true
+    },
+    {
+      "details": {
+        "hook": 10
+      },
+      "name": "book_mend_repairs",
+      "passed": true
+    },
+    {
+      "details": {
+        "guard": 0,
+        "hp": 20
+      },
+      "name": "book_ward_absorbs",
+      "passed": true
+    },
+    {
+      "details": {
+        "bonus": 1,
+        "money": 10
+      },
+      "name": "forge_upgrade_hook",
+      "passed": true
+    },
+    {
+      "details": {
+        "bonus": 0,
+        "order": "follow"
+      },
+      "name": "save_v2_migrates_to_v3",
       "passed": true
     }
   ],

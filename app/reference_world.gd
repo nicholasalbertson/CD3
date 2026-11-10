@@ -286,6 +286,7 @@ func build_floor(sim) -> void:
 		mat.set_shader_parameter("fog_start", 14.0)
 		mat.set_shader_parameter("fog_end", 32.0)
 	_add_theme_glows(glow)
+	_add_motes(glow)
 	var cave_material: ShaderMaterial = retro_material(wall_material)
 	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
 	cave_material.set_shader_parameter("use_top_texture", true)
@@ -314,6 +315,27 @@ func _add_theme_glows(glow: Color) -> void:
 		light.position = spot
 		light.shadow_enabled = false
 		scenery.add_child(light)
+
+func _add_motes(glow: Color) -> void:
+	for i in range(10):
+		var mote := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.045
+		mesh.height = 0.09
+		mote.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = glow
+		mat.emission_enabled = true
+		mat.emission = glow
+		mat.emission_energy_multiplier = 2.0
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mote.material_override = mat
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var origin := Vector3(1.6 + float(i) * 1.05, 0.7 + float(i % 3) * 0.35, 1.4 + float(i % 4) * 1.3)
+		mote.position = origin
+		scenery.add_child(mote)
+		motes.append({"node": mote, "origin": origin, "phase": float(i) * 0.7})
 
 func _sync_trap_markers(sim) -> void:
 	var cells: Array = sim.known_traps.keys()
@@ -535,8 +557,12 @@ func _trigger_pose(key: String, pose: String, seconds: float) -> void:
 		anim_sets[key]["frame"] = 0.0
 	anim_pose[key] = pose
 	pose_time[key] = seconds
-	if pose == "hit" or pose == "attack":
-		flash_time[key] = 0.14
+	if pose == "hit":
+		flash_time[key] = 0.28
+		pose_time[key] = maxf(seconds, 0.55)
+	elif pose == "attack":
+		flash_time[key] = 0.12
+		pose_time[key] = maxf(seconds, 0.62)
 
 func _apply_dir_frame(key: String, delta: float) -> void:
 	if not anim_sets.has(key) or not artwork.has(key):
@@ -560,11 +586,11 @@ func _apply_dir_frame(key: String, delta: float) -> void:
 	if pose == "idle":
 		rate = 2.2
 	elif pose == "hit":
-		rate = 8.0
+		rate = 7.0
 	elif pose == "faint":
 		rate = 6.0
 	elif pose == "attack":
-		rate = 12.0
+		rate = 8.0
 	anim["frame"] = float(anim["frame"]) + delta * rate
 	var index := int(anim["frame"])
 	if pose == "faint" or pose == "attack" or pose == "hit":
@@ -627,6 +653,9 @@ func _process(delta: float) -> void:
 	if boss_telegraph:
 		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
 	camera.position = focus + CAMERA_OFFSET + camera_extra + shake_off
+	for mote in motes:
+		if is_instance_valid(mote["node"]):
+			mote["node"].position = mote["origin"] + Vector3(sin(clock * 0.6 + float(mote["phase"])) * 0.18, sin(clock * 0.9 + float(mote["phase"])) * 0.12, 0)
 	for i in range(effects.size() - 1, -1, -1):
 		var effect = effects[i]
 		effect.life -= delta

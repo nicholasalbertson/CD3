@@ -16,7 +16,7 @@ const ENEMY_DAMAGE = 3 ## ESTIMATE
 const HOOK_MAX = 20 ## ESTIMATE lantern-hook durability
 const COAT_MAX = 20 ## ESTIMATE travel-coat durability
 const INV_CAP = 12 ## ESTIMATE
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const SAVE_PATH := "user://ashlantern_save.json"
 const LEGACY_SAVE_PATH := "user://cd2_v1_save.json" ## pre-rename saves; loaded once, rewritten on the next save
 const BOSS_KINDS := ["warden", "sentinel", "ashhorn"]
@@ -70,6 +70,10 @@ var inventory: Array = [] ## dew, nut, hook_mat, ???, book_spark, book_chill, he
 var money: int = 50 ## ESTIMATE
 ## V1 production partner is Wren. Hale (loose) and Ivo (close) are debug-only ids.
 var partner_id: String = "wren"
+var wren_order: String = "follow" ## follow | guard | lure. ESTIMATE tactics.
+var hook_bonus: int = 0 ## ESTIMATE forge upgrade, added to strike damage
+var hook_affix: String = "" ## ESTIMATE: bright adds 1 damage
+var coat_guard: int = 0 ## ESTIMATE ward book, absorbs one hit
 var known_traps: Dictionary = {} ## cell -> kind, revealed when the player steps adjacent
 var presented_action: String = "" ## last spent action, for presentation only; not part of the save or snapshot
 
@@ -101,6 +105,10 @@ func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
 	boss_cleared.clear()
 	history.clear()
 	partner_id = "wren"
+	wren_order = "follow"
+	hook_bonus = 0
+	hook_affix = ""
+	coat_guard = 0
 	known_traps.clear()
 	presented_action = ""
 	if begin_in_town:
@@ -278,17 +286,24 @@ func generate_floor() -> void:
 	if floor_number >= 2:
 		var second := Vector2i(9, 3)
 		if second != player and second != follower and not is_wall(second):
-			enemies.append(_make_enemy(second, "shardling", 1.5, true))
+			var shard := _make_enemy(second, "shardling", 1.5, true)
+			if floor_number >= 3:
+				shard["role"] = "flee"
+			enemies.append(shard)
 	if floor_number >= 3 and dungeon_id >= 2:
 		var bomb_pos := Vector2i(6, 5)
 		walls.erase(bomb_pos)
 		if enemy_at(bomb_pos) < 0:
-			enemies.append(_make_enemy(bomb_pos, "bramble", 0.8, false))
+			var pod := _make_enemy(bomb_pos, "bramble", 0.8, false)
+			pod["role"] = "ranged"
+			enemies.append(pod)
 	if floor_number >= 4:
 		var ton_pos := Vector2i(8, 5)
 		walls.erase(ton_pos)
 		if enemy_at(ton_pos) < 0:
-			enemies.append(_make_enemy(ton_pos, "mite", 1.1, true))
+			var mite := _make_enemy(ton_pos, "mite", 1.1, true)
+			mite["role"] = "caller"
+			enemies.append(mite)
 	# Boss on final floor of the dungeon.
 	if floor_number >= max_floors:
 		var meta := dungeon_meta()
@@ -364,7 +379,24 @@ func is_step(dir: Vector2i) -> bool:
 	return maxi(absi(dir.x), absi(dir.y)) == 1
 
 func partner_follow_step(previous: Vector2i) -> void:
-	# ESTIMATE partner AI. Hale lags. Wren and Ivo step into the tile Pell just left.
+	# ESTIMATE partner AI. Hale lags. Wren fetches a nut when hunger is loud.
+	if partner_id == "wren" and wren_order == "follow" and energy < 25 and nut.x >= 0:
+		var fetch: Vector2i = _step_toward(follower, nut, [player])
+		if fetch != follower and enemy_at(fetch) < 0:
+			follower = fetch
+			note("Wren darts toward the nut. Eat.")
+		return
+	if partner_id == "wren" and wren_order == "guard" and distance(follower, player) <= 2:
+		return
+	if partner_id == "wren" and wren_order == "lure":
+		var quarry: Dictionary = primary_enemy()
+		if not quarry.is_empty() and distance(follower, quarry.pos) <= 2:
+			return
+		if not quarry.is_empty():
+			var lure: Vector2i = _step_toward(follower, quarry.pos, [player])
+			if lure != follower and enemy_at(lure) < 0:
+				follower = lure
+			return
 	if partner_id == "hale":
 		if distance(follower, player) <= 2:
 			return
@@ -480,6 +512,10 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"level": level,
 		"boss_cleared": boss_cleared.duplicate(),
 		"partner": partner_id,
+		"wren_order": wren_order,
+		"hook_bonus": hook_bonus,
+		"hook_affix": hook_affix,
+		"coat_guard": coat_guard,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -680,21 +716,33 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	coat_durability = int(data.get("coat", data.get("saddle", COAT_MAX)))
 	xp = int(data.get("xp", 0))
 	level = int(data.get("level", 1))
-	boss_cleared = data.get("boss_cleared", {})
-	if typeof(boss_cleared) != TYPE_DICTIONARY:
-		boss_cleared = {}
+	boss_cleared = {}
+	var raw_bosses = data.get("boss_cleared", {})
+	if typeof(raw_bosses) == TYPE_DICTIONARY:
+		for boss_key in raw_bosses.keys():
+			boss_cleared[int(boss_key)] = bool(raw_bosses[boss_key])
 	partner_id = _migrate_partner(str(data.get("partner", "wren")))
+	wren_order = str(data.get("wren_order", "follow"))
+	if wren_order not in ["follow", "guard", "lure"]:
+		wren_order = "follow"
+	hook_bonus = int(data.get("hook_bonus", 0))
+	hook_affix = str(data.get("hook_affix", ""))
+	coat_guard = int(data.get("coat_guard", 0))
+	var loaded_status := status
 	if status == "playing" and dungeon_id >= 1:
 		max_floors = int(dungeon_meta().floors)
 		generate_floor()
 	else:
 		go_town()
+		if loaded_status == "won":
+			status = "won"
 	note("Save loaded.")
 	return true
 
 func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
-	# Town hub actions (V1).
-	if status == "town":
+	# Town hub actions (V1). A finished run stays in the hub with status won.
+	var in_hub := status == "town" or status == "won"
+	if in_hub:
 		if action == "enter_1":
 			return enter_dungeon(1)
 		if action == "enter_2":
@@ -702,20 +750,63 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		if action == "enter_3":
 			return enter_dungeon(3)
 		if action == "store_item" or action == "take_item":
-			# Fall through to shared handlers below by temporarily allowing.
 			pass
 		elif action == "save":
 			return save_game()
 		elif action == "load":
 			return load_game()
-		elif action not in ["store_item", "take_item", "cycle_partner"]:
-			note("In town: press 1–3 to enter a dungeon.")
+		elif action == "rest":
+			hp = MAX_HP
+			energy = 100
+			hook_durability = HOOK_MAX
+			coat_durability = COAT_MAX
+			note("You rest in Pip's Rest. Hale mends your gear. ESTIMATE.")
+			return true
+		elif action == "buy_nut":
+			if money < 10:
+				note("A nut costs 10.")
+				return false
+			if inventory.size() >= INV_CAP:
+				note("Inventory full.")
+				return false
+			money -= 10
+			inventory.append("nut")
+			note("Bought a nut for 10. ESTIMATE price.")
+			return true
+		elif action == "buy_spark":
+			if inventory.has("book_spark"):
+				note("You already carry a spark book.")
+				return false
+			if money < 28 or inventory.size() >= INV_CAP:
+				note("A spark book costs 28, and you need room.")
+				return false
+			money -= 28
+			inventory.append("book_spark")
+			note("Bought a spark book for 28. ESTIMATE price.")
+			return true
+		elif action == "buy_dew":
+			if money < 12:
+				note("A dew bottle costs 12.")
+				return false
+			money -= 12
+			bottles += 1
+			if inventory.size() < INV_CAP:
+				inventory.append("dew")
+			note("Bought a dew bottle for 12. ESTIMATE price.")
+			return true
+		elif action not in ["store_item", "take_item", "cycle_partner", "rest", "buy_dew", "buy_nut", "buy_spark"]:
+			note("Pip's Rest. 1–3 enter a dungeon. Chest, save, and Wren are here.")
 			return false
-	if status != "playing" and status != "town":
+	if status != "playing" and not in_hub:
 		return false
-	if status == "town" and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load"]:
+	if in_hub and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load", "rest", "buy_dew", "buy_nut", "buy_spark"]:
 		return false
 	_pull_legacy()
+	if action == "order_follow" or action == "order_guard" or action == "order_lure":
+		wren_order = action.trim_prefix("order_")
+		note("Wren takes the %s order." % wren_order)
+		_push_legacy()
+		return false
 	if action == "face":
 		if is_step(direction):
 			facing = direction
@@ -768,7 +859,9 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	elif action == "attack":
 		var hit := enemy_at(player + facing)
 		if hit >= 0 and hook_durability > 0:
-			var dmg := PLAYER_DAMAGE
+			var dmg := PLAYER_DAMAGE + hook_bonus
+			if hook_affix == "bright":
+				dmg += 1
 			enemies[hit]["hp"] = maxi(0, int(enemies[hit]["hp"]) - dmg)
 			hook_durability = maxi(0, hook_durability - 1)
 			if int(enemies[hit]["hp"]) <= 0:
@@ -817,6 +910,16 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			inventory.erase("???")
 			inventory.append("hook_mat")
 			note("Identified: hook stock.")
+		elif inventory.has("affix_bright"):
+			inventory.erase("affix_bright")
+			hook_affix = "bright"
+			note("The hook takes a bright affix. ESTIMATE.")
+		elif inventory.has("hook_mat") and money >= 10 and hook_bonus < 2:
+			inventory.erase("hook_mat")
+			money -= 10
+			hook_bonus += 1
+			hook_durability = HOOK_MAX
+			note("Hale's method upgrades the hook. ESTIMATE.")
 		elif inventory.has("hook_mat"):
 			inventory.erase("hook_mat")
 			hook_durability = HOOK_MAX
@@ -870,6 +973,22 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			if int(enemies[i]["hp"]) > 0 and chebyshev(enemies[i]["pos"], player) <= 2:
 				enemies[i]["hp"] = maxi(0, int(enemies[i]["hp"]) - 8)
 		note("Spark book scorches nearby foes! ESTIMATE.")
+	elif action == "book_mend":
+		if not inventory.has("book_mend"):
+			note("No mend book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_mend")
+		hook_durability = mini(HOOK_MAX, hook_durability + 8)
+		note("Mend book repairs the hook (+8). ESTIMATE.")
+	elif action == "book_ward":
+		if not inventory.has("book_ward"):
+			note("No ward book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_ward")
+		coat_guard += 1
+		note("Ward book waits on the next blow. ESTIMATE.")
 	elif action == "book_chill":
 		if not inventory.has("book_chill"):
 			note("No chill book.")
@@ -995,16 +1114,27 @@ func advance_enemies(base_amount: float) -> void:
 		while float(enemies[i]["atb"]) >= float(ATB_LIMIT) and hp > 0 and int(enemies[i]["hp"]) > 0:
 			enemies[i]["atb"] = float(enemies[i]["atb"]) - float(ATB_LIMIT)
 			enemy_actions += 1
-			if chebyshev(enemies[i]["pos"], player) <= 1:
+			var gap := chebyshev(enemies[i]["pos"], player)
+			var role := str(enemies[i].get("role", "chase"))
+			if role == "caller" and not bool(enemies[i].get("called", false)) and gap <= 5:
+				enemies[i]["called"] = true
+				for j in range(enemies.size()):
+					if j != i and int(enemies[j]["hp"]) > 0:
+						enemies[j]["atb"] = minf(float(ATB_LIMIT), float(enemies[j]["atb"]) + 40.0)
+				note("A foe calls for help.")
+			if role == "ranged" and gap > 1 and gap <= 4:
 				enemies[i]["state"] = "attack"
-				var dmg2 := ENEMY_DAMAGE
-				if coat_durability > 0:
-					coat_durability = maxi(0, coat_durability - 1)
-				hp = maxi(0, hp - dmg2)
-				note("Foe lashes out: %d damage." % dmg2)
+				_hurt_player(ENEMY_DAMAGE, "A shot finds you for %d.")
+			elif role == "flee" and int(enemies[i]["hp"]) <= 6:
+				enemies[i]["state"] = "flee"
+				var away := _step_away(enemies[i]["pos"])
+				if away != enemies[i]["pos"]:
+					enemies[i]["pos"] = away
+			elif gap <= 1:
+				enemies[i]["state"] = "attack"
+				_hurt_player(ENEMY_DAMAGE, "Foe lashes out: %d damage.")
 			else:
 				enemies[i]["state"] = "chase"
-				# Do not block the player cell — BFS must reach it to recover the first step.
 				var blocked: Array = [follower]
 				for j in range(enemies.size()):
 					if j != i and int(enemies[j]["hp"]) > 0:
@@ -1013,6 +1143,32 @@ func advance_enemies(base_amount: float) -> void:
 				if nxt != enemies[i]["pos"]:
 					enemies[i]["pos"] = nxt
 	_push_legacy()
+
+func _hurt_player(amount: int, text: String) -> void:
+	if coat_guard > 0:
+		coat_guard -= 1
+		note("The ward turns the blow.")
+		return
+	var dealt := amount
+	if coat_durability > 0:
+		coat_durability = maxi(0, coat_durability - 1)
+	else:
+		dealt += 1
+	hp = maxi(0, hp - dealt)
+	note(text % dealt)
+
+func _step_away(from: Vector2i) -> Vector2i:
+	var best := from
+	var best_d := distance(from, player)
+	for d in STEP_DIRS:
+		var n: Vector2i = from + d
+		if is_wall(n) or enemy_at(n) >= 0 or n == follower or n == player:
+			continue
+		var dd := distance(n, player)
+		if dd > best_d:
+			best_d = dd
+			best = n
+	return best
 
 func advance_enemy(amount: int) -> void:
 	# Legacy name used by older call sites.
@@ -1072,8 +1228,8 @@ func snapshot() -> Dictionary:
 		"player": [player.x, player.y], "follower": [follower.x, follower.y],
 		"enemy": [enemy.x, enemy.y], "enemy_hp": enemy_hp, "atb": enemy_atb,
 		"enemy_actions": enemy_actions, "turns": turns, "status": status,
-		"enemies": enemy_list, "partner": partner_id,
-		"hook": hook_durability, "coat": coat_durability,
+		"enemies": enemy_list, "partner": partner_id, "wren_order": wren_order,
+		"hook": hook_durability, "coat": coat_durability, "hook_bonus": hook_bonus, "hook_affix": hook_affix,
 		"money": money, "inventory": inventory.duplicate(),
 		"theme": theme_id(), "xp": xp, "level": level,
 		"nut": [nut.x, nut.y],

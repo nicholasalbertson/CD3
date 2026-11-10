@@ -286,14 +286,14 @@ def frames_from(base: Img, clip: str) -> list[Img]:
     if clip == "walk":
         return [base, shift(base, 0, -3), shift(base, 2, -1), shift(base, -2, -4)]
     if clip == "attack":
-        return [base, shift(base, 6, -2), shift(base, 12, 0), shift(base, 4, 2)]
+        return [base, shift(base, 3, -1), shift(base, 6, -2), shift(base, 10, -1), shift(base, 12, 0), shift(base, 6, 1)]
     if clip == "hit":
-        flashed = shift(base, -6, 0)
+        flashed = shift(base, -8, 1)
         for y in range(0, flashed.h, 3):
             for x in range(0, flashed.w, 4):
                 if flashed.get(x, y)[3]:
                     flashed.set(x, y, (255, 236, 214, 255))
-        return [shift(base, -4, 0), flashed]
+        return [shift(base, -2, 0), shift(base, -5, 0), shift(base, -8, 1), flashed]
     return [shift(base, 0, drop) for drop in (4, 10, 18, 26)]
 
 

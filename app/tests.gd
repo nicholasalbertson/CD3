@@ -11,6 +11,83 @@ func fresh(seed_value: int = 42):
 	s.start(seed_value)
 	return s
 
+func _toward(s, goal: Vector2i) -> Vector2i:
+	var origin: Vector2i = s.player
+	if origin == goal:
+		return Vector2i.ZERO
+	var queue: Array[Vector2i] = [origin]
+	var parent := {origin: origin}
+	var index := 0
+	while index < queue.size():
+		var current: Vector2i = queue[index]
+		index += 1
+		var arrived: bool = current == goal or (current != origin and s.chebyshev(current, goal) <= 1 and s.enemy_at(goal) >= 0)
+		if arrived and current != origin:
+			var step: Vector2i = current
+			while parent[step] != origin:
+				step = parent[step]
+			return step - origin
+		for d in Simulation.STEP_DIRS:
+			var nxt: Vector2i = current + d
+			if parent.has(nxt) or s.is_wall(nxt) or s.enemy_at(nxt) >= 0 or nxt == s.follower:
+				continue
+			parent[nxt] = current
+			queue.append(nxt)
+	return Vector2i.ZERO
+
+func _clear_dungeon(s, dungeon: int) -> bool:
+	var entered: bool = s.act("enter_%d" % dungeon)
+	if not entered:
+		return false
+	if dungeon == 1:
+		s.hook_durability = 4
+	var guard := 0
+	while s.status == "playing" and guard < 900:
+		guard += 1
+		if int(s.hp) <= 10 and (int(s.bottles) > 0 or s.inventory.has("dew") or s.inventory.has("nut")):
+			s.act("heal")
+			continue
+		if int(s.hook_durability) < 6 and s.player != s.stove:
+			var to_stove: Vector2i = _toward(s, s.stove)
+			if to_stove != Vector2i.ZERO:
+				s.act("move", to_stove)
+				continue
+		if s.player == s.stove and int(s.hook_durability) < Simulation.HOOK_MAX and int(s.bottles) > 0:
+			s.act("forge")
+			continue
+		if s.item.x >= 0 and int(s.bottles) < 2:
+			var to_item: Vector2i = _toward(s, s.item)
+			if to_item != Vector2i.ZERO:
+				s.act("move", to_item)
+				continue
+		if s.nut.x >= 0 and int(s.energy) < 70:
+			var to_nut: Vector2i = _toward(s, s.nut)
+			if to_nut != Vector2i.ZERO:
+				s.act("move", to_nut)
+				continue
+		if s.floor_number >= s.max_floors and s.enemy_alive():
+			var boss: Dictionary = s.primary_enemy()
+			var boss_pos: Vector2i = boss.pos
+			if s.chebyshev(s.player, boss_pos) <= 1:
+				s.facing = boss_pos - s.player
+				s.act("attack")
+			else:
+				var to_boss: Vector2i = _toward(s, boss_pos)
+				if to_boss == Vector2i.ZERO:
+					s.act("wait")
+				else:
+					s.act("move", to_boss)
+			continue
+		if s.player == s.stairs:
+			s.act("stairs")
+			continue
+		var to_stairs: Vector2i = _toward(s, s.stairs)
+		if to_stairs == Vector2i.ZERO:
+			s.act("wait")
+		else:
+			s.act("move", to_stairs)
+	return s.status != "playing" and bool(s.boss_cleared.get(dungeon, false)) and int(s.hp) > 0
+
 func run(output: String, host: Node = null) -> bool:
 	results.clear()
 	var s = fresh()
@@ -224,6 +301,15 @@ func run(output: String, host: Node = null) -> bool:
 		check("dialogue_keeps_sharp_parent_viewport", host.dialogue_root.visible and host.dialogue_root.get_viewport() == host.hud.get_viewport(), {"visible": host.dialogue_root.visible})
 		host.toggle_dialogue()
 		check("dialogue_does_not_spend_game_actions", before_dialogue == host.sim.snapshot(), host.sim.snapshot())
+		var before_ui: Dictionary = host.sim.snapshot()
+		host.map_open = true
+		host.refresh()
+		host.toggle_pause()
+		host.toggle_dialogue()
+		host.toggle_pause()
+		host.map_open = false
+		host.refresh()
+		check("pause_help_map_are_free", before_ui == host.sim.snapshot() and not host.paused, {"paused": host.paused})
 	s = fresh()
 	# Playable loop: stair-warp dungeon 1 with boss force-clear → town.
 	s.act("move", Vector2i.RIGHT)
@@ -335,6 +421,136 @@ func run(output: String, host: Node = null) -> bool:
 						stair_queue.append(stair_next)
 			lantern_connected = lantern_connected and stair_visited.has(s.stairs)
 	check("lantern_150_seeds_reach_stairs", lantern_connected, {"seeds": 150, "floors": 3})
+	var soft_ok := true
+	var soft_fail := {}
+	for dungeon_id in [1, 2, 3]:
+		for seed_id in range(150):
+			var probe = fresh(seed_id)
+			probe.dungeon_id = dungeon_id
+			probe.max_floors = int(probe.dungeon_meta().floors)
+			for floor_id in range(1, probe.max_floors + 1):
+				probe.floor_number = floor_id
+				probe.generate_floor()
+				var open_start: bool = not probe.is_wall(probe.player) and not probe.is_wall(probe.stairs)
+				var reach: Dictionary = {probe.player: true}
+				var rq: Array[Vector2i] = [probe.player]
+				var ri := 0
+				while ri < rq.size():
+					var rc: Vector2i = rq[ri]
+					ri += 1
+					for rd in Simulation.STEP_DIRS:
+						var rn: Vector2i = rc + rd
+						if not probe.is_wall(rn) and not reach.has(rn):
+							reach[rn] = true
+							rq.append(rn)
+				var boss_ok: bool = true
+				if floor_id == probe.max_floors:
+					boss_ok = probe.enemies.size() == 1 and str(probe.enemies[0].state) == "boss" and int(probe.enemies[0].hp) > 0
+				if not (open_start and reach.has(probe.stairs) and reach.has(probe.stove) and boss_ok):
+					soft_ok = false
+					soft_fail = {"dungeon": dungeon_id, "seed": seed_id, "floor": floor_id}
+					break
+			if not soft_ok:
+				break
+		if not soft_ok:
+			break
+	check("softlock_150_seeds_each_dungeon", soft_ok, soft_fail if not soft_ok else {"seeds": 150, "dungeons": 3})
+	s = fresh()
+	s.go_town()
+	s.act("store_item")
+	var stored: bool = s.storage.size() == 1 and s.inventory.size() == 2
+	s.act("take_item")
+	check("town_storage_roundtrip", stored and s.storage.is_empty() and s.inventory.size() == 3, {"storage": s.storage, "inv": s.inventory})
+	s.act("enter_1")
+	s.act("hearth_token")
+	check("hearth_token_returns_to_town", s.status == "town" and not s.boss_cleared.get(1, false), {"status": s.status})
+	s = fresh()
+	s.go_town()
+	var cleared_all := true
+	for dungeon_id in [1, 2, 3]:
+		if s.status == "won":
+			s.status = "town"
+		s.act("rest")
+		var bought := 0
+		while int(s.bottles) < 4 and int(s.money) >= 12 and bought < 4:
+			s.act("buy_dew")
+			bought += 1
+		cleared_all = cleared_all and _clear_dungeon(s, dungeon_id)
+		if dungeon_id == 1 and cleared_all:
+			s.act("save")
+			var saved_money: int = int(s.money)
+			s.money = 1
+			s.boss_cleared = {}
+			s.act("load")
+			cleared_all = cleared_all and int(s.money) == saved_money and bool(s.boss_cleared.get(1, false))
+	check("v1_three_dungeon_clear", cleared_all and s.status == "won" and bool(s.boss_cleared.get(1, false)) and bool(s.boss_cleared.get(2, false)) and bool(s.boss_cleared.get(3, false)), {"status": s.status, "bosses": s.boss_cleared, "hp": s.hp, "turns": s.turns})
+	s = fresh()
+	s.enemies[0]["role"] = "ranged"
+	s.enemies[0]["pos"] = Vector2i(6, 3)
+	s.enemies[0]["atb"] = 80
+	s._push_legacy()
+	var ranged_pos: Vector2i = s.enemies[0].pos
+	s.act("wait")
+	check("ranged_enemy_shoots_without_closing", int(s.hp) < 20 and s.enemies[0].pos == ranged_pos, {"hp": s.hp, "pos": s.enemies[0].pos})
+	s = fresh()
+	s.enemies[0]["role"] = "flee"
+	s.enemies[0]["hp"] = 4
+	s.enemies[0]["pos"] = Vector2i(4, 3)
+	s.enemies[0]["atb"] = 90
+	s._push_legacy()
+	s.act("wait")
+	check("wounded_enemy_flees", int(s.enemies[0].pos.x) > 4, {"pos": s.enemies[0].pos})
+	s = fresh()
+	s.enemies[0]["pos"] = Vector2i(8, 3)
+	s.enemies.append(s._make_enemy(Vector2i(5, 3), "mite", 1.0))
+	s.enemies[1]["role"] = "caller"
+	s.enemies[1]["atb"] = 90
+	s.enemies[0]["atb"] = 0
+	s.act("wait")
+	check("caller_boosts_allies", float(s.enemies[0].atb) >= 40.0 and bool(s.enemies[1].get("called", false)), {"ally": s.enemies[0].atb})
+	s = fresh()
+	s.act("order_guard")
+	var guard_turns: int = int(s.turns)
+	s.act("move", Vector2i.RIGHT)
+	check("wren_guard_holds_distance", s.wren_order == "guard" and guard_turns == 0 and s.follower == Vector2i(1, 3), {"follower": s.follower, "turns": guard_turns})
+	s = fresh()
+	s.energy = 20
+	s.nut = Vector2i(2, 4)
+	s.walls.erase(Vector2i(2, 4))
+	s.act("wait")
+	check("wren_fetches_nut_when_hungry", s.follower == Vector2i(2, 4), {"follower": s.follower, "msg": s.message})
+	s = fresh()
+	s.go_town()
+	s.inventory.erase("book_spark")
+	s.act("buy_nut")
+	s.act("buy_spark")
+	check("town_shop_nut_and_spark", s.inventory.has("nut") and s.inventory.has("book_spark") and int(s.money) == 12, {"money": s.money, "inv": s.inventory})
+	s = fresh()
+	s.inventory.append("book_mend")
+	s.hook_durability = 2
+	s.act("book_mend")
+	check("book_mend_repairs", int(s.hook_durability) == 10, {"hook": s.hook_durability})
+	s = fresh()
+	s.inventory.append("book_ward")
+	s.act("book_ward")
+	s.enemies[0]["pos"] = Vector2i(3, 3)
+	s.enemies[0]["atb"] = 90
+	s._push_legacy()
+	s.act("wait")
+	check("book_ward_absorbs", int(s.hp) == 20 and int(s.coat_guard) == 0, {"hp": s.hp, "guard": s.coat_guard})
+	s = fresh()
+	s.player = s.stove
+	s.inventory.append("hook_mat")
+	s.money = 20
+	s.act("forge")
+	check("forge_upgrade_hook", int(s.hook_bonus) == 1 and int(s.money) == 10, {"bonus": s.hook_bonus, "money": s.money})
+	var legacy_v2 := {"version": 2, "seed": 7, "status": "town", "dungeon_id": 0, "hp": 12, "energy": 40, "bottles": 1, "money": 15, "inventory": [], "storage": [], "hook": 9, "coat": 8, "partner": "wren", "boss_cleared": {}}
+	var v2f := FileAccess.open("user://ash_v2_save.json", FileAccess.WRITE)
+	v2f.store_string(JSON.stringify(legacy_v2))
+	v2f.close()
+	s = fresh()
+	var v2_ok: bool = s.load_game("user://ash_v2_save.json")
+	check("save_v2_migrates_to_v3", v2_ok and s.wren_order == "follow" and int(s.hook_bonus) == 0 and int(s.hook_durability) == 9 and int(s.hp) == 12, {"order": s.wren_order, "bonus": s.hook_bonus})
 	var all_ok = true
 	for result in results:
 		all_ok = all_ok and result.passed
