@@ -58,6 +58,32 @@ Judged only as a feel target. Nothing from that game was copied.
 
 Next work, biggest gap first: combat feedback and room readability without redrawing sprites. Then a thicker item and partner loop. Music after that.
 
+## Combat, items, and music pass (2026-11-10)
+
+Hits now stop longer as the damage grows, shake with the blow, nudge the foe back, squash and lunge the existing sprite, flash it, and throw sparks. A killing blow bursts. Callouts say HIT, CRIT, COMBO, MISS, or DOWN. The hit sound is layered with a spark. Sprites keep a darker contact shadow, a rim sampled from their own alpha, a warm tint when a torch is near, and a small idle bob. None of the sprite sheets were redrawn.
+
+A sealed bundle identifies at the stove into lamp oil or a Wren charm. Oil steadies hunger. The charm teaches Wren the shared strike. Order sync, from level 2, adds her weight when she is beside you. That bonus is ESTIMATE and off unless you ask for it, so the old strike numbers stay put.
+
+Area songs and boss beds are two sections long, about twelve seconds, still synthesized here.
+
+Native full quality **31.2 FPS** at height 360. Balance stayed 12/12 (Ember mean EN 78). Shots: `app/artifacts/vis7-combat.png`.
+
+### Gap list after this pass
+
+| Area | Where it stands | Gap |
+| --- | --- | --- |
+| Cohesive art | Rim, contact shadow, and torch tint help the sprites sit. | Sprites and rooms are still two styles. Rooms are still blocky. |
+| Combat juice | Stop, shake, lunge, squash, sparks, callouts, layered hit. | Recovery and magic still feel lighter than a finished crawler. |
+| Grid feel | Steps tween. The lunge sells the attack. | A step does not yet have the snap of a dedicated grid game. |
+| Monsters | Roles exist. Death bursts. | Still not a roster of readable, different creatures. |
+| Items and forge | Identify, oil, charm, hook upgrade. | The forge is a short menu, not a crafting game. |
+| Partner | Sync combo, cover, mark, plus the older orders. | One combo. Little back-and-forth in a long fight. |
+| Floor events | Echo, well, kiln, lore, shrine, house, secret. | Many floors still have only one of these. |
+| Hub | Dialogue tracks clears. Rest and shop work. | The town layout does not grow. |
+| Music | A/B loops and boss beds. | Still short synthesized beds, not themes you would hum. |
+
+Next work: monster readability and a deeper forge, still without redrawing sprites. Music stays thin until those two move.
+
 ## Later areas (same day)
 
 Ember Sanctuary, prepared 4-seed sweep: **3/4** clears, mean EN **46** on the clears (Lantern 4/4 mean 50, Crystal 4/4 mean 27). One Ember seed still dies. ESTIMATE: Ember steps give a heat-break of +22 energy, and Ember blows are 1 lighter.

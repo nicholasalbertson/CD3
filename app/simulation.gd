@@ -76,6 +76,8 @@ var hook_affix: String = "" ## ESTIMATE: bright adds 1 damage
 var coat_guard: int = 0 ## ESTIMATE ward book, absorbs one hit
 var known_traps: Dictionary = {} ## cell -> kind, revealed when the player steps adjacent
 var presented_action: String = "" ## last spent action, for presentation only; not part of the save or snapshot
+var last_callout: String = "" ## hit, crit, miss, combo. Presentation only.
+var last_damage: int = 0
 ## Status turns. ESTIMATE durations. 0 means clear.
 var poison: int = 0
 var sleep_turns: int = 0
@@ -795,7 +797,7 @@ func load_game(path: String = SAVE_PATH) -> bool:
 			boss_cleared[int(boss_key)] = bool(raw_bosses[boss_key])
 	partner_id = _migrate_partner(str(data.get("partner", "wren")))
 	wren_order = str(data.get("wren_order", "follow"))
-	if wren_order not in ["follow", "guard", "lure", "stay"]:
+	if wren_order not in ["follow", "guard", "lure", "stay", "sync", "cover"]:
 		wren_order = "follow"
 	hook_bonus = int(data.get("hook_bonus", 0))
 	hook_affix = str(data.get("hook_affix", ""))
@@ -1037,6 +1039,15 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		note("Wren braces. She will shoulder %d blow%s." % [wren_cover, "" if wren_cover == 1 else "s"])
 		_push_legacy()
 		return false
+	if action == "order_sync":
+		if wren_level < 2:
+			note("Wren is not ready to strike with you.")
+			_push_legacy()
+			return false
+		wren_order = "sync"
+		note("Wren matches your step. The next blow is shared.")
+		_push_legacy()
+		return false
 	if action == "order_mark":
 		if wren_level < 3:
 			note("Wren cannot mark a floor yet.")
@@ -1102,6 +1113,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		elif room_tags.get(player, "") == "echo":
 			room_tags[player] = "corridor"
 			hook_durability = mini(HOOK_MAX, hook_durability + 6) ## ESTIMATE
+			if inventory.size() < INV_CAP and posmod(run_seed + player.x, 2) == 0:
+				inventory.append("sealed_bundle")
 			note("An echo chamber answers the lantern. The hook steadies (+6). ESTIMATE.")
 		elif room_tags.get(player, "") == "well":
 			room_tags[player] = "corridor"
@@ -1128,6 +1141,11 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			var dmg := PLAYER_DAMAGE + hook_bonus
 			if hook_affix == "bright":
 				dmg += 1
+			var synced := wren_order == "sync" and wren_level >= 2 and chebyshev(follower, player) <= 1
+			if synced:
+				dmg += mini(2, wren_level) ## ESTIMATE: Wren adds her weight when she is in step
+			last_damage = dmg
+			last_callout = "COMBO" if synced else ("CRIT" if dmg >= 8 else "HIT")
 			var before_hp := int(enemies[hit]["hp"])
 			enemies[hit]["hp"] = maxi(0, before_hp - dmg)
 			hook_durability = maxi(0, hook_durability - 1)
@@ -1166,7 +1184,17 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			_push_legacy()
 			return false
 		else:
+			last_callout = "MISS"
+			last_damage = 0
 			note("Your strike meets empty air.")
+	elif action == "use_oil":
+		if not inventory.has("lamp_oil"):
+			note("No lamp oil.")
+			_push_legacy()
+			return false
+		inventory.erase("lamp_oil")
+		energy = mini(100, energy + 15) ## ESTIMATE
+		note("Lamp oil steadies the hunger (+15 EN). ESTIMATE.")
 	elif action == "heal":
 		if (bottles <= 0 and inventory.count("dew") + inventory.count("nut") == 0) or hp == MAX_HP:
 			note("No healing needed." if hp == MAX_HP else "No dew or nuts left.")
@@ -1193,6 +1221,15 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			inventory.erase("???")
 			inventory.append("hook_mat")
 			note("Identified: hook stock.")
+		elif inventory.has("sealed_bundle"):
+			inventory.erase("sealed_bundle")
+			var found := "lamp_oil" if posmod(run_seed + floor_number, 2) == 0 else "wren_charm"
+			inventory.append(found)
+			note("Identified: %s. ESTIMATE." % found)
+		elif inventory.has("wren_charm"):
+			inventory.erase("wren_charm")
+			wren_level = maxi(wren_level, 2)
+			note("The charm teaches Wren to strike with you. ESTIMATE.")
 		elif inventory.has("affix_bright"):
 			inventory.erase("affix_bright")
 			hook_affix = "bright"

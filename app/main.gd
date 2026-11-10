@@ -1007,6 +1007,7 @@ func _sync_cues() -> void:
 		_play_sfx("sfx_hurt")
 	elif action == "attack":
 		_play_sfx("sfx_hit")
+		_play_sfx("sfx_hit_spark")
 	elif action == "move":
 		_play_sfx("sfx_step")
 	if sim.message != prev_message:

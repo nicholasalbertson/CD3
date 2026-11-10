@@ -290,7 +290,7 @@ func shadow(parent: Node3D, radius: float) -> void:
 	mesh.size = Vector2(radius, radius)
 	if shadow_material == null:
 		var shader = Shader.new()
-		shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never; void fragment(){float r=length(UV-vec2(0.5))*2.0; ALBEDO=vec3(0.015,0.012,0.02); ALPHA=smoothstep(1.05,0.2,r)*0.4;}"
+		shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never; void fragment(){float r=length(UV-vec2(0.5))*2.0; ALBEDO=vec3(0.02,0.015,0.03); ALPHA=smoothstep(1.05,0.15,r)*0.62;}"
 		shadow_material = ShaderMaterial.new()
 		shadow_material.shader = shader
 	var node = instance(parent, mesh, Vector3(0, 0.018, 0), shadow_material)

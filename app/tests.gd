@@ -750,6 +750,25 @@ func run(output: String, host: Node = null) -> bool:
 	s.boss_cleared[1] = true
 	s.act("talk_smith")
 	check("smith_line_changes_after_a_clear", "One depth" in s.message, {"msg": s.message})
+	s = fresh()
+	s.wren_level = 2
+	s.act("order_sync")
+	s.enemy = Vector2i(3, 3)
+	s.enemies[0]["pos"] = Vector2i(3, 3)
+	s._push_legacy()
+	s.act("attack")
+	check("wren_sync_adds_damage", s.wren_order == "sync" and s.enemy_hp == 12 - (6 + 2) and s.last_callout == "COMBO", {"hp": s.enemy_hp, "call": s.last_callout})
+	s = fresh()
+	s.inventory.append("sealed_bundle")
+	s.player = s.stove
+	s.act("forge")
+	var identified: bool = s.inventory.has("lamp_oil") or s.inventory.has("wren_charm")
+	check("sealed_bundle_identifies_at_the_stove", identified and not s.inventory.has("sealed_bundle"), {"inv": s.inventory, "msg": s.message})
+	s = fresh()
+	s.inventory.append("lamp_oil")
+	s.energy = 40
+	s.act("use_oil")
+	check("lamp_oil_steadies_hunger", not s.inventory.has("lamp_oil") and int(s.energy) >= 54, {"en": s.energy})
 	var edge := {"version": 4, "status": "playing", "dungeon_id": 1, "floor": 1, "seed": 42, "hp": 9, "player": [-4, 99], "inventory": [], "storage": []}
 	var edge_file := FileAccess.open("user://edge_save.json", FileAccess.WRITE)
 	edge_file.store_string(JSON.stringify(edge))

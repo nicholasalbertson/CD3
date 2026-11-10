@@ -32,6 +32,9 @@ var camera_extra: Vector3 = Vector3.ZERO
 var hit_stop: float = 0.0
 var knock_time: float = 0.0
 var knock_dir: Vector3 = Vector3.ZERO
+var foe_knock_time: float = 0.0
+var foe_knock_dir: Vector3 = Vector3.ZERO
+var lunge: float = 0.0
 var land_squash: float = 0.0
 var was_moving: float = 0.0
 var dissolve: float = 0.0
@@ -134,6 +137,8 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	mat.set_shader_parameter("fog_start", 1000.0)
 	mat.set_shader_parameter("fog_end", 2000.0)
 	mat.set_shader_parameter("flip_h", false)
+	mat.set_shader_parameter("outline_strength", 0.72)
+	mat.set_shader_parameter("light_tint", Vector3(1, 1, 1))
 	var sprite = instance(root, quad, Vector3.ZERO, mat)
 	sprite.name = "Artwork"
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -248,6 +253,30 @@ func _shockwave(pos: Vector3, color: Color) -> void:
 	var ring := instance(self, mesh, pos + Vector3(0, 0.08, 0), mat)
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	effects.append({"node": ring, "velocity": Vector3.ZERO, "life": 0.35, "ring": true})
+
+func _tint_sprites_from_torches() -> void:
+	var warmth := Vector3(1.0, 0.97, 0.92)
+	if is_instance_valid(hero):
+		for lamp in torch_lights:
+			if lamp is Node3D and hero.global_position.distance_to((lamp as Node3D).global_position) < 4.2:
+				warmth = Vector3(1.18, 1.02, 0.82)
+				break
+	for mat in artwork_materials:
+		if mat:
+			mat.set_shader_parameter("light_tint", warmth)
+
+func _callout(text: String, pos: Vector3, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 56
+	label.modulate = color
+	label.outline_modulate = Color(0.05, 0.02, 0.02, 0.95)
+	label.outline_size = 14
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = pos
+	label.pixel_size = 0.016
+	add_child(label)
+	effects.append({"node": label, "velocity": Vector3(0.05, 1.3, 0.0), "life": 0.55})
 
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()
@@ -1163,20 +1192,41 @@ func sync(sim, instant: bool = false) -> void:
 		if enemy_lost > 0:
 			_float_damage(foe.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
 			_shockwave(foe.position, Color("ffe1a1"))
+			burst(foe.position + Vector3(0, 0.8, 0), Color("ffe1a1"), mini(10, 4 + enemy_lost))
 			_trigger_pose(FOE_KEY, "faint" if sim.enemy_hp <= 0 else "hit", 0.7 if sim.enemy_hp <= 0 else 0.28)
+			squash = 1.0
+			hit_stop = clampf(0.05 + float(enemy_lost) * 0.014, 0.05, 0.18)
+			shake = clampf(0.08 + float(enemy_lost) * 0.04, 0.08, 0.55)
+			foe_knock_time = 0.14
+			var push := foe.position - hero.position
+			foe_knock_dir = push.normalized() if push.length() > 0.05 else Vector3(0, 0, -1)
+			if sim.enemy_hp <= 0:
+				burst(foe.position + Vector3(0, 0.6, 0), Color("ffd2a1"), 12)
+				_callout("DOWN", foe.position + Vector3(0, 2.1, 0), Color("ffe1a1"))
 		if hero_lost > 0:
 			_float_damage(hero.position + Vector3(0, 1.55, 0), hero_lost, Color("f59977"))
 			_shockwave(hero.position, Color("f59977"))
+			burst(hero.position + Vector3(0, 0.7, 0), Color("f59977"), mini(8, 3 + hero_lost))
 			_trigger_pose(HERO_KEY, "hit", 0.32)
 			_trigger_pose(PARTNER_KEY, "hit", 0.32)
-			shake = minf(0.42, 0.1 + float(hero_lost) * 0.04)
-			hit_stop = 0.07
-			knock_time = 0.16
+			shake = clampf(0.1 + float(hero_lost) * 0.045, 0.1, 0.55)
+			hit_stop = clampf(0.06 + float(hero_lost) * 0.016, 0.06, 0.2)
+			knock_time = 0.18
 			var away := hero.position - foe.position
 			knock_dir = away.normalized() if away.length() > 0.05 else Vector3(0, 0, 1)
 		if str(sim.presented_action) == "attack":
 			_trigger_pose(HERO_KEY, "attack", 0.34)
 			_trigger_pose(PARTNER_KEY, "attack", 0.34)
+			lunge = 1.0
+			strike = 1.0
+		if str(sim.last_callout) != "":
+			var call_color := Color("fff4d2")
+			if sim.last_callout == "MISS":
+				call_color = Color("d7d2cc")
+			elif sim.last_callout == "CRIT" or sim.last_callout == "COMBO":
+				call_color = Color("ffb15a")
+			_callout(sim.last_callout, hero.position + Vector3(0.2, 2.3, 0), call_color)
+			sim.last_callout = ""
 		if str(sim.status) == "lost":
 			_trigger_pose(HERO_KEY, "faint", 1.4)
 			_trigger_pose(PARTNER_KEY, "faint", 1.4)
@@ -1365,6 +1415,8 @@ func _process(delta: float) -> void:
 		land_squash = 0.0
 		shake = 0.0
 		knock_time = 0.0
+		foe_knock_time = 0.0
+		lunge = 0.0
 	elif hit_stop > 0.0:
 		hit_stop = maxf(0.0, hit_stop - delta)
 	var motion_delta: float = delta * (0.18 if hit_stop > 0.0 else 1.0)
@@ -1378,7 +1430,10 @@ func _process(delta: float) -> void:
 	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-motion_delta * 10.0))
 	if knock_time > 0.0:
 		knock_time = maxf(0.0, knock_time - delta)
-		hero.position += knock_dir * knock_time * 1.4
+		hero.position += knock_dir * knock_time * 1.6
+	if foe_knock_time > 0.0:
+		foe_knock_time = maxf(0.0, foe_knock_time - delta)
+		foe.position += foe_knock_dir * foe_knock_time * 1.5
 	for i in range(extra_foes.size()):
 		if i < extra_foe_targets.size() and extra_foes[i].visible:
 			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
@@ -1397,14 +1452,18 @@ func _process(delta: float) -> void:
 		_apply_dir_frame("Foe%d" % (i + 1), delta)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
-	artwork.Pell.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
+	var idle_bob := sin(clock * 2.4) * 0.04 * (1.0 - moving)
+	artwork.Pell.position.y = absf(sin(clock * 12.0)) * 0.09 * moving + idle_bob
 	var stretch: float = moving * 0.1
 	var squat: float = land_squash * 0.16 + squash * 0.1
-	artwork.Pell.scale = Vector3(1.0 - stretch + squat, 1.0 + stretch * 0.8 - squat, 1.0)
-	# Strike lunge toward camera plane while hit flash scales the foe (S1.2).
-	artwork.Pell.position.z = -strike * 0.22
-	artwork.Wren.position.y = absf(sin(clock * 2.8)) * 0.015
-	artwork.Cinderling.position.y = absf(sin(clock * 2.0)) * 0.01
+	var lunge_wave := sin(clampf(lunge, 0.0, 1.0) * PI)
+	artwork.Pell.scale = Vector3(1.0 - stretch + squat + lunge_wave * 0.08, 1.0 + stretch * 0.8 - squat, 1.0)
+	# Strike lunge toward the foe, then back, while hit flash scales the foe.
+	artwork.Pell.position.z = -lunge_wave * 0.42
+	lunge = maxf(0.0, lunge - delta * 4.5)
+	artwork.Wren.position.y = absf(sin(clock * 2.8)) * 0.02 + sin(clock * 2.1 + 1.0) * 0.03
+	artwork.Cinderling.position.y = absf(sin(clock * 2.0)) * 0.01 + sin(clock * 1.7) * 0.025
+	_tint_sprites_from_torches()
 	var foe_pulse := 1.0 + (sin(clock * 18.0) * 0.08 if boss_telegraph else 0.0)
 	artwork.Cinderling.scale = Vector3.ONE * (1.0 + strike * 0.12) * foe_pulse
 	var wanted_focus = camera_focus(hero.position)
