@@ -33,7 +33,7 @@
       "passed": true
     },
     {
-      "name": "runtime_uses_supplied_floor_crop",
+      "name": "runtime_uses_lantern_floor",
       "passed": true
     },
     {
@@ -49,7 +49,7 @@
       "passed": true
     },
     {
-      "name": "later_floors_reuse_supplied_cave_art",
+      "name": "later_floors_reuse_lantern_tiles",
       "passed": true
     },
     {

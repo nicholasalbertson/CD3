@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Original synthesized music and SFX for Ashlantern.
+
+Every sample is computed here. No recorded or copied audio is read.
+Run from the repo root: python3 tools/gen_original_audio.py
+"""
+from __future__ import annotations
+
+import math
+import random
+import struct
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "app" / "assets" / "audio"
+SR = 22050
+
+
+def write_wav(path: Path, samples: list[float]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(path), "w") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(SR)
+        frames = bytearray()
+        for sample in samples:
+            value = max(-1.0, min(1.0, sample))
+            frames += struct.pack("<h", int(value * 32767))
+        handle.writeframes(frames)
+
+
+def env(index: int, length: int, attack: float = 0.02, release: float = 0.2) -> float:
+    t = index / length
+    a = min(1.0, t / max(attack, 0.001))
+    r = min(1.0, (1.0 - t) / max(release, 0.001))
+    return a * r
+
+
+def mix_at(buffer: list[float], start: int, clip: list[float], gain: float = 1.0) -> None:
+    for i, sample in enumerate(clip):
+        pos = start + i
+        if 0 <= pos < len(buffer):
+            buffer[pos] += sample * gain
+
+
+def tone(freq: float, seconds: float, gain: float = 0.2, wave_kind: str = "sine") -> list[float]:
+    count = int(SR * seconds)
+    out = []
+    for i in range(count):
+        t = i / SR
+        phase = 2.0 * math.pi * freq * t
+        if wave_kind == "square":
+            sample = 1.0 if math.sin(phase) >= 0 else -1.0
+        elif wave_kind == "tri":
+            sample = 2.0 * abs(2.0 * ((freq * t) % 1.0) - 1.0) - 1.0
+        else:
+            sample = math.sin(phase)
+        out.append(sample * env(i, count, 0.01, 0.35) * gain)
+    return out
+
+
+def noise(seconds: float, gain: float = 0.15, seed: int = 1) -> list[float]:
+    rng = random.Random(seed)
+    count = int(SR * seconds)
+    return [((rng.random() * 2.0) - 1.0) * env(i, count, 0.005, 0.25) * gain for i in range(count)]
+
+
+def loop_bed(notes: list[float], seconds: float, kind: str, pad: float) -> list[float]:
+    count = int(SR * seconds)
+    buffer = [0.0] * count
+    step = count // len(notes)
+    for index, freq in enumerate(notes):
+        mix_at(buffer, index * step, tone(freq, 0.55, 0.16, kind))
+        mix_at(buffer, index * step, tone(freq / 2.0, 0.9, 0.05, "sine"))
+    for i in range(count):
+        buffer[i] += math.sin(2.0 * math.pi * pad * (i / SR)) * 0.04
+        # Soft crossfade so a forward loop does not click.
+        edge = min(i, count - 1 - i, int(SR * 0.05))
+        if edge < int(SR * 0.05):
+            buffer[i] *= edge / float(SR * 0.05)
+    peak = max(1e-6, max(abs(s) for s in buffer))
+    return [s / peak * 0.7 for s in buffer]
+
+
+def main() -> None:
+    write_wav(ROOT / "music_town.wav", loop_bed([392, 440, 494, 587, 494, 440], 4.8, "sine", 196))
+    write_wav(ROOT / "music_lantern_hollow.wav", loop_bed([293, 349, 392, 349, 330, 294], 5.2, "tri", 146))
+    write_wav(ROOT / "music_crystal_depths.wav", loop_bed([523, 659, 784, 659, 587, 523], 4.4, "sine", 261))
+    write_wav(ROOT / "music_ember_sanctuary.wav", loop_bed([220, 247, 196, 220, 185, 196], 4.6, "square", 110))
+    write_wav(ROOT / "sfx_hit.wav", tone(520, 0.08, 0.35, "square") + tone(280, 0.12, 0.2, "sine"))
+    write_wav(ROOT / "sfx_hurt.wav", tone(240, 0.16, 0.3, "tri") + noise(0.08, 0.08, 3))
+    write_wav(ROOT / "sfx_faint.wav", tone(180, 0.4, 0.25, "sine") + tone(120, 0.45, 0.18, "tri"))
+    write_wav(ROOT / "sfx_trap.wav", noise(0.12, 0.28, 9) + tone(140, 0.14, 0.2, "square"))
+    write_wav(ROOT / "sfx_hunger.wav", tone(660, 0.1, 0.12, "sine") + tone(540, 0.16, 0.1, "sine"))
+    write_wav(ROOT / "sfx_telegraph.wav", tone(180, 0.22, 0.22, "tri") + tone(360, 0.18, 0.12, "sine"))
+    write_wav(ROOT / "sfx_step.wav", noise(0.04, 0.12, 4))
+    write_wav(ROOT / "sfx_ui.wav", tone(880, 0.05, 0.12, "sine"))
+    print("wrote audio under", ROOT)
+
+
+if __name__ == "__main__":
+    main()

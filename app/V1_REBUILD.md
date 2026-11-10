@@ -1,7 +1,8 @@
-# Chocobo's Dungeon 2 — V1 Rebuild Brief (repo copy)
+# Ashlantern — V1 scope
 
-**Status:** Approved scope (Nic, 2026-11-06). Private build only.  
-**Source upload:** `cd2-v1-rebuild-brief` PDF. This file is the working in-repo brief.
+**Status:** Private repository, confirmed 2026-11-10. Working title **Ashlantern**.  
+**Cast:** Pell (player) and Wren (partner). Hale and Ivo are debug-only.  
+The 2026-11-06 scope still describes the loop: town, three dungeons, hunger, traps, one partner, local saves. Names below that still match an older draft are superseded by `docs/CONTINUATION_STATUS.md`.
 
 ## Decision
 
@@ -43,9 +44,9 @@ Craft Anything Deep-mode (2026-11-06) **cannot** ingest the PS1 bin/cue. Disc fa
 ### Dungeons
 | # | Name | Theme asset | Floors (ESTIMATE) | Boss |
 | --- | --- | --- | --- | --- |
-| 1 | Lantern Hollow | mysterious_dungeon | 3 | Hollow Warden (goblin chief) |
-| 2 | Crystal Depths | crystal_depths | 4 | Crystal Sentinel (skeleton/bomb pack lead) |
-| 3 | Ember Sanctuary | ember_sanctuary | 5 | Ember Behemoth / Malboro (alt) |
+| 1 | Lantern Hollow | lantern_hollow | 3 | Hollow Warden |
+| 2 | Crystal Depths | crystal_depths | 4 | Crystal Sentinel |
+| 3 | Ember Sanctuary | ember_sanctuary | 5 | Ember Ashhorn |
 
 ### Enemies (tight set)
 Goblin, Skeleton, Bomb, Tonberry — plus dungeon boss forms.
@@ -58,7 +59,7 @@ Goblin, Skeleton, Bomb, Tonberry — plus dungeon boss forms.
 - Unidentified `???` → identify at town/stove  
 
 ### Partner
-Single role: **Mog** (Cid/Shiroma skins remain debug/cycle only until v2).
+Single production partner: **Wren**. Hale and Ivo stay off the journey unless a debug id is forced.
 
 ## Done definition (from brief)
 

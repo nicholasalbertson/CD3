@@ -1,4 +1,6 @@
-# Validation — reference visual pass, 2026-11-07
+# Validation
+
+**2026-11-10:** Fresh `sh app/build.sh --tests-only` on Godot 4.7.2 passed import, 57 self-test checks, 29 render checks, and smoke. Older FPS sentences in this file are historical llvmpipe notes, not a new hardware measurement. See `docs/CONTINUATION_STATUS.md`. — reference visual pass, 2026-11-07
 
 ## Executed checks
 

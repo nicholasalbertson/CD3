@@ -40,6 +40,12 @@ var benchmark_path: String = ""
 var force_touch: bool = false
 var paused: bool = false
 var force_hide_touch: bool = false
+var music: AudioStreamPlayer
+var sfx_player: AudioStreamPlayer
+var music_id: String = ""
+var cue_label: Label
+var prev_hp_seen: int = -1
+var prev_message: String = ""
 
 class HudSurface:
 	extends Node2D
@@ -120,6 +126,7 @@ func _ready() -> void:
 	ui_layer.add_child(ui_root)
 	make_ui()
 	make_touch_controls()
+	_setup_audio()
 	get_viewport().size_changed.connect(layout_surface)
 	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
 	layout_surface()
@@ -153,7 +160,7 @@ func make_ui() -> void:
 	log_label.visible = false
 	var hint = Button.new()
 	hint_button = hint
-	hint.text = "Mog / Controls [Tab]"
+	hint.text = "Wren / Help [Tab]"
 	hint.position = Vector2(1030, 680)
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_font_override("font", DIALOGUE_FONT)
@@ -166,13 +173,15 @@ func make_ui() -> void:
 	hint.visible = screenshot_path.is_empty()
 	ui_root.add_child(hint)
 	dialogue_root = HudSurface.new()
-	dialogue_root.name = "MogDialogue"
+	dialogue_root.name = "WrenDialogue"
 	dialogue_root.presenter = self
 	ui_root.add_child(dialogue_root)
-	make_label(dialogue_root, Vector2(137, 527), "Mog", 25)
+	make_label(dialogue_root, Vector2(137, 527), "Wren", 25)
 	dialogue_text = make_label(dialogue_root, Vector2(137, 563), "", 23)
 	dialogue_text.size = Vector2(1000, 105)
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cue_label = make_label(ui_root, Vector2(40, 78), "", 22, HUD_FONT)
+	cue_label.modulate = Color("ffb15a")
 	victory_label = make_label(ui_root, Vector2(320, 260), "", 32)
 	victory_label.size = Vector2(640, 140)
 	victory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -248,10 +257,10 @@ func presentation_hud_text() -> String:
 		return "TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
 			sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
 		]
-	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d $%d" % [
+	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  HK%d $%d" % [
 		str(sim.dungeon_meta().name).substr(0, 7), sim.floor_number, sim.max_floors, sim.level,
 		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
-		sim.claw_durability, sim.money
+		sim.hook_durability, sim.money
 	]
 
 func toggle_dialogue() -> void:
@@ -280,7 +289,9 @@ func layout_surface() -> void:
 	var side_pad: float = maxf(left_inset, right_inset) / scale_value
 	hud.position = Vector2(30.0 + side_pad, 5.0)
 	hud.size = Vector2(maxf(320.0, 1220.0 - side_pad * 2.0), 65.0)
-	fps_label.position = Vector2(24.0 + side_pad, 70.0)
+	fps_label.position = Vector2(24.0 + side_pad, 108.0)
+	if cue_label:
+		cue_label.position = Vector2(40.0 + side_pad, 78.0)
 	dialogue_root.position.y = logical_height - 720.0
 	log_label.position.y = logical_height - 50.0 - (90.0 if touch_ui_wanted() else 0.0)
 	hint_button.position.y = logical_height - 38.0
@@ -340,7 +351,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F: do_action("forge")
 		KEY_B: do_action("book_spark")
 		KEY_V: do_action("book_chill")
-		KEY_U: do_action("feather_escape")
+		KEY_U: do_action("hearth_token")
 		KEY_1: do_action("enter_1")
 		KEY_2: do_action("enter_2")
 		KEY_3: do_action("enter_3")
@@ -372,16 +383,87 @@ func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 		message_time = 2.5
 	refresh()
 
+func _setup_audio() -> void:
+	# Self-test quits immediately; skip the live players so shutdown stays clean.
+	if not test_path.is_empty():
+		return
+	music = AudioStreamPlayer.new()
+	music.name = "Music"
+	music.volume_db = -10.0
+	add_child(music)
+	sfx_player = AudioStreamPlayer.new()
+	sfx_player.name = "SFX"
+	sfx_player.volume_db = -6.0
+	add_child(sfx_player)
+
+func _play_sfx(stream_name: String) -> void:
+	var path := "res://assets/audio/%s.wav" % stream_name
+	if sfx_player == null or not ResourceLoader.exists(path):
+		return
+	sfx_player.stream = load(path)
+	sfx_player.play()
+
+func _sync_music() -> void:
+	var id := "music_town"
+	if sim.status == "playing" or sim.status == "lost":
+		id = "music_" + sim.theme_id()
+	if id == music_id or music == null:
+		return
+	var path := "res://assets/audio/%s.wav" % id
+	if not ResourceLoader.exists(path):
+		return
+	music_id = id
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	music.stream = stream
+	music.play()
+
+func _sync_cues() -> void:
+	var cue := ""
+	if sim.status == "playing" and sim.energy < 25:
+		cue = "HUNGER"
+	var near_trap := false
+	for cell in sim.known_traps.keys():
+		if sim.chebyshev(cell, sim.player) <= 1 and sim.traps.has(cell):
+			near_trap = true
+	if near_trap:
+		cue = (cue + "  TRAP") if cue != "" else "TRAP"
+	if "gathers a blast" in sim.message:
+		cue = (cue + "  BLAST") if cue != "" else "BLAST"
+	if cue_label:
+		cue_label.text = cue
+	var action := str(sim.presented_action)
+	if sim.hp < prev_hp_seen and prev_hp_seen >= 0:
+		_play_sfx("sfx_hurt")
+	elif action == "attack":
+		_play_sfx("sfx_hit")
+	elif action == "move":
+		_play_sfx("sfx_step")
+	if sim.message != prev_message:
+		if "trap" in sim.message.to_lower():
+			_play_sfx("sfx_trap")
+		elif "gathers a blast" in sim.message:
+			_play_sfx("sfx_telegraph")
+		elif sim.energy <= 20 and "ears flatten" in sim.message:
+			_play_sfx("sfx_hunger")
+		elif sim.status == "lost" and prev_message != "":
+			_play_sfx("sfx_faint")
+	prev_hp_seen = sim.hp
+	prev_message = sim.message
+
 func refresh() -> void:
 	hud.text = presentation_hud_text()
+	_sync_cues()
+	_sync_music()
 	dialogue_root.visible = dialogue_open
 	if sim.status == "town":
-		dialogue_text.text = "PIP'S REST (town hub)\n1/2/3 enter dungeon · [/] chest store/take\nK save · L load · Tab close · touch DOWN=enter1"
+		dialogue_text.text = "PIP'S REST — Pell, with Wren the soot-fox.\n1/2/3 enter dungeon · [/] chest store/take\nK save · L load · Tab close · touch DOWN=enter1"
 	elif touch_ui_wanted():
-		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
+		dialogue_text.text = "Wren walks in your footprints.\nD-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
 	else:
-		dialogue_text.text = "WASD/QE/ZC move · Space atk · H heal · G stairs\nF forge · B/V books · U feather · 1–3 dungeons\nK/L save/load · Esc pause · M map · Tab help"
-	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
+		dialogue_text.text = "Wren walks in your footprints. Eat before the lantern gutters.\nWASD/QE/ZC move · Space atk · H heal · G stairs\nF forge · B/V books · U hearth token · 1–3 dungeons\nK/L save/load · Esc pause · M map · Tab help"
+	log_label.text = sim.message
 	log_label.visible = message_time > 0 and not dialogue_open
 	if sim.status == "town":
 		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
@@ -404,6 +486,11 @@ func _process(delta: float) -> void:
 		fps_label.text = "FPS %.1f  rh=%d" % [fps_frames / fps_accum, render_height]
 		fps_accum = 0.0
 		fps_frames = 0
+	if is_instance_valid(render_surface) and render_surface.post_process and render_surface.post_process.material:
+		var vignette := 0.12
+		if sim.status == "playing" and sim.energy < 25:
+			vignette = 0.34
+		render_surface.post_process.material.set_shader_parameter("vignette_strength", vignette)
 	if benchmark_left > 0.0:
 		if benchmark_warmup < 0.75:
 			benchmark_warmup += delta
@@ -453,6 +540,15 @@ func capture() -> void:
 	get_tree().quit(0 if result == OK else 1)
 
 func draw_hud(canvas: Node2D) -> void:
+	if canvas != dialogue_root:
+		canvas.draw_rect(Rect2(16, 2, 1248, 72), Color(0.04, 0.03, 0.025, 0.66))
+		var hp_ratio := clampf(float(sim.hp) / float(Simulation.MAX_HP), 0.0, 1.0)
+		var en_ratio := clampf(float(sim.energy) / 100.0, 0.0, 1.0)
+		canvas.draw_rect(Rect2(36, 60, 210, 8), Color(0.16, 0.05, 0.05, 0.95))
+		canvas.draw_rect(Rect2(36, 60, 210.0 * hp_ratio, 8), Color(0.86, 0.28, 0.22))
+		canvas.draw_rect(Rect2(260, 60, 150, 8), Color(0.08, 0.12, 0.06, 0.95))
+		var en_color := Color(0.95, 0.55, 0.18) if sim.energy < 25 else Color(0.42, 0.74, 0.38)
+		canvas.draw_rect(Rect2(260, 60, 150.0 * en_ratio, 8), en_color)
 	if canvas == dialogue_root:
 		if not dialogue_open: return
 		var outer = StyleBoxFlat.new()
@@ -478,6 +574,7 @@ func draw_hud(canvas: Node2D) -> void:
 				color = Color("7a5cff")
 			if cell == sim.stove: color = Color("c47a3a")
 			if cell == sim.nut: color = Color("6dba5c")
+			if sim.known_traps.has(cell): color = Color("e07a32")
 			if cell == sim.item: color = Color("8ff0ba")
 			if cell == sim.player: color = Color("f7d93c")
 			if cell == sim.follower: color = Color.WHITE

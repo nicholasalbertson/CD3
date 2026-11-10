@@ -141,7 +141,7 @@ func run(output: String, host: Node = null) -> bool:
 	s.player = Vector2i(2, 3)
 	s.facing = Vector2i.RIGHT
 	s.act("move", Vector2i(1, -1))
-	check("diagonal_bump_attack", s.player == Vector2i(2, 3) and s.enemy_hp == 6 and s.claw_durability == Simulation.CLAW_MAX - 1, s.snapshot())
+	check("diagonal_bump_attack", s.player == Vector2i(2, 3) and s.enemy_hp == 6 and s.hook_durability == Simulation.HOOK_MAX - 1, s.snapshot())
 	s = fresh()
 	s.walls.erase(Vector2i(3, 2))
 	s.player = Vector2i(2, 3)
@@ -160,20 +160,20 @@ func run(output: String, host: Node = null) -> bool:
 	s = fresh()
 	s.player = s.stove
 	s.bottles = 1
-	s.claw_durability = 2
+	s.hook_durability = 2
 	s.act("forge")
-	check("stove_forge_repairs_claws", s.claw_durability > 2, {"claw": s.claw_durability})
-	# V1: one partner role (Mog). Debug cid follow still works if forced.
+	check("stove_forge_repairs_hook", s.hook_durability > 2, {"hook": s.hook_durability})
+	# V1: one production partner (Wren). Hale's loose follow still works if forced.
 	s = fresh()
 	s.act("cycle_partner")
-	check("partner_v1_locks_mog", s.partner_id == "mog", {"partner": s.partner_id})
+	check("partner_v1_locks_wren", s.partner_id == "wren", {"partner": s.partner_id})
 	s = fresh()
-	s.partner_id = "cid"
+	s.partner_id = "hale"
 	s.follower = Vector2i(1, 3)
 	s.player = Vector2i(2, 3)
 	s.act("move", Vector2i.RIGHT)
-	check("cid_loose_follow", s.follower == Vector2i(1, 3), s.snapshot())
-	check("theme_bands", fresh().theme_id() == "mysterious_dungeon" and fresh().theme_id() != "", {"t1": fresh().theme_id()})
+	check("hale_loose_follow", s.follower == Vector2i(1, 3), s.snapshot())
+	check("theme_bands", fresh().theme_id() == "lantern_hollow" and fresh().theme_id() != "", {"t1": fresh().theme_id()})
 	# S6 nut pickup + identify ???
 	s = fresh()
 	s.walls.erase(Vector2i(2, 5))
@@ -186,7 +186,7 @@ func run(output: String, host: Node = null) -> bool:
 	s.player = s.stove
 	s.inventory.append("???")
 	s.act("forge")
-	check("identify_at_stove", s.inventory.has("claw_mat") and not s.inventory.has("???"), s.snapshot())
+	check("identify_at_stove", s.inventory.has("hook_mat") and not s.inventory.has("???"), s.snapshot())
 	# V1: dungeon 1 final floor is boss-gated; deeper packs live in dungeon 2+.
 	s = fresh()
 	s.floor_number = s.max_floors
@@ -200,7 +200,7 @@ func run(output: String, host: Node = null) -> bool:
 	var kinds: Array = []
 	for e in s.enemies:
 		kinds.append(e.kind)
-	check("deeper_spawn_table", kinds.has("bomb") or kinds.has("skeleton"), {"kinds": kinds})
+	check("deeper_spawn_table", kinds.has("bramble") or kinds.has("shardling"), {"kinds": kinds})
 	s = fresh()
 	var text: String = s.hud_text()
 	var hud_ok = text.contains("HP 20 / 20") and text.contains("ATB 0 / 100") and text.contains("FLOOR 1 / %d" % s.max_floors)
@@ -208,7 +208,7 @@ func run(output: String, host: Node = null) -> bool:
 		host.sim.start(42)
 		host.refresh()
 		host.do_action("move", Vector2i.RIGHT)
-		var expect := "Lantern 1F/%d Lv1  HP 20/20  EN 99  DEW 1  ATB 25  CL20 $50" % host.sim.max_floors
+		var expect := "Lantern 1F/%d Lv1  HP 20/20  EN 99  DEW 1  ATB 25  HK20 $50" % host.sim.max_floors
 		hud_ok = hud_ok and host.hud.is_inside_tree() and host.hud.visible and host.hud.text == expect
 		text = host.hud.text
 	check("hud", hud_ok and host != null, {"visible_label_text": text, "checked_scene": host != null})
@@ -217,7 +217,7 @@ func run(output: String, host: Node = null) -> bool:
 		host.sim.hp = 11
 		host.sim.floor_number = 2
 		host.refresh()
-		var expect2 := "Lantern 2F/%d Lv1  HP 11/20  EN 99  DEW 1  ATB 25  CL20 $50" % host.sim.max_floors
+		var expect2 := "Lantern 2F/%d Lv1  HP 11/20  EN 99  DEW 1  ATB 25  HK20 $50" % host.sim.max_floors
 		check("classic_hud_tracks_damage_and_floor", host.hud.text == expect2, {"visible_label_text": host.hud.text})
 		var before_dialogue = host.sim.snapshot()
 		host.toggle_dialogue()
@@ -258,6 +258,83 @@ func run(output: String, host: Node = null) -> bool:
 	s.money = 0
 	s.load_game("user://v1_test_save.json")
 	check("local_save_roundtrip", s.money == 50 and s.status == "town", s.snapshot())
+	s = fresh()
+	var legacy := {
+		"version": 1, "seed": 42, "status": "town", "dungeon_id": 0, "floor": 1,
+		"hp": 18, "energy": 40, "bottles": 2, "money": 77,
+		"inventory": ["claw_mat", "feather_escape"], "storage": ["feather_escape"],
+		"claw": 7, "saddle": 9, "xp": 0, "level": 1, "boss_cleared": {}, "partner": "cid",
+	}
+	var legacy_file := FileAccess.open("user://v1_legacy_save.json", FileAccess.WRITE)
+	legacy_file.store_string(JSON.stringify(legacy))
+	legacy_file.close()
+	var migrated: bool = s.load_game("user://v1_legacy_save.json")
+	check("save_v1_migrates_names", migrated and s.partner_id == "hale" and s.hook_durability == 7 and s.coat_durability == 9 and s.inventory.has("hook_mat") and s.inventory.has("hearth_token") and s.storage.has("hearth_token") and s.money == 77 and s.hp == 18, {"partner": s.partner_id, "inv": s.inventory, "hook": s.hook_durability})
+	s = fresh()
+	var before_corrupt: Dictionary = s.snapshot()
+	var bad := FileAccess.open("user://v1_corrupt_save.json", FileAccess.WRITE)
+	bad.store_string("{not json")
+	bad.close()
+	var rejected: bool = s.load_game("user://v1_corrupt_save.json")
+	check("corrupt_save_rejected", rejected == false and s.snapshot() == before_corrupt, {"status": s.status})
+	var future := FileAccess.open("user://v1_future_save.json", FileAccess.WRITE)
+	future.store_string(JSON.stringify({"version": 99, "status": "town"}))
+	future.close()
+	check("future_save_rejected", s.load_game("user://v1_future_save.json") == false and s.snapshot() == before_corrupt, s.message)
+	s = fresh()
+	s.floor_number = 2
+	s.act("wait")
+	check("deeper_floor_hunger", s.energy == 98 and s.hp == 20, {"energy": s.energy})
+	s = fresh()
+	s.traps[Vector2i(4, 3)] = "spike"
+	s.walls.erase(Vector2i(3, 3))
+	s.act("move", Vector2i.RIGHT)
+	check("trap_revealed_before_step", s.player == Vector2i(3, 3) and s.known_traps.has(Vector2i(4, 3)) and s.traps.has(Vector2i(4, 3)) and s.hp == 20, {"known": s.known_traps.keys()})
+	s = fresh()
+	var house := Vector2i(7, 6)
+	for step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		s.walls.erase(house + step)
+	s.walls.erase(house)
+	s.room_tags[house] = "house"
+	s.player = Vector2i(6, 6)
+	s.follower = Vector2i(5, 6)
+	if s.enemies.size() > 0:
+		s.enemies[0]["pos"] = Vector2i(10, 3)
+		s._push_legacy()
+	s.act("move", Vector2i.RIGHT)
+	var open_exit := 0
+	for exit_step in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var cell: Vector2i = s.player + exit_step
+		if not s.is_wall(cell) and s.enemy_at(cell) < 0 and cell != s.follower:
+			open_exit += 1
+	check("monster_house_leaves_exit", s.player == house and open_exit >= 1 and s.alive_enemy_count() >= 2 and s.alive_enemy_count() <= 4, {"open": open_exit, "foes": s.alive_enemy_count(), "msg": s.message})
+	s = fresh()
+	s.floor_number = s.max_floors
+	s.generate_floor()
+	var boss_hp: int = int(s.hp)
+	s.act("wait")
+	s.act("wait")
+	s.act("wait")
+	check("boss_telegraph_before_blast", s.hp == boss_hp and s.message.contains("Hollow Warden") and s.message.contains("gathers a blast"), {"hp": s.hp, "msg": s.message, "charge": s.enemies[0]["charge"]})
+	var lantern_connected := true
+	for lantern_seed in range(150):
+		for lantern_floor in range(1, 4):
+			s = fresh(lantern_seed)
+			s.floor_number = lantern_floor
+			s.generate_floor()
+			var stair_visited: Dictionary = {s.player: true}
+			var stair_queue: Array[Vector2i] = [s.player]
+			var stair_index := 0
+			while stair_index < stair_queue.size():
+				var stair_cell: Vector2i = stair_queue[stair_index]
+				stair_index += 1
+				for stair_dir in Simulation.STEP_DIRS:
+					var stair_next: Vector2i = stair_cell + stair_dir
+					if not s.is_wall(stair_next) and not stair_visited.has(stair_next):
+						stair_visited[stair_next] = true
+						stair_queue.append(stair_next)
+			lantern_connected = lantern_connected and stair_visited.has(s.stairs)
+	check("lantern_150_seeds_reach_stairs", lantern_connected, {"seeds": 150, "floors": 3})
 	var all_ok = true
 	for result in results:
 		all_ok = all_ok and result.passed

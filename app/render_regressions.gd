@@ -48,7 +48,7 @@ func run() -> void:
 	check("animation_does_not_advance_simulation", simulation_before == sim.snapshot())
 	var particle = world.effects[0].node
 	var original_texture = world.tile_material.albedo_texture
-	check("runtime_uses_supplied_floor_crop", original_texture.resource_path == "res://assets/tiles/mysterious_dungeon/floor.png")
+	check("runtime_uses_lantern_floor", original_texture.resource_path == "res://assets/tiles/lantern_hollow/floor.png")
 	world.build_floor(sim)
 	check("floor_change_detaches_effects", world.effects.is_empty() and particle.get_parent() == null and particle.is_queued_for_deletion())
 	check("same_floor_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
@@ -58,7 +58,7 @@ func run() -> void:
 	sim.floor_number = 2
 	sim.generate_floor()
 	world.build_floor(sim)
-	check("later_floors_reuse_supplied_cave_art", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 4)
+	check("later_floors_reuse_lantern_tiles", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 4)
 	sim.floor_number = 1
 	sim.generate_floor()
 	sim.hp = 5
@@ -68,7 +68,7 @@ func run() -> void:
 	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and world.floor_batch.multimesh.mesh.size.x >= world.TILE and not world.floor_batch.multimesh.use_colors)
 	check("cave_walls_cover_blocked_cells_in_continuous_runs", world.wall_cells_covered == sim.walls.size() and world.wall_segments < world.wall_cells_covered)
 	var hero_meshes = world.hero.find_children("*", "MeshInstance3D", true, false)
-	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Chocobo.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())
+	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Pell.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())
 	var source_assets_ok: bool = true
 	var anchored: bool = true
 	for sprite in world.artwork.values():
@@ -101,7 +101,7 @@ func run() -> void:
 		await process_frame
 		var internal: Vector2i = hybrid.world_viewport.size
 		world.sync(sim, true)
-		for actor in [world.hero, world.companion, world.goblin]:
+		for actor in [world.hero, world.companion, world.foe]:
 			var screen: Vector2 = world.camera.unproject_position(actor.position)
 			characters_framed = characters_framed and screen.x > 10 and screen.x < internal.x - 10
 		var expected: Vector2 = display_size / hybrid.stretch_shrink

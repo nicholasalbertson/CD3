@@ -1,37 +1,29 @@
-# CD3 — Chocobo's Dungeon 2 presentation prototype
+# Ashlantern
 
-The current tested project is **app/project.godot**. It now uses the supplied transparent Chocobo, Mog and goblin artwork, brown cave texture crops, continuous cave walls, a compact white status HUD and the blue Mog panel shown in the reference photos. The playable loop is the **V1 rebuild slice**: Pip's Rest town hub plus three dungeons (see `app/V1_REBUILD.md`). Numbers remain ESTIMATE.
+Working title for this turn-based dungeon RPG. The playable project is **app/project.godot** (Godot 4.7.2). You start in **Pip's Rest**, then enter **Lantern Hollow**, **Crystal Depths**, or **Ember Sanctuary**.
 
-![Current dungeon presentation](app/artifacts/prototype.png)
+The cast and art in this branch are original. Pell is the lantern-warden. Wren, a soot-fox, is the partner. Hale and Ivo exist only as debug partners. Numbers in the rules are still **ESTIMATE** unless a test in this repo measured them.
+
+![Lantern Hollow](app/artifacts/ashlantern-lantern.png)
 
 ## Play and verify
-
-Use Godot **4.7.2**. Open `app/project.godot`, or:
 
 ```sh
 sh app/run.sh
 sh app/build.sh --tests-only
-sh app/build.sh             # Also captures a preview and checks actual GPU shader output; needs a display
+sh app/build.sh             # also needs a display, for a preview and shader checks
 ```
 
-`GODOT_BIN=/absolute/path/to/godot` selects an executable. No npm/Python installation or asset download is needed.
+`GODOT_BIN=/absolute/path/to/godot` selects the executable.
 
-Default launch opens **Pip's Rest** (town). `1`/`2`/`3` enter Lantern Hollow / Crystal Depths / Ember Sanctuary; `K`/`L` save/load locally; `B`/`V`/`U` spark book / chill book / escape feather; `F` forge on a stove; `[`/`]` town chest. In dungeons: WASD/QE/ZC move, Space strike, H heal, `.` wait, G/Enter stairs, Esc pause, Tab help, M map. Touch overlay uses DOWN for stairs (or enter dungeon 1 from town). Opening UI and idling do not advance enemy ATB.
+Town: `1`/`2`/`3` enter a dungeon, `[`/`]` use the chest, `K`/`L` save and load, Tab help. Dungeon: WASD and QE/ZC move, Space strike, H heal, `.` wait, G stairs, F forge, B/V books, U hearth token, Esc pause, M map. Touch controls appear on a narrow window.
 
-## Reference integration
+## Docs
 
-The character PNGs and cave crops are copied unchanged from `CD3-cursor-cd2-presentation-assets-b5e0.zip` / `Update.zip`. Real alpha, source image proportions and ground anchors replace the previous geometric models. The supplied photos guide the camera and interface. The original town location, exact maps and full directional animation are not recreated by this presentation pass.
-
-- [Visual match record and asset hashes](reference/visual-match.md)
+- [Current status](docs/CONTINUATION_STATUS.md)
+- [V1 scope](app/V1_REBUILD.md)
 - [Asset provenance](app/assets/ASSETS_PROVENANCE.md)
-- [Renderer setup](app/HYBRID-RENDERING.md)
-- [Validation and performance](app/VALIDATION.md)
-- [Estimated gameplay mechanics](app/MECHANICS.md)
+- [Lantern Hollow checklist](docs/LANTERN_HOLLOW_CHECKLIST.md)
+- [Engine note](docs/ADR-001-engine.md)
 
-![Mog panel](app/artifacts/reference-dialogue.png)
-
-## Source and limitations
-
-The root **app/** project is the current build. Historical `artifacts/` and `attachments/` content is preserved; the old `artifacts/app/` prototype is not the current game. The source images in older concept folders remain references.
-
-All numeric gameplay values remain estimates (XP/`Lv` is a stub). The supplied images provide limited poses, not full directional sheets. Original-or-better fidelity and hardware 60+ FPS targets remain unverified. This host uses Mesa llvmpipe software rendering; current reports are local execution evidence, not GitHub CI results. Public shipping still requires a Square Enix license.
+The repository is **private**. Git history still contains an earlier presentation and its image files. That history was not rewritten.

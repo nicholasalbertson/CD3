@@ -1,115 +1,125 @@
 {
   "engine": "4.7.2-stable (official)",
-  "note": "State assertions on production transition functions. No original-game fidelity claim.",
+  "note": "State assertions on production transition functions. No original-game fidelity claim. Roadmap S2–S5 ESTIMATE.",
   "passed": true,
   "steps": [
     {
-      "detail": "{\"after\":{\"atb\":0,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":0},\"before\":{\"atb\":0,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":0},\"seconds\":10}",
+      "detail": "{\"after\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0},\"before\":{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0},\"seconds\":10}",
       "passed": true,
       "step": "idle"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hp\":20,\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "move"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hp\":20,\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "follower"
     },
     {
-      "detail": "{\"atb\":75,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":3}",
+      "detail": "{\"atb\":75,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":75,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"xp\":0}",
       "passed": true,
       "step": "scheduler_before_threshold"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":96,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":4}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":96,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":4,\"xp\":0}",
       "passed": true,
       "step": "scheduler_threshold"
     },
     {
-      "detail": "{\"atb\":20,\"bottles\":1,\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":3}",
+      "detail": "{\"atb\":20,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":20,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":97,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":3,\"xp\":0}",
       "passed": true,
       "step": "scheduler_remainder"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hp\":15,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "action_weights"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hp\":15,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "item_effect"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":0,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hp\":15,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":50,\"bottles\":0,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":15,\"inventory\":[\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "empty_item_rejected"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
       "passed": true,
       "step": "invalid_actions_free"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[1,1],\"seed\":42,\"status\":\"playing\",\"turns\":0}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,1],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
       "passed": true,
       "step": "wall_collision"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hp\":20,\"player\":[1,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[1,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "companion_swap"
     },
     {
-      "detail": "{\"atb\":40,\"bottles\":1,\"enemy\":[3,3],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,3],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "act"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[3,3],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":2}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":0,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"dead\"}],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":18,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":55,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":8}",
       "passed": true,
       "step": "enemy_defeat"
     },
     {
-      "detail": "{\"atb\":50,\"bottles\":2,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[3,3],\"hp\":20,\"player\":[4,3],\"seed\":42,\"status\":\"playing\",\"turns\":2}",
+      "detail": "{\"atb\":50,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":50,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[3,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"dew\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[4,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
       "passed": true,
       "step": "item_pickup"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[3,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hp\":17,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":19,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":17,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "enemy_damage"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[3,3],\"enemy_actions\":2,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hp\":0,\"player\":[2,3],\"seed\":42,\"status\":\"lost\",\"turns\":2}",
+      "detail": "{\"atb\":0,\"bottles\":0,\"coat\":18,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":2,\"enemy_hp\":12,\"energy\":98,\"floor\":1,\"follower\":[1,3],\"hook\":0,\"hp\":0,\"inventory\":[],\"level\":1,\"max_floors\":3,\"money\":25,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"lost\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
       "passed": true,
       "step": "defeat_terminal"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hp\":20,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":0}",
+      "detail": "{\"money\":25}",
+      "passed": true,
+      "step": "defeat_clears_inventory"
+    },
+    {
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
       "passed": true,
       "step": "restart"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":0,\"floor\":1,\"follower\":[1,3],\"hp\":19,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":0,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":19,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "energy_starvation"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":2,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":63,\"floor\":2,\"follower\":[1,3],\"hp\":11,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":0}",
+      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"},{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"shardling\",\"pos\":[9,3],\"speed\":1.5,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":63,\"floor\":2,\"follower\":[1,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
       "passed": true,
       "step": "floor_transition"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":2,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":63,\"floor\":3,\"follower\":[1,3],\"hp\":11,\"player\":[10,8],\"seed\":42,\"status\":\"won\",\"turns\":0}",
+      "detail": "{\"enemies\":2,\"speed\":1.5}",
       "passed": true,
-      "step": "victory"
+      "step": "multi_enemy_on_floor2"
     },
     {
-      "detail": "{\"atb\":40,\"bottles\":1,\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":95,\"floor\":1,\"follower\":[2,3],\"hp\":20,\"player\":[3,3],\"seed\":71,\"status\":\"playing\",\"turns\":5}",
+      "detail": "{\"atb\":0,\"bottles\":2,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":63,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "passed": true,
+      "step": "victory_returns_town"
+    },
+    {
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[6,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[6,3],\"enemy_actions\":1,\"enemy_hp\":12,\"energy\":95,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":71,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":5,\"xp\":0}",
       "passed": true,
       "step": "deterministic_replay"
     },
@@ -124,12 +134,67 @@
       "step": "generated_floor_connectivity"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":1,\"enemy\":[3,3],\"enemy_actions\":10,\"enemy_hp\":12,\"energy\":60,\"floor\":1,\"follower\":[1,3],\"hp\":2,\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"turns\":40}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":14,\"enemies\":[{\"atb\":0,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[3,3],\"speed\":1.0,\"state\":\"attack\"}],\"enemy\":[3,3],\"enemy_actions\":10,\"enemy_hp\":12,\"energy\":60,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":2,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":40,\"xp\":0}",
       "passed": true,
       "step": "enemy_collision"
     },
     {
-      "detail": "{\"checked_scene\":true,\"visible_label_text\":\"1F           Lv1            HP  20/20            99%\"}",
+      "detail": "{\"atb\":40,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":40,\"charge\":0,\"hp\":6,\"kind\":\"cinderling\",\"pos\":[3,2],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[3,2],\"enemy_actions\":0,\"enemy_hp\":6,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":19,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "passed": true,
+      "step": "diagonal_bump_attack"
+    },
+    {
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,2],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "passed": true,
+      "step": "diagonal_step_supported"
+    },
+    {
+      "detail": "{\"fast\":37.5,\"slow\":25.0}",
+      "passed": true,
+      "step": "enemy_speed_divergence"
+    },
+    {
+      "detail": "{\"hook\":10}",
+      "passed": true,
+      "step": "stove_forge_repairs_hook"
+    },
+    {
+      "detail": "{\"partner\":\"wren\"}",
+      "passed": true,
+      "step": "partner_v1_locks_wren"
+    },
+    {
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"hale\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "passed": true,
+      "step": "hale_loose_follow"
+    },
+    {
+      "detail": "{\"t1\":\"lantern_hollow\"}",
+      "passed": true,
+      "step": "theme_bands"
+    },
+    {
+      "detail": "{\"en\":99,\"inv\":[\"dew\",\"book_spark\",\"hearth_token\",\"nut\"]}",
+      "passed": true,
+      "step": "nut_pickup"
+    },
+    {
+      "detail": "{\"atb\":30,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":30,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[2,4],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\",\"hook_mat\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[5,5],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "passed": true,
+      "step": "identify_at_stove"
+    },
+    {
+      "detail": "{\"kinds\":[\"warden\"],\"state\":\"boss\"}",
+      "passed": true,
+      "step": "boss_on_final_floor"
+    },
+    {
+      "detail": "{\"kinds\":[\"cinderling\",\"shardling\",\"bramble\"]}",
+      "passed": true,
+      "step": "deeper_spawn_table"
+    },
+    {
+      "detail": "{\"checked_scene\":true,\"visible_label_text\":\"Lantern 1F/3 Lv1  HP 20/20  EN 99  DEW 1  ATB 25  HK20 $50\"}",
       "passed": true,
       "step": "hud"
     },
@@ -139,7 +204,7 @@
       "step": "hybrid_ui_is_outside_low_resolution_viewport"
     },
     {
-      "detail": "{\"visible_label_text\":\"2F           Lv1            HP  11/20            99%\"}",
+      "detail": "{\"visible_label_text\":\"Lantern 2F/3 Lv1  HP 11/20  EN 99  DEW 1  ATB 25  HK20 $50\"}",
       "passed": true,
       "step": "classic_hud_tracks_damage_and_floor"
     },
@@ -149,14 +214,79 @@
       "step": "dialogue_keeps_sharp_parent_viewport"
     },
     {
-      "detail": "{\"atb\":25,\"bottles\":1,\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":2,\"follower\":[2,3],\"hp\":11,\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"turns\":1}",
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":2,\"follower\":[2,3],\"hook\":20,\"hp\":11,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[3,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
       "passed": true,
       "step": "dialogue_does_not_spend_game_actions"
     },
     {
-      "detail": "{\"atb\":0,\"bottles\":4,\"enemy\":[7,3],\"enemy_actions\":3,\"enemy_hp\":0,\"energy\":55,\"floor\":3,\"follower\":[10,7],\"hp\":11,\"player\":[10,8],\"seed\":42,\"status\":\"won\",\"turns\":45}",
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":98,\"floor\":3,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":75,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[10,8],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":2,\"xp\":0}",
       "passed": true,
       "step": "complete_playable_loop"
+    },
+    {
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "passed": true,
+      "step": "town_hub"
+    },
+    {
+      "detail": "{\"d\":2,\"t\":\"crystal_depths\"}",
+      "passed": true,
+      "step": "enter_crystal"
+    },
+    {
+      "detail": "{\"hp\":17}",
+      "passed": true,
+      "step": "trap_spike"
+    },
+    {
+      "detail": "{\"atb\":25,\"bottles\":1,\"coat\":20,\"enemies\":[{\"atb\":25,\"charge\":0,\"hp\":12,\"kind\":\"cinderling\",\"pos\":[7,3],\"speed\":1.0,\"state\":\"chase\"}],\"enemy\":[7,3],\"enemy_actions\":0,\"enemy_hp\":12,\"energy\":99,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"playing\",\"theme\":\"lantern_hollow\",\"turns\":1,\"xp\":0}",
+      "passed": true,
+      "step": "book_spark_consumes"
+    },
+    {
+      "detail": "{\"atb\":0,\"bottles\":1,\"coat\":20,\"enemies\":[],\"enemy\":[-1,-1],\"enemy_actions\":0,\"enemy_hp\":0,\"energy\":100,\"floor\":1,\"follower\":[1,3],\"hook\":20,\"hp\":20,\"inventory\":[\"dew\",\"book_spark\",\"hearth_token\"],\"level\":1,\"max_floors\":3,\"money\":50,\"nut\":[3,5],\"partner\":\"wren\",\"player\":[2,3],\"seed\":42,\"status\":\"town\",\"theme\":\"lantern_hollow\",\"turns\":0,\"xp\":0}",
+      "passed": true,
+      "step": "local_save_roundtrip"
+    },
+    {
+      "detail": "{\"hook\":7,\"inv\":[\"hook_mat\",\"hearth_token\"],\"partner\":\"hale\"}",
+      "passed": true,
+      "step": "save_v1_migrates_names"
+    },
+    {
+      "detail": "{\"status\":\"playing\"}",
+      "passed": true,
+      "step": "corrupt_save_rejected"
+    },
+    {
+      "detail": "\"Save corrupt.\"",
+      "passed": true,
+      "step": "future_save_rejected"
+    },
+    {
+      "detail": "{\"energy\":98}",
+      "passed": true,
+      "step": "deeper_floor_hunger"
+    },
+    {
+      "detail": "{\"known\":[\"(4, 3)\"]}",
+      "passed": true,
+      "step": "trap_revealed_before_step"
+    },
+    {
+      "detail": "{\"foes\":3,\"msg\":\"The den wakes. 2 cinderlings rush in.\",\"open\":1}",
+      "passed": true,
+      "step": "monster_house_leaves_exit"
+    },
+    {
+      "detail": "{\"charge\":86.25,\"hp\":20,\"msg\":\"Hollow Warden gathers a blast.\"}",
+      "passed": true,
+      "step": "boss_telegraph_before_blast"
+    },
+    {
+      "detail": "{\"floors\":3,\"seeds\":150}",
+      "passed": true,
+      "step": "lantern_150_seeds_reach_stairs"
     }
   ],
   "tests": [
@@ -165,6 +295,21 @@
         "after": {
           "atb": 0,
           "bottles": 1,
+          "coat": 20,
+          "enemies": [
+            {
+              "atb": 0,
+              "charge": 0,
+              "hp": 12,
+              "kind": "cinderling",
+              "pos": [
+                7,
+                3
+              ],
+              "speed": 1.0,
+              "state": "chase"
+            }
+          ],
           "enemy": [
             7,
             3
@@ -177,18 +322,49 @@
             1,
             3
           ],
+          "hook": 20,
           "hp": 20,
+          "inventory": [
+            "dew",
+            "book_spark",
+            "hearth_token"
+          ],
+          "level": 1,
+          "max_floors": 3,
+          "money": 50,
+          "nut": [
+            3,
+            5
+          ],
+          "partner": "wren",
           "player": [
             2,
             3
           ],
           "seed": 42,
           "status": "playing",
-          "turns": 0
+          "theme": "lantern_hollow",
+          "turns": 0,
+          "xp": 0
         },
         "before": {
           "atb": 0,
           "bottles": 1,
+          "coat": 20,
+          "enemies": [
+            {
+              "atb": 0,
+              "charge": 0,
+              "hp": 12,
+              "kind": "cinderling",
+              "pos": [
+                7,
+                3
+              ],
+              "speed": 1.0,
+              "state": "chase"
+            }
+          ],
           "enemy": [
             7,
             3
@@ -201,14 +377,30 @@
             1,
             3
           ],
+          "hook": 20,
           "hp": 20,
+          "inventory": [
+            "dew",
+            "book_spark",
+            "hearth_token"
+          ],
+          "level": 1,
+          "max_floors": 3,
+          "money": 50,
+          "nut": [
+            3,
+            5
+          ],
+          "partner": "wren",
           "player": [
             2,
             3
           ],
           "seed": 42,
           "status": "playing",
-          "turns": 0
+          "theme": "lantern_hollow",
+          "turns": 0,
+          "xp": 0
         },
         "seconds": 10
       },
@@ -219,6 +411,21 @@
       "details": {
         "atb": 25,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -231,14 +438,30 @@
           2,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           3,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "move",
       "passed": true
@@ -247,6 +470,21 @@
       "details": {
         "atb": 25,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -259,14 +497,30 @@
           2,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           3,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "follower",
       "passed": true
@@ -275,6 +529,21 @@
       "details": {
         "atb": 75,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 75,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -287,14 +556,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 3
+        "theme": "lantern_hollow",
+        "turns": 3,
+        "xp": 0
       },
       "name": "scheduler_before_threshold",
       "passed": true
@@ -303,6 +588,21 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              6,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           6,
           3
@@ -315,14 +615,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 4
+        "theme": "lantern_hollow",
+        "turns": 4,
+        "xp": 0
       },
       "name": "scheduler_threshold",
       "passed": true
@@ -331,6 +647,21 @@
       "details": {
         "atb": 20,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 20,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              6,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           6,
           3
@@ -343,14 +674,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 3
+        "theme": "lantern_hollow",
+        "turns": 3,
+        "xp": 0
       },
       "name": "scheduler_remainder",
       "passed": true
@@ -359,6 +706,21 @@
       "details": {
         "atb": 50,
         "bottles": 0,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 50,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -371,14 +733,29 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 15,
+        "inventory": [
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "action_weights",
       "passed": true
@@ -387,6 +764,21 @@
       "details": {
         "atb": 50,
         "bottles": 0,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 50,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -399,14 +791,29 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 15,
+        "inventory": [
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "item_effect",
       "passed": true
@@ -415,6 +822,21 @@
       "details": {
         "atb": 50,
         "bottles": 0,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 50,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -427,14 +849,29 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 15,
+        "inventory": [
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "empty_item_rejected",
       "passed": true
@@ -443,6 +880,21 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -455,14 +907,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 0
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
       },
       "name": "invalid_actions_free",
       "passed": true
@@ -471,6 +939,21 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -483,14 +966,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           1,
           1
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 0
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
       },
       "name": "wall_collision",
       "passed": true
@@ -499,6 +998,21 @@
       "details": {
         "atb": 25,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -511,14 +1025,30 @@
           2,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           1,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "companion_swap",
       "passed": true
@@ -527,6 +1057,21 @@
       "details": {
         "atb": 40,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 40,
+            "charge": 0,
+            "hp": 6,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           3,
           3
@@ -539,14 +1084,30 @@
           1,
           3
         ],
+        "hook": 19,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "act",
       "passed": true
@@ -555,9 +1116,24 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 0,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              3
+            ],
+            "speed": 1.0,
+            "state": "dead"
+          }
+        ],
         "enemy": [
-          3,
-          3
+          -1,
+          -1
         ],
         "enemy_actions": 0,
         "enemy_hp": 0,
@@ -567,14 +1143,30 @@
           1,
           3
         ],
+        "hook": 18,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 55,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 2
+        "theme": "lantern_hollow",
+        "turns": 2,
+        "xp": 8
       },
       "name": "enemy_defeat",
       "passed": true
@@ -583,6 +1175,21 @@
       "details": {
         "atb": 50,
         "bottles": 2,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 50,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -595,14 +1202,31 @@
           3,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token",
+          "dew"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           4,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 2
+        "theme": "lantern_hollow",
+        "turns": 2,
+        "xp": 0
       },
       "name": "item_pickup",
       "passed": true
@@ -611,6 +1235,21 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 19,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              3
+            ],
+            "speed": 1.0,
+            "state": "attack"
+          }
+        ],
         "enemy": [
           3,
           3
@@ -623,14 +1262,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 17,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "enemy_damage",
       "passed": true
@@ -638,7 +1293,22 @@
     {
       "details": {
         "atb": 0,
-        "bottles": 1,
+        "bottles": 0,
+        "coat": 18,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              3
+            ],
+            "speed": 1.0,
+            "state": "attack"
+          }
+        ],
         "enemy": [
           3,
           3
@@ -651,22 +1321,56 @@
           1,
           3
         ],
+        "hook": 0,
         "hp": 0,
+        "inventory": [],
+        "level": 1,
+        "max_floors": 3,
+        "money": 25,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "lost",
-        "turns": 2
+        "theme": "lantern_hollow",
+        "turns": 2,
+        "xp": 0
       },
       "name": "defeat_terminal",
       "passed": true
     },
     {
       "details": {
+        "money": 25
+      },
+      "name": "defeat_clears_inventory",
+      "passed": true
+    },
+    {
+      "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -679,14 +1383,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 0
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
       },
       "name": "restart",
       "passed": true
@@ -695,6 +1415,21 @@
       "details": {
         "atb": 25,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -707,14 +1442,30 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 19,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "energy_starvation",
       "passed": true
@@ -723,6 +1474,33 @@
       "details": {
         "atb": 0,
         "bottles": 2,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          },
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "shardling",
+            "pos": [
+              9,
+              3
+            ],
+            "speed": 1.5,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -735,50 +1513,107 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 11,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 0
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
       },
       "name": "floor_transition",
       "passed": true
     },
     {
       "details": {
+        "enemies": 2,
+        "speed": 1.5
+      },
+      "name": "multi_enemy_on_floor2",
+      "passed": true
+    },
+    {
+      "details": {
         "atb": 0,
         "bottles": 2,
+        "coat": 20,
+        "enemies": [],
         "enemy": [
-          7,
-          3
+          -1,
+          -1
         ],
         "enemy_actions": 0,
-        "enemy_hp": 12,
+        "enemy_hp": 0,
         "energy": 63,
         "floor": 3,
         "follower": [
           1,
           3
         ],
+        "hook": 20,
         "hp": 11,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 75,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           10,
           8
         ],
         "seed": 42,
-        "status": "won",
-        "turns": 0
+        "status": "town",
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
       },
-      "name": "victory",
+      "name": "victory_returns_town",
       "passed": true
     },
     {
       "details": {
         "atb": 40,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 40,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              6,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           6,
           3
@@ -791,14 +1626,31 @@
           2,
           3
         ],
+        "hook": 20,
         "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token",
+          "hook_mat"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           3,
           3
         ],
         "seed": 71,
         "status": "playing",
-        "turns": 5
+        "theme": "lantern_hollow",
+        "turns": 5,
+        "xp": 0
       },
       "name": "deterministic_replay",
       "passed": true
@@ -823,6 +1675,21 @@
       "details": {
         "atb": 0,
         "bottles": 1,
+        "coat": 14,
+        "enemies": [
+          {
+            "atb": 0,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              3
+            ],
+            "speed": 1.0,
+            "state": "attack"
+          }
+        ],
         "enemy": [
           3,
           3
@@ -835,22 +1702,339 @@
           1,
           3
         ],
+        "hook": 20,
         "hp": 2,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token",
+          "hook_mat"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           2,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 40
+        "theme": "lantern_hollow",
+        "turns": 40,
+        "xp": 0
       },
       "name": "enemy_collision",
       "passed": true
     },
     {
       "details": {
+        "atb": 40,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 40,
+            "charge": 0,
+            "hp": 6,
+            "kind": "cinderling",
+            "pos": [
+              3,
+              2
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
+        "enemy": [
+          3,
+          2
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 6,
+        "energy": 99,
+        "floor": 1,
+        "follower": [
+          1,
+          3
+        ],
+        "hook": 19,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          2,
+          3
+        ],
+        "seed": 42,
+        "status": "playing",
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
+      },
+      "name": "diagonal_bump_attack",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 25,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
+        "enemy": [
+          7,
+          3
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 12,
+        "energy": 99,
+        "floor": 1,
+        "follower": [
+          2,
+          3
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          3,
+          2
+        ],
+        "seed": 42,
+        "status": "playing",
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
+      },
+      "name": "diagonal_step_supported",
+      "passed": true
+    },
+    {
+      "details": {
+        "fast": 37.5,
+        "slow": 25.0
+      },
+      "name": "enemy_speed_divergence",
+      "passed": true
+    },
+    {
+      "details": {
+        "hook": 10
+      },
+      "name": "stove_forge_repairs_hook",
+      "passed": true
+    },
+    {
+      "details": {
+        "partner": "wren"
+      },
+      "name": "partner_v1_locks_wren",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 25,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
+        "enemy": [
+          7,
+          3
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 12,
+        "energy": 99,
+        "floor": 1,
+        "follower": [
+          1,
+          3
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "hale",
+        "player": [
+          3,
+          3
+        ],
+        "seed": 42,
+        "status": "playing",
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
+      },
+      "name": "hale_loose_follow",
+      "passed": true
+    },
+    {
+      "details": {
+        "t1": "lantern_hollow"
+      },
+      "name": "theme_bands",
+      "passed": true
+    },
+    {
+      "details": {
+        "en": 99,
+        "inv": [
+          "dew",
+          "book_spark",
+          "hearth_token",
+          "nut"
+        ]
+      },
+      "name": "nut_pickup",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 30,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 30,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
+        "enemy": [
+          7,
+          3
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 12,
+        "energy": 99,
+        "floor": 1,
+        "follower": [
+          2,
+          4
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token",
+          "hook_mat"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          5,
+          5
+        ],
+        "seed": 42,
+        "status": "playing",
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
+      },
+      "name": "identify_at_stove",
+      "passed": true
+    },
+    {
+      "details": {
+        "kinds": [
+          "warden"
+        ],
+        "state": "boss"
+      },
+      "name": "boss_on_final_floor",
+      "passed": true
+    },
+    {
+      "details": {
+        "kinds": [
+          "cinderling",
+          "shardling",
+          "bramble"
+        ]
+      },
+      "name": "deeper_spawn_table",
+      "passed": true
+    },
+    {
+      "details": {
         "checked_scene": true,
-        "visible_label_text": "1F           Lv1            HP  20/20            99%"
+        "visible_label_text": "Lantern 1F/3 Lv1  HP 20/20  EN 99  DEW 1  ATB 25  HK20 $50"
       },
       "name": "hud",
       "passed": true
@@ -864,7 +2048,7 @@
     },
     {
       "details": {
-        "visible_label_text": "2F           Lv1            HP  11/20            99%"
+        "visible_label_text": "Lantern 2F/3 Lv1  HP 11/20  EN 99  DEW 1  ATB 25  HK20 $50"
       },
       "name": "classic_hud_tracks_damage_and_floor",
       "passed": true
@@ -880,6 +2064,21 @@
       "details": {
         "atb": 25,
         "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
         "enemy": [
           7,
           3
@@ -892,14 +2091,30 @@
           2,
           3
         ],
+        "hook": 20,
         "hp": 11,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           3,
           3
         ],
         "seed": 42,
         "status": "playing",
-        "turns": 1
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
       },
       "name": "dialogue_does_not_spend_game_actions",
       "passed": true
@@ -907,29 +2122,278 @@
     {
       "details": {
         "atb": 0,
-        "bottles": 4,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [],
         "enemy": [
-          7,
-          3
+          -1,
+          -1
         ],
-        "enemy_actions": 3,
+        "enemy_actions": 0,
         "enemy_hp": 0,
-        "energy": 55,
+        "energy": 98,
         "floor": 3,
         "follower": [
-          10,
-          7
+          1,
+          3
         ],
-        "hp": 11,
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 75,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
         "player": [
           10,
           8
         ],
         "seed": 42,
-        "status": "won",
-        "turns": 45
+        "status": "town",
+        "theme": "lantern_hollow",
+        "turns": 2,
+        "xp": 0
       },
       "name": "complete_playable_loop",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 0,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [],
+        "enemy": [
+          -1,
+          -1
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 0,
+        "energy": 100,
+        "floor": 1,
+        "follower": [
+          1,
+          3
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          2,
+          3
+        ],
+        "seed": 42,
+        "status": "town",
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
+      },
+      "name": "town_hub",
+      "passed": true
+    },
+    {
+      "details": {
+        "d": 2,
+        "t": "crystal_depths"
+      },
+      "name": "enter_crystal",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 17
+      },
+      "name": "trap_spike",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 25,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [
+          {
+            "atb": 25,
+            "charge": 0,
+            "hp": 12,
+            "kind": "cinderling",
+            "pos": [
+              7,
+              3
+            ],
+            "speed": 1.0,
+            "state": "chase"
+          }
+        ],
+        "enemy": [
+          7,
+          3
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 12,
+        "energy": 99,
+        "floor": 1,
+        "follower": [
+          1,
+          3
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          2,
+          3
+        ],
+        "seed": 42,
+        "status": "playing",
+        "theme": "lantern_hollow",
+        "turns": 1,
+        "xp": 0
+      },
+      "name": "book_spark_consumes",
+      "passed": true
+    },
+    {
+      "details": {
+        "atb": 0,
+        "bottles": 1,
+        "coat": 20,
+        "enemies": [],
+        "enemy": [
+          -1,
+          -1
+        ],
+        "enemy_actions": 0,
+        "enemy_hp": 0,
+        "energy": 100,
+        "floor": 1,
+        "follower": [
+          1,
+          3
+        ],
+        "hook": 20,
+        "hp": 20,
+        "inventory": [
+          "dew",
+          "book_spark",
+          "hearth_token"
+        ],
+        "level": 1,
+        "max_floors": 3,
+        "money": 50,
+        "nut": [
+          3,
+          5
+        ],
+        "partner": "wren",
+        "player": [
+          2,
+          3
+        ],
+        "seed": 42,
+        "status": "town",
+        "theme": "lantern_hollow",
+        "turns": 0,
+        "xp": 0
+      },
+      "name": "local_save_roundtrip",
+      "passed": true
+    },
+    {
+      "details": {
+        "hook": 7,
+        "inv": [
+          "hook_mat",
+          "hearth_token"
+        ],
+        "partner": "hale"
+      },
+      "name": "save_v1_migrates_names",
+      "passed": true
+    },
+    {
+      "details": {
+        "status": "playing"
+      },
+      "name": "corrupt_save_rejected",
+      "passed": true
+    },
+    {
+      "details": "Save corrupt.",
+      "name": "future_save_rejected",
+      "passed": true
+    },
+    {
+      "details": {
+        "energy": 98
+      },
+      "name": "deeper_floor_hunger",
+      "passed": true
+    },
+    {
+      "details": {
+        "known": [
+          "(4, 3)"
+        ]
+      },
+      "name": "trap_revealed_before_step",
+      "passed": true
+    },
+    {
+      "details": {
+        "foes": 3,
+        "msg": "The den wakes. 2 cinderlings rush in.",
+        "open": 1
+      },
+      "name": "monster_house_leaves_exit",
+      "passed": true
+    },
+    {
+      "details": {
+        "charge": 86.25,
+        "hp": 20,
+        "msg": "Hollow Warden gathers a blast."
+      },
+      "name": "boss_telegraph_before_blast",
+      "passed": true
+    },
+    {
+      "details": {
+        "floors": 3,
+        "seeds": 150
+      },
+      "name": "lantern_150_seeds_reach_stairs",
       "passed": true
     }
   ],

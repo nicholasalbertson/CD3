@@ -1,7 +1,7 @@
 extends Node
 class_name SimState
 
-## Authoritative simulation state for Chocobo's Dungeon 2 first slice.
+## Legacy simulation state kept beside the active app/simulation.gd loop.
 ## Presentation reads from this; tests assert against it.
 ## All ATB increments are ESTIMATES. See MECHANICS.md / mechanics.json.
 

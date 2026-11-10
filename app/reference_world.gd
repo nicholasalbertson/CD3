@@ -1,18 +1,28 @@
 extends "res://visual_world.gd"
-## Supplied CD2 artwork and brown cave surfaces. All simulation remains in simulation.gd.
-## World dimensions and camera choices are presentation estimates from the references.
+## Original procedural billboards. All simulation remains in simulation.gd.
+## World dimensions and camera choices are presentation estimates.
 const CAMERA_OFFSET = Vector3(0.5, 10.5, 8.8)
 const WALK_ANIM_FPS := 10.0 ## ESTIMATE presentation walk cycle rate
+const HERO_KEY := "Pell"
+const PARTNER_KEY := "Wren"
+const FOE_KEY := "Cinderling"
 var artwork: Dictionary = {}
 var artwork_materials: Array[ShaderMaterial] = []
 var anim_sets: Dictionary = {} ## key -> {idle:{dir:tex}, walk:{dir:[tex]}, frame:float, stem:String, folder:String}
-var anim_facing: Dictionary = {"Chocobo": Vector2i(0, -1), "Mog": Vector2i(1, 0), "Goblin": Vector2i(-1, 0)}
-var anim_moving: Dictionary = {"Chocobo": false, "Mog": false, "Goblin": false}
+var anim_facing: Dictionary = {"Pell": Vector2i(0, -1), "Wren": Vector2i(1, 0), "Cinderling": Vector2i(-1, 0)}
+var anim_moving: Dictionary = {"Pell": false, "Wren": false, "Cinderling": false}
 var wall_cells_covered: int = 0
 var wall_segments: int = 0
 var cave_width: float = 0.0
 var extra_foes: Array = [] ## Node3D billboards for enemies[1..]
 var extra_foe_targets: Array = [] ## Vector3
+var anim_pose: Dictionary = {}
+var pose_time: Dictionary = {}
+var flash_time: Dictionary = {}
+var shake: float = 0.0
+var boss_telegraph: bool = false
+var trap_markers: Array = []
+var current_theme: String = ""
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -28,31 +38,43 @@ func _dir_name(facing: Vector2i) -> String:
 		return "south"
 	return "north"
 
+func _clip_frames(folder: String, stem: String, clip: String, facing_name: String) -> Array:
+	var frames: Array = []
+	for i in range(8):
+		var path := "%s/%s/%s_%s_%s_%02d.png" % [folder, clip, stem, clip, facing_name, i]
+		if ResourceLoader.exists(path):
+			frames.append(load(path))
+		else:
+			break
+	if frames.is_empty() and clip == "idle":
+		var single := "%s/idle/%s_idle_%s.png" % [folder, stem, facing_name]
+		if ResourceLoader.exists(single):
+			frames.append(load(single))
+	return frames
+
 func _load_anim_set(folder: String, stem: String) -> Dictionary:
 	var dirs := ["north", "south", "east", "west"]
-	var idle := {}
-	var walk := {}
-	for d in dirs:
-		var idle_path := "%s/idle/%s_idle_%s.png" % [folder, stem, d]
-		if ResourceLoader.exists(idle_path):
-			idle[d] = load(idle_path)
-		var frames: Array = []
-		for i in range(4):
-			var wp := "%s/walk/%s_walk_%s_%02d.png" % [folder, stem, d, i]
-			if ResourceLoader.exists(wp):
-				frames.append(load(wp))
-		if frames.size() > 0:
-			walk[d] = frames
+	var clips := {}
+	for clip in ["idle", "walk", "attack", "hit", "faint"]:
+		var by_dir := {}
+		for d in dirs:
+			var frames := _clip_frames(folder, stem, clip, d)
+			if frames.size() > 0:
+				by_dir[d] = frames
+		clips[clip] = by_dir
 	var primary := "%s/%s.png" % [folder, stem]
 	var fallback: Texture2D = load(primary) if ResourceLoader.exists(primary) else null
 	for d in dirs:
-		if not idle.has(d) and fallback:
-			idle[d] = fallback
-		if not walk.has(d) and walk.size() > 0:
-			walk[d] = walk.values()[0]
-		elif not walk.has(d) and idle.has(d):
-			walk[d] = [idle[d]]
-	return {"idle": idle, "walk": walk, "frame": 0.0, "stem": stem, "folder": folder}
+		if not clips["idle"].has(d) and fallback:
+			clips["idle"][d] = [fallback]
+		if not clips["walk"].has(d) and clips["idle"].has(d):
+			clips["walk"][d] = clips["idle"][d]
+	return {"clips": clips, "frame": 0.0, "stem": stem, "folder": folder}
+
+func _first_frame(frames: Variant) -> Texture2D:
+	if frames is Array and (frames as Array).size() > 0:
+		return frames[0]
+	return frames
 
 func make_character(key: String, path: String, height: float, shadow_size: float, stem: String = "") -> Node3D:
 	var root = Node3D.new()
@@ -63,9 +85,9 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	if stem.is_empty():
 		stem = path.get_file().get_basename()
 	anim_sets[key] = _load_anim_set(folder, stem)
-	var idle: Dictionary = anim_sets[key]["idle"]
+	var idle: Dictionary = anim_sets[key]["clips"]["idle"]
 	if idle.has("south"):
-		texture = idle["south"]
+		texture = _first_frame(idle["south"])
 	var quad = QuadMesh.new()
 	quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
 	# Bottom vertices sit above ground, independent of camera pitch and animation.
@@ -89,23 +111,23 @@ func make_character(key: String, path: String, height: float, shadow_size: float
 	artwork_materials.append(mat)
 	return root
 
-func make_chocobo() -> Node3D:
-	return make_character("Chocobo", "res://assets/characters/chocobo/chocobo.png", 1.85, 1.05, "chocobo")
+func make_hero() -> Node3D:
+	return make_character(HERO_KEY, "res://assets/characters/pell/pell.png", 1.85, 1.05, "pell")
 
-func make_moogle() -> Node3D:
-	return make_character("Mog", "res://assets/characters/mog/mog.png", 1.55, 0.8, "mog")
+func make_partner() -> Node3D:
+	return make_character(PARTNER_KEY, "res://assets/characters/wren/wren.png", 1.35, 0.75, "wren")
 
-func make_goblin() -> Node3D:
-	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9, "goblin")
+func make_foe() -> Node3D:
+	return make_character(FOE_KEY, "res://assets/enemies/cinderlings/cinderling.png", 1.7, 0.85, "cinderling")
 
 func _retarget_billboard(key: String, path: String, stem: String, height: float) -> void:
-	## Swap an existing billboard to another authentic primary (S1.3). No new formulas.
+	## Swap an existing billboard onto another original sheet.
 	if not artwork.has(key) or not ResourceLoader.exists(path):
 		return
 	var folder := path.get_base_dir()
 	anim_sets[key] = _load_anim_set(folder, stem)
-	var idle: Dictionary = anim_sets[key]["idle"]
-	var texture: Texture2D = idle["south"] if idle.has("south") else load(path)
+	var idle: Dictionary = anim_sets[key]["clips"]["idle"]
+	var texture: Texture2D = _first_frame(idle["south"]) if idle.has("south") else load(path)
 	var quad := artwork[key].mesh as QuadMesh
 	if quad:
 		quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
@@ -113,49 +135,52 @@ func _retarget_billboard(key: String, path: String, stem: String, height: float)
 	artwork[key].material_override.set_shader_parameter("albedo_texture", texture)
 
 func _apply_floor_roster(sim) -> void:
-	# S5 partner art + enemy kinds from sim (ESTIMATE presentation).
 	match str(sim.partner_id):
-		"cid":
-			_retarget_billboard("Mog", "res://assets/characters/cid/cid.png", "cid", 1.7)
-		"shiroma":
-			if ResourceLoader.exists("res://assets/characters/shiroma/shiroma.png"):
-				_retarget_billboard("Mog", "res://assets/characters/shiroma/shiroma.png", "shiroma", 1.6)
-			else:
-				_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+		"hale":
+			_retarget_billboard(PARTNER_KEY, "res://assets/characters/hale/hale.png", "hale", 1.7)
+		"ivo":
+			_retarget_billboard(PARTNER_KEY, "res://assets/characters/ivo/ivo.png", "ivo", 1.7)
 		_:
-			_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+			_retarget_billboard(PARTNER_KEY, "res://assets/characters/wren/wren.png", "wren", 1.35)
 	var pe: Dictionary = sim.primary_enemy() if sim.has_method("primary_enemy") else {}
-	var kind := str(pe.get("kind", "goblin"))
-	_apply_enemy_billboard("Goblin", kind)
-	_ensure_extra_foes(sim)
+	var kind := str(pe.get("kind", "cinderling"))
+	var theme := str(sim.theme_id()) if sim.has_method("theme_id") else "lantern_hollow"
+	_apply_enemy_billboard(FOE_KEY, kind, theme)
+	_ensure_extra_foes(sim, theme)
 
-func _enemy_art(kind: String) -> Array:
+func _enemy_art(kind: String, theme: String = "lantern_hollow") -> Array:
 	## [path, stem, height]
 	match kind:
-		"skeleton":
-			return ["res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85]
-		"bomb":
-			return ["res://assets/enemies/bombs/bomb.png", "bomb", 1.6]
-		"tonberry":
-			return ["res://assets/enemies/tonberries/tonberry.png", "tonberry", 1.55]
-		"malboro":
-			return ["res://assets/enemies/malboros/malboro.png", "malboro", 2.0]
-		"behemoth":
-			if ResourceLoader.exists("res://assets/enemies/behemoths/behemoth.png"):
-				return ["res://assets/enemies/behemoths/behemoth.png", "behemoth", 2.2]
-			return ["res://assets/enemies/behemoths/king_behemoth_ingame_sprite.png", "king_behemoth_ingame_sprite", 2.2]
+		"cinderling":
+			if theme == "crystal_depths":
+				return ["res://assets/enemies/glints/glint.png", "glint", 1.7]
+			if theme == "ember_sanctuary":
+				return ["res://assets/enemies/ashlings/ashling.png", "ashling", 1.7]
+			return ["res://assets/enemies/cinderlings/cinderling.png", "cinderling", 1.7]
+		"shardling":
+			return ["res://assets/enemies/shardlings/shardling.png", "shardling", 1.8]
+		"bramble":
+			return ["res://assets/enemies/brambles/bramble.png", "bramble", 1.55]
+		"mite":
+			return ["res://assets/enemies/mites/mite.png", "mite", 1.45]
+		"warden":
+			return ["res://assets/enemies/wardens/warden.png", "warden", 2.15]
+		"sentinel":
+			return ["res://assets/enemies/sentinels/sentinel.png", "sentinel", 2.25]
+		"ashhorn":
+			return ["res://assets/enemies/ashhorns/ashhorn.png", "ashhorn", 1.7]
 		_:
-			return ["res://assets/enemies/goblins/goblin.png", "goblin", 1.8]
+			return ["res://assets/enemies/cinderlings/cinderling.png", "cinderling", 1.7]
 
-func _apply_enemy_billboard(key: String, kind: String) -> void:
-	var art: Array = _enemy_art(kind)
+func _apply_enemy_billboard(key: String, kind: String, theme: String = "lantern_hollow") -> void:
+	var art: Array = _enemy_art(kind, theme)
 	if ResourceLoader.exists(art[0]):
 		_retarget_billboard(key, art[0], art[1], art[2])
 
-func _ensure_extra_foes(sim) -> void:
+func _ensure_extra_foes(sim, theme: String = "lantern_hollow") -> void:
 	while extra_foes.size() < maxi(0, sim.enemies.size() - 1):
 		var idx := extra_foes.size() + 1
-		var node: Node3D = make_character("Foe%d" % idx, "res://assets/enemies/goblins/goblin.png", 1.7, 0.8, "goblin")
+		var node: Node3D = make_character("Foe%d" % idx, "res://assets/enemies/cinderlings/cinderling.png", 1.7, 0.8, "cinderling")
 		actors.add_child(node)
 		extra_foes.append(node)
 		extra_foe_targets.append(node.position)
@@ -165,7 +190,7 @@ func _ensure_extra_foes(sim) -> void:
 		var alive: bool = i + 1 < sim.enemies.size() and int(sim.enemies[i + 1].hp) > 0
 		extra_foes[i].visible = alive
 		if alive:
-			_apply_enemy_billboard("Foe%d" % (i + 1), str(sim.enemies[i + 1].kind))
+			_apply_enemy_billboard("Foe%d" % (i + 1), str(sim.enemies[i + 1].kind), theme)
 
 func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	var label := Label3D.new()
@@ -181,7 +206,7 @@ func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
 	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
 
 func stone_material(sim, wall: bool) -> StandardMaterial3D:
-	var theme := "mysterious_dungeon"
+	var theme := "lantern_hollow"
 	if sim != null and sim.has_method("theme_id"):
 		theme = sim.theme_id()
 	var key = "%s|%d|%s" % [theme, current_floor, wall]
@@ -189,7 +214,7 @@ func stone_material(sim, wall: bool) -> StandardMaterial3D:
 		return stone_cache[key]
 	var path := "res://assets/tiles/%s/%s.png" % [theme, "wall" if wall else "floor"]
 	if not ResourceLoader.exists(path):
-		path = "res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor")
+		path = "res://assets/tiles/lantern_hollow/%s.png" % ("wall" if wall else "floor")
 	var mat = StandardMaterial3D.new()
 	mat.albedo_texture = load(path)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -200,6 +225,7 @@ func build_floor(sim) -> void:
 	clear_effects()
 	current_floor = sim.floor_number
 	current_seed = sim.run_seed
+	current_theme = str(sim.theme_id()) if sim.has_method("theme_id") else "lantern_hollow"
 	cave_width = (sim.SIZE.x - 1) * TILE
 	if is_instance_valid(scenery):
 		remove_child(scenery)
@@ -241,16 +267,76 @@ func build_floor(sim) -> void:
 	bottle.position = world_position(sim.item)
 	batch_static_scenery()
 	apply_psx_materials(self)
+	var ambient := Vector3(0.30, 0.20, 0.12)
+	var key := Vector3(0.92, 0.62, 0.28)
+	var glow := Color("ffb45a")
+	if current_theme == "crystal_depths":
+		ambient = Vector3(0.16, 0.24, 0.34)
+		key = Vector3(0.55, 0.78, 0.98)
+		glow = Color("9ad8ff")
+	elif current_theme == "ember_sanctuary":
+		ambient = Vector3(0.34, 0.12, 0.08)
+		key = Vector3(1.05, 0.42, 0.16)
+		glow = Color("ff6a2a")
 	for mat in psx_material_cache.values():
-		mat.set_shader_parameter("ambient_color", Vector3(0.25, 0.24, 0.23))
-		mat.set_shader_parameter("key_color", Vector3(0.64, 0.61, 0.57))
+		mat.set_shader_parameter("ambient_color", ambient)
+		mat.set_shader_parameter("key_color", key)
 		mat.set_shader_parameter("light_direction", Vector3(0.1, 0.85, 0.5))
 		mat.set_shader_parameter("point_light_count", 0)
 		mat.set_shader_parameter("fog_start", 14.0)
 		mat.set_shader_parameter("fog_end", 32.0)
+	_add_theme_glows(glow)
 	var cave_material: ShaderMaterial = retro_material(wall_material)
 	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
 	cave_material.set_shader_parameter("use_top_texture", true)
+
+func _add_theme_glows(glow: Color) -> void:
+	for spot in [Vector3(2.2, 1.15, 2.4), Vector3(7.4, 1.35, 6.2), Vector3(11.0, 0.9, 3.5)]:
+		var lamp := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.12
+		mesh.height = 0.24
+		lamp.mesh = mesh
+		lamp.position = spot
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = glow
+		mat.emission_enabled = true
+		mat.emission = glow
+		mat.emission_energy_multiplier = 3.2
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lamp.material_override = mat
+		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		scenery.add_child(lamp)
+		var light := OmniLight3D.new()
+		light.light_color = glow
+		light.light_energy = 0.8
+		light.omni_range = 4.5
+		light.position = spot
+		light.shadow_enabled = false
+		scenery.add_child(light)
+
+func _sync_trap_markers(sim) -> void:
+	var cells: Array = sim.known_traps.keys()
+	while trap_markers.size() < cells.size():
+		var marker := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.09
+		mesh.height = 0.18
+		marker.mesh = mesh
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("ff8a2a")
+		mat.emission_enabled = true
+		mat.emission = Color("ff8a2a")
+		mat.emission_energy_multiplier = 2.4
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		marker.material_override = mat
+		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(marker)
+		trap_markers.append(marker)
+	for i in range(trap_markers.size()):
+		trap_markers[i].visible = i < cells.size()
+		if trap_markers[i].visible:
+			trap_markers[i].position = world_position(cells[i]) + Vector3(0, 0.42 + sin(clock * 6.0 + float(i)) * 0.04, 0)
 
 func build_cave_walls(sim) -> void:
 	# Merge occupied rectangles so a continuous cave edge does not become a row
@@ -323,10 +409,11 @@ func make_portal(pos: Vector3) -> void:
 		block(root, Vector3(0, 0.04 + i * 0.045, 0.36 - i * 0.22), Vector3(0.92, 0.08, 0.28), wall_material, 0.025)
 
 func sync(sim, instant: bool = false) -> void:
-	var rebuilt: bool = current_floor != sim.floor_number or current_seed != sim.run_seed
+	var theme_now := str(sim.theme_id()) if sim.has_method("theme_id") else current_theme
+	var rebuilt: bool = current_floor != sim.floor_number or current_seed != sim.run_seed or current_theme != theme_now
 	var prev_hero := hero_target
 	var prev_mog := companion_target
-	var prev_gob := goblin_target
+	var prev_gob := foe_target
 	var enemy_lost: int = maxi(0, last_enemy_hp - sim.enemy_hp)
 	var hero_lost: int = maxi(0, last_hp - sim.hp)
 	super.sync(sim, instant)
@@ -338,27 +425,46 @@ func sync(sim, instant: bool = false) -> void:
 	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
 	if not instant:
 		if enemy_lost > 0:
-			_float_damage(goblin.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
+			_float_damage(foe.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
+			_trigger_pose(FOE_KEY, "faint" if sim.enemy_hp <= 0 else "hit", 0.7 if sim.enemy_hp <= 0 else 0.28)
 		if hero_lost > 0:
 			_float_damage(hero.position + Vector3(0, 1.55, 0), hero_lost, Color("f59977"))
-	anim_facing["Chocobo"] = sim.facing
-	anim_moving["Chocobo"] = hero_target.distance_to(prev_hero) > 0.01
+			_trigger_pose(HERO_KEY, "hit", 0.32)
+			_trigger_pose(PARTNER_KEY, "hit", 0.32)
+			shake = minf(0.42, 0.1 + float(hero_lost) * 0.04)
+		if str(sim.presented_action) == "attack":
+			_trigger_pose(HERO_KEY, "attack", 0.34)
+			_trigger_pose(PARTNER_KEY, "attack", 0.34)
+		if str(sim.status) == "lost":
+			_trigger_pose(HERO_KEY, "faint", 1.4)
+			_trigger_pose(PARTNER_KEY, "faint", 1.4)
+		sim.presented_action = ""
+	else:
+		shake = 0.0
+		flash_time.clear()
+	boss_telegraph = false
+	for foe_state in sim.enemies:
+		if str(foe_state.get("kind", "")) in ["warden", "sentinel", "ashhorn"] and float(foe_state.get("charge", 0.0)) >= 75.0 and float(foe_state.get("charge", 0.0)) < float(sim.CHARGE_LIMIT):
+			boss_telegraph = true
+	_sync_trap_markers(sim)
+	anim_facing["Pell"] = sim.facing
+	anim_moving["Pell"] = hero_target.distance_to(prev_hero) > 0.01
 	if companion_target.distance_to(prev_mog) > 0.01:
 		var d: Vector3 = companion_target - prev_mog
-		anim_facing["Mog"] = Vector2i(signi(d.x), signi(d.z))
-		if absi(anim_facing["Mog"].x) >= absi(anim_facing["Mog"].y):
-			anim_facing["Mog"].y = 0
+		anim_facing["Wren"] = Vector2i(signi(d.x), signi(d.z))
+		if absi(anim_facing["Wren"].x) >= absi(anim_facing["Wren"].y):
+			anim_facing["Wren"].y = 0
 		else:
-			anim_facing["Mog"].x = 0
-		anim_moving["Mog"] = true
-	if goblin_target.distance_to(prev_gob) > 0.01:
-		var gd: Vector3 = goblin_target - prev_gob
-		anim_facing["Goblin"] = Vector2i(signi(gd.x), signi(gd.z))
-		if absi(anim_facing["Goblin"].x) >= absi(anim_facing["Goblin"].y):
-			anim_facing["Goblin"].y = 0
+			anim_facing["Wren"].x = 0
+		anim_moving["Wren"] = true
+	if foe_target.distance_to(prev_gob) > 0.01:
+		var gd: Vector3 = foe_target - prev_gob
+		anim_facing["Cinderling"] = Vector2i(signi(gd.x), signi(gd.z))
+		if absi(anim_facing["Cinderling"].x) >= absi(anim_facing["Cinderling"].y):
+			anim_facing["Cinderling"].y = 0
 		else:
-			anim_facing["Goblin"].x = 0
-		anim_moving["Goblin"] = true
+			anim_facing["Cinderling"].x = 0
+		anim_moving["Cinderling"] = true
 	# Extra foes follow sim.enemies[1..]
 	for i in range(extra_foes.size()):
 		if i + 1 >= sim.enemies.size():
@@ -388,6 +494,14 @@ func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float 
 		mat.set_shader_parameter("snap_resolution", resolution)
 		mat.set_shader_parameter("jitter_strength", jitter * 0.35)
 
+func _trigger_pose(key: String, pose: String, seconds: float) -> void:
+	if str(anim_pose.get(key, "")) != pose and anim_sets.has(key):
+		anim_sets[key]["frame"] = 0.0
+	anim_pose[key] = pose
+	pose_time[key] = seconds
+	if pose == "hit" or pose == "attack":
+		flash_time[key] = 0.14
+
 func _apply_dir_frame(key: String, delta: float) -> void:
 	if not anim_sets.has(key) or not artwork.has(key):
 		return
@@ -395,20 +509,40 @@ func _apply_dir_frame(key: String, delta: float) -> void:
 	var facing: Vector2i = anim_facing.get(key, Vector2i(0, 1))
 	var moving: bool = anim_moving.get(key, false)
 	var dname := _dir_name(facing)
-	var idle: Dictionary = anim["idle"]
-	var walk: Dictionary = anim["walk"]
-	var tex: Texture2D = null
-	if moving and walk.has(dname) and (walk[dname] as Array).size() > 0:
-		anim["frame"] = float(anim["frame"]) + delta * WALK_ANIM_FPS
-		var frames: Array = walk[dname]
-		tex = frames[int(anim["frame"]) % frames.size()]
+	var pose := str(anim_pose.get(key, "idle"))
+	if float(pose_time.get(key, 0.0)) <= 0.0:
+		pose = "walk" if moving else "idle"
+	var clips: Dictionary = anim["clips"]
+	var bucket: Dictionary = clips.get(pose, {})
+	if not bucket.has(dname):
+		pose = "walk" if moving else "idle"
+		bucket = clips.get(pose, {})
+	if not bucket.has(dname):
+		return
+	var frames: Array = bucket[dname]
+	var rate := WALK_ANIM_FPS
+	if pose == "idle":
+		rate = 2.2
+	elif pose == "hit":
+		rate = 8.0
+	elif pose == "faint":
+		rate = 6.0
+	elif pose == "attack":
+		rate = 12.0
+	anim["frame"] = float(anim["frame"]) + delta * rate
+	var index := int(anim["frame"])
+	if pose == "faint" or pose == "attack" or pose == "hit":
+		index = mini(index, frames.size() - 1)
 	else:
-		anim["frame"] = 0.0
-		if idle.has(dname):
-			tex = idle[dname]
-	if tex:
-		artwork[key].material_override.set_shader_parameter("albedo_texture", tex)
-		artwork[key].material_override.set_shader_parameter("flip_h", false)
+		index = posmod(index, frames.size())
+	var tex: Texture2D = frames[index]
+	artwork[key].material_override.set_shader_parameter("albedo_texture", tex)
+	artwork[key].material_override.set_shader_parameter("flip_h", false)
+	var tint := Color.WHITE
+	if float(flash_time.get(key, 0.0)) > 0.0:
+		tint = Color(1.5, 1.22, 1.05)
+		flash_time[key] = maxf(0.0, float(flash_time[key]) - delta)
+	artwork[key].material_override.set_shader_parameter("albedo_color", tint)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hero):
@@ -419,35 +553,44 @@ func _process(delta: float) -> void:
 	var moving: float = clampf(hero.position.distance_to(hero_target), 0.0, 1.0)
 	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
 	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
-	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-delta * 11.0))
 	for i in range(extra_foes.size()):
 		if i < extra_foe_targets.size() and extra_foes[i].visible:
 			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
 			if extra_foes[i].position.distance_to(extra_foe_targets[i]) < 0.04:
 				anim_moving["Foe%d" % (i + 1)] = false
 	if hero.position.distance_to(hero_target) < 0.04:
-		anim_moving["Chocobo"] = false
+		anim_moving["Pell"] = false
 	if companion.position.distance_to(companion_target) < 0.04:
-		anim_moving["Mog"] = false
-	if goblin.position.distance_to(goblin_target) < 0.04:
-		anim_moving["Goblin"] = false
-	_apply_dir_frame("Chocobo", delta)
-	_apply_dir_frame("Mog", delta)
-	_apply_dir_frame("Goblin", delta)
+		anim_moving["Wren"] = false
+	if foe.position.distance_to(foe_target) < 0.04:
+		anim_moving["Cinderling"] = false
+	_apply_dir_frame("Pell", delta)
+	_apply_dir_frame("Wren", delta)
+	_apply_dir_frame("Cinderling", delta)
 	for i in range(extra_foes.size()):
 		_apply_dir_frame("Foe%d" % (i + 1), delta)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
-	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
-	artwork.Chocobo.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
+	artwork.Pell.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
+	artwork.Pell.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
 	# Strike lunge toward camera plane while hit flash scales the foe (S1.2).
-	artwork.Chocobo.position.z = -strike * 0.22
-	artwork.Mog.position.y = absf(sin(clock * 2.8)) * 0.015
-	artwork.Goblin.position.y = absf(sin(clock * 2.0)) * 0.01
-	artwork.Goblin.scale = Vector3.ONE * (1.0 + strike * 0.12)
+	artwork.Pell.position.z = -strike * 0.22
+	artwork.Wren.position.y = absf(sin(clock * 2.8)) * 0.015
+	artwork.Cinderling.position.y = absf(sin(clock * 2.0)) * 0.01
+	var foe_pulse := 1.0 + (sin(clock * 18.0) * 0.08 if boss_telegraph else 0.0)
+	artwork.Cinderling.scale = Vector3.ONE * (1.0 + strike * 0.12) * foe_pulse
 	var wanted_focus = camera_focus(hero.position)
 	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))
-	camera.position = focus + CAMERA_OFFSET
+	shake = maxf(0.0, shake - delta * 1.3)
+	for pose_key in pose_time.keys():
+		pose_time[pose_key] = maxf(0.0, float(pose_time[pose_key]) - delta)
+	var shake_off := Vector3.ZERO
+	if shake > 0.0:
+		shake_off = Vector3(sin(clock * 47.0), cos(clock * 53.0) * 0.35, sin(clock * 41.0)) * shake
+	if boss_telegraph:
+		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
+	camera.position = focus + CAMERA_OFFSET + shake_off
 	for i in range(effects.size() - 1, -1, -1):
 		var effect = effects[i]
 		effect.life -= delta
@@ -462,4 +605,4 @@ func _process(delta: float) -> void:
 			effect.node.scale = Vector3.ONE * maxf(0.05, effect.life / 0.65)
 
 func enemy_screen_position() -> Vector2:
-	return camera.unproject_position(goblin.position + Vector3(0, 1.9, 0))
+	return camera.unproject_position(foe.position + Vector3(0, 1.9, 0))

@@ -9,8 +9,8 @@
       "name": "Godot Engine"
     },
     {
-      "license": "See assets/ASSETS_PROVENANCE.md; user-supplied reference art, not an independently licensed commercial pack",
-      "name": "Supplied CD2 character PNGs and screenshot-derived cave crops"
+      "license": "Original procedural art and audio. See assets/ASSETS_PROVENANCE.md",
+      "name": "Ashlantern sprites, tiles, and synthesized audio"
     }
   ],
   "presentation_estimates": {
@@ -93,7 +93,7 @@
     "output": "artifacts/self-test.json"
   },
   "source_status": "15 ISO9660 entries and boot SLUS_008.14;1 inventoried; visual references and a parallel prototype supplied in Cd3.zip. No original gameplay formulas recovered; all numeric values remain estimates.",
-  "title": "Chocobo Dungeon \u2014 visual prototype",
+  "title": "Ashlantern",
   "unknowns": [
     "Original action increments, relative speed formula, ordering, overflow and ties",
     "Original map generation, collision, companion and transition semantics",
