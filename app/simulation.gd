@@ -16,7 +16,7 @@ const ENEMY_DAMAGE = 3 ## ESTIMATE
 const HOOK_MAX = 20 ## ESTIMATE lantern-hook durability
 const COAT_MAX = 20 ## ESTIMATE travel-coat durability
 const INV_CAP = 12 ## ESTIMATE
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const SAVE_PATH := "user://ashlantern_save.json"
 const LEGACY_SAVE_PATH := "user://cd2_v1_save.json" ## pre-rename saves; loaded once, rewritten on the next save
 const BOSS_KINDS := ["warden", "sentinel", "ashhorn"]
@@ -26,7 +26,7 @@ const ITEM_MIGRATION := {"claw_mat": "hook_mat", "feather_escape": "hearth_token
 const DUNGEONS := [
 	{"id": 1, "name": "Lantern Hollow", "theme": "lantern_hollow", "floors": 3, "boss_kind": "warden", "boss_hp": 30, "boss_name": "Hollow Warden"},
 	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 4, "boss_kind": "sentinel", "boss_hp": 36, "boss_name": "Crystal Sentinel"},
-	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "ashhorn", "boss_hp": 48, "boss_name": "Ember Ashhorn"},
+	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "ashhorn", "boss_hp": 40, "boss_name": "Ember Ashhorn"},
 ]
 
 var run_seed: int = 42
@@ -76,6 +76,18 @@ var hook_affix: String = "" ## ESTIMATE: bright adds 1 damage
 var coat_guard: int = 0 ## ESTIMATE ward book, absorbs one hit
 var known_traps: Dictionary = {} ## cell -> kind, revealed when the player steps adjacent
 var presented_action: String = "" ## last spent action, for presentation only; not part of the save or snapshot
+## Status turns. ESTIMATE durations. 0 means clear.
+var poison: int = 0
+var sleep_turns: int = 0
+var confusion: int = 0
+var gear_rank: int = 0 ## ESTIMATE, rises as dungeons are cleared
+var hard_mode: bool = false ## ESTIMATE optional harder rules
+var bonus_depth: int = 0 ## deepest bonus-dungeon floor reached
+var tutorial_step: int = 0 ## 1–7 active, -1 finished or skipped, 0 not started
+var tutorial_done: bool = false
+var run_kills: int = 0
+var run_hurt: int = 0
+var lowest_energy: int = 100
 
 func dungeon_meta() -> Dictionary:
 	for d in DUNGEONS:
@@ -109,6 +121,17 @@ func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
 	hook_bonus = 0
 	hook_affix = ""
 	coat_guard = 0
+	poison = 0
+	sleep_turns = 0
+	confusion = 0
+	gear_rank = 0
+	hard_mode = false
+	bonus_depth = 0
+	tutorial_step = 0
+	tutorial_done = false
+	run_kills = 0
+	run_hurt = 0
+	lowest_energy = 100
 	known_traps.clear()
 	presented_action = ""
 	if begin_in_town:
@@ -142,10 +165,15 @@ func enter_dungeon(id: int) -> bool:
 	status = "playing"
 	turns = 0
 	generate_floor()
+	if id == 1 and not tutorial_done:
+		tutorial_step = 1
 	note("%s — floor 1/%d. Watch traps and hunger." % [dungeon_meta().name, max_floors])
 	return true
 
 func theme_id() -> String:
+	if dungeon_id == 4:
+		var cycle := ["lantern_hollow", "crystal_depths", "ember_sanctuary"]
+		return cycle[(maxi(1, floor_number) - 1) % cycle.size()]
 	if status == "town" or dungeon_id <= 0:
 		return "lantern_hollow"
 	return str(dungeon_meta().theme)
@@ -313,9 +341,21 @@ func generate_floor() -> void:
 		enemies.clear()
 		var boss := _make_enemy(boss_pos, str(meta.boss_kind), 1.15, true)
 		boss.hp = int(meta.boss_hp)
+		boss.max_hp = int(meta.boss_hp)
+		boss.phase = 1
+		boss.windup = 0
 		boss.state = "boss"
+		if dungeon_id == 4:
+			boss.kind = "warden"
+			boss.hp = 40 ## ESTIMATE gallery warden
+			boss.max_hp = 40
 		enemies.append(boss)
-		note("Boss floor — %s blocks the way out of %s." % [str(meta.get("boss_name", "the warden")), meta.name])
+		if dungeon_id == 4:
+			note("Gallery floor — the warden blocks the way. ESTIMATE.")
+		else:
+			note("Boss floor — %s blocks the way out of %s." % [str(meta.get("boss_name", "the warden")), meta.name])
+	if dungeon_id == 4:
+		bonus_depth = maxi(bonus_depth, floor_number)
 	nut = Vector2i(3, 5)
 	walls.erase(nut)
 	if nut == item or nut == stove or nut == stairs:
@@ -427,6 +467,8 @@ func _step_toward(from: Vector2i, to: Vector2i, blocked: Array) -> Vector2i:
 
 func _all_bosses_cleared() -> bool:
 	for d in DUNGEONS:
+		if int(d.id) == 4:
+			continue
 		if not boss_cleared.get(int(d.id), false):
 			return false
 	return true
@@ -450,9 +492,13 @@ func _spring_trap(cell: Vector2i) -> void:
 			note("A trap clicks harmlessly.")
 
 func _trigger_monster_house(entrance: Vector2i) -> void:
-	## ESTIMATE fairness: floor 1–2 caps the rush at 2, the entrance stays open.
+	## ESTIMATE fairness: floor 1 rushes one, floor 2 rushes two, later floors three. The entrance stays open.
 	room_tags[player] = "junction"
-	var cap := 2 if floor_number <= 2 else 3
+	var cap := 1 if floor_number <= 1 else 2 ## ESTIMATE: deeper floors still rush two, not a mob
+	if alive_enemy_count() >= 4:
+		cap = 0
+	elif alive_enemy_count() >= 3:
+		cap = mini(cap, 1)
 	var spawned := 0
 	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
 		var p: Vector2i = player + d
@@ -516,6 +562,19 @@ func save_game(path: String = SAVE_PATH) -> bool:
 		"hook_bonus": hook_bonus,
 		"hook_affix": hook_affix,
 		"coat_guard": coat_guard,
+		"player": [player.x, player.y],
+		"follower": [follower.x, follower.y],
+		"poison": poison,
+		"sleep": sleep_turns,
+		"confusion": confusion,
+		"gear_rank": gear_rank,
+		"hard_mode": hard_mode,
+		"bonus_depth": bonus_depth,
+		"tutorial_step": tutorial_step,
+		"tutorial_done": tutorial_done,
+		"run_kills": run_kills,
+		"run_hurt": run_hurt,
+		"lowest_energy": lowest_energy,
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
@@ -728,10 +787,26 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	hook_bonus = int(data.get("hook_bonus", 0))
 	hook_affix = str(data.get("hook_affix", ""))
 	coat_guard = int(data.get("coat_guard", 0))
+	poison = int(data.get("poison", 0))
+	sleep_turns = int(data.get("sleep", 0))
+	confusion = int(data.get("confusion", 0))
+	gear_rank = int(data.get("gear_rank", mini(3, boss_cleared.size())))
+	hard_mode = bool(data.get("hard_mode", false))
+	bonus_depth = int(data.get("bonus_depth", 0))
+	tutorial_step = int(data.get("tutorial_step", 0))
+	tutorial_done = bool(data.get("tutorial_done", false))
+	run_kills = int(data.get("run_kills", 0))
+	run_hurt = int(data.get("run_hurt", 0))
+	lowest_energy = int(data.get("lowest_energy", energy))
 	var loaded_status := status
 	if status == "playing" and dungeon_id >= 1:
-		max_floors = int(dungeon_meta().floors)
+		if dungeon_id == 4:
+			max_floors = 4 ## ESTIMATE bonus depth
+		else:
+			max_floors = int(dungeon_meta().floors)
 		generate_floor()
+		_restore_actor(data, "player", true)
+		_restore_actor(data, "follower", false)
 	else:
 		go_town()
 		if loaded_status == "won":
@@ -739,9 +814,43 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	note("Save loaded.")
 	return true
 
+func _restore_actor(data: Dictionary, key: String, is_player: bool) -> void:
+	## Schema v3 and older omit the cell. v4 restores it when the floor still has that tile open.
+	if not data.has(key) or typeof(data[key]) != TYPE_ARRAY:
+		return
+	var raw: Array = data[key]
+	if raw.size() < 2:
+		return
+	var cell := Vector2i(int(raw[0]), int(raw[1]))
+	if is_wall(cell):
+		return
+	if is_player:
+		if enemy_at(cell) >= 0:
+			return
+		player = cell
+	else:
+		if cell == player or enemy_at(cell) >= 0:
+			return
+		follower = cell
+
+func gear_cap() -> int:
+	## ESTIMATE: one forge step at the start, one more for each cleared dungeon, never above 3.
+	return mini(3, 1 + gear_rank)
+
 func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	# Town hub actions (V1). A finished run stays in the hub with status won.
 	var in_hub := status == "town" or status == "won"
+	if action == "tutorial_skip":
+		tutorial_done = true
+		tutorial_step = -1
+		note("Tutorial skipped. The save remembers that.")
+		return false
+	if action == "set_hard":
+		hard_mode = not hard_mode
+		note("Harder rules %s. ESTIMATE: hunger and blows hit harder." % ("on" if hard_mode else "off"))
+		return false
+	if action == "enter_bonus":
+		return enter_bonus()
 	if in_hub:
 		if action == "enter_1":
 			return enter_dungeon(1)
@@ -760,6 +869,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			energy = 100
 			hook_durability = HOOK_MAX
 			coat_durability = COAT_MAX
+			if bottles < 2:
+				bottles += 1 ## ESTIMATE: Hale sends you out with a spare dew
 			note("You rest in Pip's Rest. Hale mends your gear. ESTIMATE.")
 			return true
 		elif action == "buy_nut":
@@ -802,9 +913,21 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	if in_hub and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load", "rest", "buy_dew", "buy_nut", "buy_spark"]:
 		return false
 	_pull_legacy()
+	if sleep_turns > 0 and action in ["move", "attack", "heal", "wait", "forge", "stairs", "book_spark", "book_chill", "book_mend", "book_ward", "book_sleep"]:
+		sleep_turns -= 1
+		note("Sleep holds you. SLP %d. ESTIMATE." % sleep_turns)
+		presented_action = "wait"
+		turns += 1
+		_tick_hunger_and_status()
+		advance_enemies(float(COSTS.get("wait", 25)))
+		if hp <= 0:
+			_on_defeat()
+		_push_legacy()
+		return true
 	if action == "order_follow" or action == "order_guard" or action == "order_lure":
 		wren_order = action.trim_prefix("order_")
 		note("Wren takes the %s order." % wren_order)
+		_advance_tutorial(action)
 		_push_legacy()
 		return false
 	if action == "face":
@@ -817,6 +940,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		if not is_step(direction):
 			_push_legacy()
 			return false
+		if confusion > 0:
+			direction = Vector2i(-direction.x, -direction.y)
 		facing = direction
 		var target = player + direction
 		if is_wall(target):
@@ -862,11 +987,13 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			var dmg := PLAYER_DAMAGE + hook_bonus
 			if hook_affix == "bright":
 				dmg += 1
-			enemies[hit]["hp"] = maxi(0, int(enemies[hit]["hp"]) - dmg)
+			var before_hp := int(enemies[hit]["hp"])
+			enemies[hit]["hp"] = maxi(0, before_hp - dmg)
 			hook_durability = maxi(0, hook_durability - 1)
 			if int(enemies[hit]["hp"]) <= 0:
 				enemies[hit]["atb"] = 0.0
 				enemies[hit]["state"] = "dead"
+				run_kills += 1
 				money += 5 ## ESTIMATE
 				xp += 8 ## ESTIMATE
 				var leveled := false
@@ -878,6 +1005,20 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 				note(("Level up! Now Lv%d." % level) if leveled else "Foe falls. The path clears.")
 			else:
 				note("Lantern strike: %d damage." % dmg)
+			_maybe_boss_phase(hit, before_hp)
+		elif hit >= 0 and hook_durability <= 0:
+			var dmg := 2 ## ESTIMATE: a cracked hook still scrapes
+			var before_hp := int(enemies[hit]["hp"])
+			enemies[hit]["hp"] = maxi(0, before_hp - dmg)
+			if int(enemies[hit]["hp"]) <= 0:
+				enemies[hit]["atb"] = 0.0
+				enemies[hit]["state"] = "dead"
+				run_kills += 1
+				money += 5
+				note("The cracked hook still fells the foe. ESTIMATE.")
+			else:
+				note("Cracked hook scrapes for %d. Find a stove. ESTIMATE." % dmg)
+			_maybe_boss_phase(hit, before_hp)
 		elif hook_durability <= 0:
 			note("The lantern hook is cracked. Find a stove.")
 			_push_legacy()
@@ -914,7 +1055,12 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			inventory.erase("affix_bright")
 			hook_affix = "bright"
 			note("The hook takes a bright affix. ESTIMATE.")
-		elif inventory.has("hook_mat") and money >= 10 and hook_bonus < 2:
+		elif inventory.has("coat_plate"):
+			inventory.erase("coat_plate")
+			coat_durability = COAT_MAX
+			coat_guard += 1
+			note("The coat takes a plate. ESTIMATE.")
+		elif inventory.has("hook_mat") and money >= 10 and hook_bonus < gear_cap():
 			inventory.erase("hook_mat")
 			money -= 10
 			hook_bonus += 1
@@ -925,16 +1071,16 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			hook_durability = HOOK_MAX
 			note("The lantern hook is whole again.")
 		else:
-			if bottles <= 0 and not inventory.has("dew"):
-				note("Need hook stock, ???, or dew to forge.")
-				_push_legacy()
-				return false
-			if inventory.has("dew"):
-				inventory.erase("dew")
-			elif bottles > 0:
-				bottles -= 1
-			hook_durability = mini(HOOK_MAX, hook_durability + 8)
-			note("Stove mends the hook (+8).")
+			if inventory.has("dew") or bottles > 0:
+				if inventory.has("dew"):
+					inventory.erase("dew")
+				elif bottles > 0:
+					bottles -= 1
+				hook_durability = mini(HOOK_MAX, hook_durability + 8)
+				note("Stove mends the hook (+8).")
+			else:
+				hook_durability = mini(HOOK_MAX, hook_durability + 4)
+				note("The stove's warmth mends the hook a little (+4). ESTIMATE.")
 	elif action == "stairs":
 		if player != stairs:
 			note("Stand on the glowing stairs to descend.")
@@ -948,6 +1094,7 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 			var cleared_name := str(dungeon_meta().name)
 			var cleared_id := dungeon_id
 			boss_cleared[cleared_id] = true
+			gear_rank = mini(3, gear_rank + 1)
 			money += 25 ## ESTIMATE clear reward
 			go_town()
 			if _all_bosses_cleared():
@@ -989,6 +1136,26 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		inventory.erase("book_ward")
 		coat_guard += 1
 		note("Ward book waits on the next blow. ESTIMATE.")
+	elif action == "book_purge":
+		if not inventory.has("book_purge"):
+			note("No purge book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_purge")
+		poison = 0
+		sleep_turns = 0
+		confusion = 0
+		note("Purge book clears poison, sleep, and confusion. ESTIMATE.")
+	elif action == "book_sleep":
+		if not inventory.has("book_sleep"):
+			note("No sleep book.")
+			_push_legacy()
+			return false
+		inventory.erase("book_sleep")
+		for i in range(enemies.size()):
+			if int(enemies[i]["hp"]) > 0 and chebyshev(enemies[i]["pos"], player) <= 2:
+				enemies[i]["sleep"] = 3 ## ESTIMATE: the casting round plus two still turns
+		note("Sleep book stills nearby foes. ESTIMATE.")
 	elif action == "book_chill":
 		if not inventory.has("book_chill"):
 			note("No chill book.")
@@ -1054,13 +1221,8 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 		_reveal_nearby_traps()
 	presented_action = action
 	turns += 1
-	var hunger_drain := 2 if status == "playing" and floor_number >= 2 else 1 ## ESTIMATE: deeper floors bite harder
-	energy = maxi(0, energy - hunger_drain)
-	if energy == 0:
-		hp = maxi(0, hp - 1)
-		note("Starving. Wren whines and the dark takes 1 HP.")
-	elif energy == 20:
-		note(message + " Wren's ears flatten.")
+	_tick_hunger_and_status()
+	_advance_tutorial(action)
 	partner_follow_step(previous)
 	if turns == 5 and inventory.size() < INV_CAP and not inventory.has("hook_mat"):
 		inventory.append("hook_mat")
@@ -1070,6 +1232,147 @@ func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
 	if hp <= 0:
 		_on_defeat()
 	_push_legacy()
+	return true
+
+func _tick_hunger_and_status() -> void:
+	var hunger_drain := 2 if status == "playing" and floor_number >= 2 else 1 ## ESTIMATE: deeper floors bite harder
+	if hard_mode and status == "playing":
+		hunger_drain += 1 ## ESTIMATE
+	var before_hp := hp
+	energy = maxi(0, energy - hunger_drain)
+	lowest_energy = mini(lowest_energy, energy)
+	if energy == 0:
+		hp = maxi(0, hp - 1)
+		note("Starving. Wren whines and the dark takes 1 HP.")
+	elif energy == 20:
+		note(message + " Wren's ears flatten.")
+	if poison > 0 and status == "playing":
+		hp = maxi(0, hp - 1) ## ESTIMATE
+		poison -= 1
+		note("Poison bites. PSN %d. ESTIMATE." % poison)
+	if confusion > 0:
+		confusion -= 1
+	run_hurt += maxi(0, before_hp - hp)
+
+func _maybe_boss_phase(index: int, before_hp: int) -> void:
+	var foe: Dictionary = enemies[index]
+	if str(foe.get("kind", "")) not in BOSS_KINDS and str(foe.get("state", "")) != "boss":
+		return
+	var max_hp := int(foe.get("max_hp", before_hp))
+	if max_hp <= 0:
+		return
+	var now := int(foe.get("hp", 0))
+	var phase := int(foe.get("phase", 1))
+	if phase < 2 and now > 0 and now * 2 <= max_hp and before_hp * 2 > max_hp:
+		foe["phase"] = 2
+		foe["windup"] = 1
+		foe["speed"] = float(foe.get("speed", 1.0)) * 1.15 ## ESTIMATE
+		enemies[index] = foe
+		note("The foe rears back. A second phase is coming. ESTIMATE.")
+
+func _advance_tutorial(action: String) -> void:
+	if tutorial_done or tutorial_step <= 0:
+		return
+	var step := tutorial_step
+	if step == 1 and action == "move":
+		tutorial_step = 2
+	elif step == 2 and action == "attack":
+		tutorial_step = 3
+	elif step == 3:
+		tutorial_step = 4
+	elif step == 4 and (known_traps.size() > 0 or "trap" in message.to_lower()):
+		tutorial_step = 5
+	elif step == 5 and (action == "heal" or "collected" in message.to_lower() or "gathered" in message.to_lower() or inventory.has("dew")):
+		tutorial_step = 6
+	elif step == 6 and (player == stairs or action == "stairs"):
+		tutorial_step = 7
+	elif step == 7 and action.begins_with("order_"):
+		tutorial_step = -1
+		tutorial_done = true
+
+func enter_bonus() -> bool:
+	if status != "won" and not _all_bosses_cleared():
+		note("Clear the three dungeons before the gallery.")
+		return false
+	dungeon_id = 4
+	floor_number = 1
+	max_floors = 4 ## ESTIMATE
+	status = "playing"
+	turns = 0
+	if hard_mode:
+		note("The ash gallery opens under harder rules. ESTIMATE.")
+	else:
+		note("The ash gallery opens. Same tiles, a new seed of trouble. ESTIMATE.")
+	generate_floor()
+	return true
+
+func tutorial_line() -> String:
+	match tutorial_step:
+		1:
+			return "Tutorial: move with WASD or the pad. Backspace skips."
+		2:
+			return "Tutorial: bump a foe to strike."
+		3:
+			return "Tutorial: hunger falls every step. Eat before it empties."
+		4:
+			return "Tutorial: step beside a marked tile to learn the trap."
+		5:
+			return "Tutorial: pick up dew, or press H to drink."
+		6:
+			return "Tutorial: stand on the stairs and take them."
+		7:
+			return "Tutorial: order Wren to follow, guard, or lure."
+		_:
+			return ""
+
+func campaign_fingerprint() -> String:
+	var inv := ",".join(inventory)
+	var box := ",".join(storage)
+	var bosses := ""
+	for key in boss_cleared.keys():
+		bosses += "%s:%s;" % [str(key), str(boss_cleared[key])]
+	return "st%s|d%d|f%d|hp%d|en%d|$%d|inv%s|box%s|hk%d|ct%d|hb%d|af%s|cg%d|sd%d|p%d,%d|tut%d|g%d|psn%d|hard%s|%s" % [
+		status, dungeon_id, floor_number, hp, energy, money, inv, box,
+		hook_durability, coat_durability, hook_bonus, hook_affix, coat_guard, run_seed,
+		player.x, player.y, tutorial_step, gear_rank, poison, "1" if hard_mode else "0", bosses
+	]
+
+func play_campaign_slice() -> void:
+	## A short town-and-dungeon run used by the save tests and the web reload probe.
+	start(42, true)
+	act("rest")
+	act("buy_nut")
+	act("store_item")
+	act("enter_1")
+	act("move", Vector2i.RIGHT)
+	act("move", Vector2i.RIGHT)
+	hook_bonus = 1
+	hook_affix = "bright"
+	coat_guard = 1
+	tutorial_step = 4
+
+func summary_lines() -> PackedStringArray:
+	return PackedStringArray([
+		"Kills %d   hurt %d   lowest EN %d" % [run_kills, run_hurt, lowest_energy],
+		"Gear rank %d   hard %s   gallery floor %d" % [gear_rank, "on" if hard_mode else "off", bonus_depth],
+	])
+
+func fuzz_steps(seed_value: int, count: int) -> bool:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = seed_value
+	var names: Array[String] = ["move", "wait", "attack", "heal", "stairs", "forge", "order_guard", "order_follow"]
+	for _i in range(count):
+		if status == "lost" or status == "won":
+			return hp >= 0 and hp <= MAX_HP
+		var picked: String = names[roll.randi() % names.size()]
+		var step: Vector2i = STEP_DIRS[roll.randi() % STEP_DIRS.size()]
+		act(picked, step)
+		if hp < 0 or hp > MAX_HP or energy < 0 or energy > 120:
+			return false
+		if player.x < 0 or player.y < 0 or player.x >= SIZE.x or player.y >= SIZE.y:
+			return false
+		if status not in ["town", "playing", "won", "lost"]:
+			return false
 	return true
 
 func _on_defeat() -> void:
@@ -1089,6 +1392,15 @@ func advance_enemies(base_amount: float) -> void:
 	for i in range(enemies.size()):
 		if int(enemies[i]["hp"]) <= 0:
 			enemies[i]["atb"] = 0.0
+			continue
+		if int(enemies[i].get("sleep", 0)) > 0:
+			enemies[i]["sleep"] = int(enemies[i]["sleep"]) - 1
+			enemies[i]["state"] = "sleep"
+			continue
+		if int(enemies[i].get("windup", 0)) > 0:
+			enemies[i]["windup"] = int(enemies[i]["windup"]) - 1
+			enemies[i]["state"] = "telegraph"
+			note("%s telegraphs the next blow." % _boss_name(str(enemies[i].get("kind", ""))))
 			continue
 		var amount: float = base_amount * float(enemies[i]["speed"])
 		if enemies[i]["charges"] and chebyshev(enemies[i]["pos"], player) > 2:
@@ -1130,6 +1442,10 @@ func advance_enemies(base_amount: float) -> void:
 				var away := _step_away(enemies[i]["pos"])
 				if away != enemies[i]["pos"]:
 					enemies[i]["pos"] = away
+			elif role == "venom" and gap <= 1:
+				enemies[i]["state"] = "attack"
+				_hurt_player(ENEMY_DAMAGE, "A venomous foe bites for %d.")
+				poison = maxi(poison, 3) ## ESTIMATE
 			elif gap <= 1:
 				enemies[i]["state"] = "attack"
 				_hurt_player(ENEMY_DAMAGE, "Foe lashes out: %d damage.")
@@ -1150,6 +1466,8 @@ func _hurt_player(amount: int, text: String) -> void:
 		note("The ward turns the blow.")
 		return
 	var dealt := amount
+	if hard_mode:
+		dealt += 1 ## ESTIMATE
 	if coat_durability > 0:
 		coat_durability = maxi(0, coat_durability - 1)
 	else:

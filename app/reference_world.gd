@@ -34,6 +34,10 @@ var was_moving: float = 0.0
 var dissolve: float = 0.0
 var last_item := Vector2i(-1, -1)
 var pickups: Array = []
+var low_spec: bool = false
+var reduced_motion: bool = false
+var shown_frame: Dictionary = {}
+var frame_clock: int = 0
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -259,7 +263,9 @@ func build_floor(sim) -> void:
 	scenery.add_child(floor_batch)
 	# Small tiles, not one giant plane: the PSX vertex snap breaks meshes that
 	# extend far outside the frustum and leaves a void around the floor.
-	var extra: int = 10
+	var view_size := get_viewport().get_visible_rect().size
+	var tall: bool = view_size.y > view_size.x
+	var extra: int = 3 if low_spec else (8 if tall else 4)
 	var outside: int = (sim.SIZE.x + extra * 2) * (sim.SIZE.y + extra * 2) - sim.SIZE.x * sim.SIZE.y
 	var skirt_mm := MultiMesh.new()
 	skirt_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -312,10 +318,11 @@ func build_floor(sim) -> void:
 		mat.set_shader_parameter("light_direction", Vector3(0.1, 0.85, 0.5))
 		mat.set_shader_parameter("point_light_count", 0)
 		mat.set_shader_parameter("fog_start", 16.0)
-		mat.set_shader_parameter("fog_end", 46.0)
+		mat.set_shader_parameter("fog_end", 400.0 if low_spec else 46.0)
 		mat.set_shader_parameter("fog_color", Vector3(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14))
-	_add_theme_glows(glow)
-	_add_motes(glow)
+	if not low_spec:
+		_add_theme_glows(glow)
+		_add_motes(glow)
 	_grade_atmosphere(glow)
 	var cave_material: ShaderMaterial = retro_material(wall_material)
 	cave_material.set_shader_parameter("top_texture", tile_material.albedo_texture)
@@ -353,9 +360,9 @@ func _grade_atmosphere(glow: Color) -> void:
 	var haze := Color(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14)
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = haze
-	env.fog_enabled = true
+	env.fog_enabled = not low_spec
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.012
+	env.fog_density = 0.0 if low_spec else 0.012
 	env.fog_light_color = haze
 	env.fog_light_energy = 0.55
 	env.ambient_light_energy = 0.42
@@ -378,7 +385,7 @@ func _arc_pickup(from: Vector3, to: Vector3, color: Color) -> void:
 	pickups.append({"node": gem, "from": from + Vector3(0, 0.4, 0), "to": to, "t": 0.0})
 
 func _add_motes(glow: Color) -> void:
-	for i in range(10):
+	for i in range(6):
 		var mote := MeshInstance3D.new()
 		var mesh := SphereMesh.new()
 		mesh.radius = 0.045
@@ -671,16 +678,27 @@ func _apply_dir_frame(key: String, delta: float) -> void:
 		index = mini(index, frames.size() - 1)
 	else:
 		index = posmod(index, frames.size())
-	var tex: Texture2D = frames[index]
-	artwork[key].material_override.set_shader_parameter("albedo_texture", tex)
-	artwork[key].material_override.set_shader_parameter("flip_h", false)
+	var token := "%s:%d" % [pose + dname, index]
+	if str(shown_frame.get(key, "")) != token:
+		shown_frame[key] = token
+		var tex: Texture2D = frames[index]
+		artwork[key].material_override.set_shader_parameter("albedo_texture", tex)
+		artwork[key].material_override.set_shader_parameter("flip_h", false)
 	var tint := Color.WHITE
-	if float(flash_time.get(key, 0.0)) > 0.0:
+	var flashing := float(flash_time.get(key, 0.0)) > 0.0 and not reduced_motion
+	if flashing:
 		tint = Color(1.5, 1.22, 1.05)
 		flash_time[key] = maxf(0.0, float(flash_time[key]) - delta)
+	elif float(flash_time.get(key, 0.0)) > 0.0:
+		flash_time[key] = 0.0
 	if dissolve > 0.0 and (key == HERO_KEY or key == PARTNER_KEY):
 		tint.a = maxf(0.05, 1.0 - dissolve)
-	artwork[key].material_override.set_shader_parameter("albedo_color", tint)
+	if flashing or dissolve > 0.0:
+		shown_frame.erase(key + ":tint")
+		artwork[key].material_override.set_shader_parameter("albedo_color", tint)
+	elif not shown_frame.has(key + ":tint"):
+		artwork[key].material_override.set_shader_parameter("albedo_color", Color.WHITE)
+		shown_frame[key + ":tint"] = true
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(hero):
@@ -688,7 +706,13 @@ func _process(delta: float) -> void:
 	if preview_mode:
 		delta = 1.0 / 60.0
 	clock += delta
-	if hit_stop > 0.0:
+	frame_clock += 1
+	if reduced_motion:
+		hit_stop = 0.0
+		land_squash = 0.0
+		shake = 0.0
+		knock_time = 0.0
+	elif hit_stop > 0.0:
 		hit_stop = maxf(0.0, hit_stop - delta)
 	var motion_delta: float = delta * (0.18 if hit_stop > 0.0 else 1.0)
 	var moving: float = clampf(hero.position.distance_to(hero_target), 0.0, 1.0)
@@ -751,9 +775,10 @@ func _process(delta: float) -> void:
 		if t >= 1.0:
 			arc["node"].queue_free()
 			pickups.remove_at(i)
-	for mote in motes:
-		if is_instance_valid(mote["node"]):
-			mote["node"].position = mote["origin"] + Vector3(sin(clock * 0.6 + float(mote["phase"])) * 0.18, sin(clock * 0.9 + float(mote["phase"])) * 0.12, 0)
+	if not low_spec and frame_clock % 2 == 0:
+		for mote in motes:
+			if is_instance_valid(mote["node"]):
+				mote["node"].position = mote["origin"] + Vector3(sin(clock * 0.6 + float(mote["phase"])) * 0.18, sin(clock * 0.9 + float(mote["phase"])) * 0.12, 0)
 	for i in range(effects.size() - 1, -1, -1):
 		var effect = effects[i]
 		effect.life -= delta

@@ -13,13 +13,13 @@ Art was not redrawn in this pass. Existing original sprites stay as they are. No
 - Pip's Rest is a hub: chest, dew/nut/spark shop (ESTIMATE prices), Y rest (Hale mends gear), dungeon keys 1–3.
 - A scripted run clears Lantern Hollow, Crystal Depths, and Ember Sanctuary, including bosses, then returns. Death, hearth token, storage, forge, and save/reload have tests.
 - Foes can shoot, flee, or call for help. Wren follows, guards, lures, and fetches a nut when hunger is low.
-- Books: spark, chill, mend, ward. The forge can repair, upgrade the hook, or set a bright affix. Values are ESTIMATE.
+- Books: spark, chill, mend, ward, sleep, and purge. Poison, sleep, and confusion show as PSN / SLP / CNF. The forge can repair, upgrade the hook up to the gear rank, plate the coat, or set a bright affix. Values are ESTIMATE. A boss that drops to half health rears back and telegraphs the next blow. Monster houses rush one foe on floor 1 and two later, and they do not stack onto an already crowded floor.
 - Movement, hits, knockback, hit-stop, death dissolve, and pickups are code and shader effects on the existing sprites. The camera eases. A floor change fades.
 - Each dungeon and the town have a synthesized loop, a quieter ambience bed, and a pool of four sound effects so a new sound does not cut the previous one.
 - Phone layouts at 390×844, 844×390, and 360×780 keep Pell off the touch pad. Controls are large, translucent, and drawn with icons. The narrow HUD uses two short lines instead of one clipped line.
-- Title screen, F2 settings (text size, music volume, speed), tutorial hint, message log, X auto-explore, hold-to-run on the move keys, and a minimap. Inventory, map, settings, and the hint do not spend a turn.
+- Title screen, F2 settings (text size, music volume, speed, quality, reduced motion, colorblind marks, hard mode, key remap), a seven-step Lantern Hollow tutorial that Backspace can skip, a message log, X auto-explore, hold-to-run, and a minimap that uses shape as well as color. Inventory, map, settings, the hint, and the tutorial skip do not spend a turn. The tutorial step is stored in the save.
 - Per-dungeon grade, exponential fog, and the existing soft blob shadows. A ring of floor tiles fills the view around the grid.
-- Save schema version 3. Version 1 and 2 files migrate. Corrupt and future saves are rejected.
+- Save schema version 4. It stores the cell, gear, inventory, storage, status turns, tutorial step, and run stats. Version 1, 2, and 3 files still load. Corrupt and future saves are rejected. After the three dungeons, key 4 opens the ash gallery, a four-floor bonus that reuses the existing tiles. Hard mode is optional and ESTIMATE.
 
 ## Verified this run
 
@@ -28,11 +28,14 @@ Art was not redrawn in this pass. Existing original sprites stay as they are. No
 | Check | Result |
 | --- | --- |
 | import | PASS |
-| self-test | PASS, 75 checks, `app/artifacts/self-test.json` |
+| self-test | PASS, 86 checks, `app/artifacts/self-test.json` |
 | render-regressions | PASS, 31 checks |
 | smoke | PASS |
-| Native frame time | `BENCHMARK_RESULTS` on llvmpipe, 1280×720, render height 240, dungeon 1: about 50 FPS over 2.5 s (`BELOW_TARGET` against 60). |
-| Web export | Rebuilt `app/build/web` (threads off, ~38 MB wasm, ~2.2 MB pck). Headless Chrome loaded the page, drew a frame, printed `WEB_SAVE_WROTE`, and after a reload printed `WEB_SAVE_RELOAD_OK`. The in-game counter on that frame read about 7.5 FPS. |
+| Native frame time | Same command both times: llvmpipe, 1280×720, dungeon 1 seed 42, 2.5 s, `--benchmark`. Before this pass, render height 240: **59.2 FPS**. After, full quality height 240: **70.9** and **73.0 FPS** (two samples). Low quality height 140: **94.0 FPS**. |
+| Web campaign save | Headless Chrome ran a town-plus-dungeon slice, printed `WEB_CAMPAIGN_SAVED`, and after reload printed `WEB_CAMPAIGN_MATCH` with the same fingerprint (dungeon 1, floor 1, HP 20, EN 98, $40, inventory dew/book/hearth/dew, chest nut, hook bonus 1, bright affix, coat guard 1, player 4,3, tutorial step 4). Then `WEB_CORRUPT_REJECTED` and `WEB_V1_MIGRATED`. |
+| Web frame time | Same headless Chrome window, in-game counter. Before: about **7.4 FPS** at height 240. After full quality: **15.3 FPS** at height 240. After the default low setting: **24.8 FPS** at height 140. |
+| Balance sweep | 4 seeds × 3 dungeons, prepared with rest and up to 3 dew. ESTIMATE. Lantern 4/4 clears, mean EN 50. Crystal 4/4, mean EN 27. Ember 2/4, mean EN 1.5 on the clears. 10 clears, 2 deaths, 0 stalls. |
+| Fuzz | 12 seeds × 30 random actions stayed inside the grid and the legal statuses. |
 | iPhone device | NOT RUN |
 | shader GPU pass | NOT RUN this session (`sh app/build.sh` without `--tests-only`) |
 
@@ -40,25 +43,23 @@ Baseline before this branch: 49 self-test checks and 29 render checks, PASS, on 
 
 Screenshots from this pass:
 
-- `app/artifacts/ashlantern-town.png`
-- `app/artifacts/ashlantern-lantern.png`
-- `app/artifacts/ashlantern-crystal.png`
-- `app/artifacts/ashlantern-ember.png`
-- `app/artifacts/ashlantern-phone.png`
-- `app/artifacts/ashlantern-phone-landscape.png`
-- `app/artifacts/ashlantern-web.png`
+- `app/artifacts/guide-lantern.png` — first tutorial step
+- `app/artifacts/guide-town.png`
+- `app/artifacts/guide-phone.png`
+- `app/artifacts/web-campaign.png` — browser campaign, low quality, about 24.8 FPS
+- `app/artifacts/web-campaign-reload.png` — after reload, v1 migration visible in the HUD
+- `app/artifacts/web-full.png` — browser full quality, about 15.3 FPS
 
 ## Architecture
 
-See `docs/ADR-001-engine.md`. Godot is the game. The web export is a real build. A headless Chrome reload of the probe file succeeded. That probe writes `user://web_probe.json`; it is not a full playthrough save. iOS native is NOT RUN.
+See `docs/ADR-001-engine.md`. Godot is the game. The web export is a real build. Headless Chrome reloaded a real campaign save and also rejected a corrupt file and migrated a version-1 file. iOS native is NOT RUN.
 
 ## Intentionally not done
 
-- iPhone Safari.
-- A full campaign save (not just the probe file) reloaded in a phone browser.
+- iPhone Safari, and a campaign save reloaded in a phone browser rather than headless Chrome.
 - Rewriting git history, or redrawing the original sprites.
 - Disc measurement. No disc is in this environment.
-- 60 FPS on llvmpipe. Native was about 50. The browser sample was about 7.5.
+- Ember Sanctuary is still the thin dungeon: 2 of 4 prepared seeds died, and the clears came back with almost no energy. That margin is ESTIMATE and still too tight.
 
 ## Next one slice
 

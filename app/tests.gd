@@ -49,10 +49,18 @@ func _clear_dungeon(s, dungeon: int) -> bool:
 			continue
 		if int(s.hook_durability) < 6 and s.player != s.stove:
 			var to_stove: Vector2i = _toward(s, s.stove)
-			if to_stove != Vector2i.ZERO:
+			if to_stove == Vector2i.ZERO:
+				var dx := clampi(s.stove.x - s.player.x, -1, 1)
+				var dy := clampi(s.stove.y - s.player.y, -1, 1)
+				if dx != 0 and not s.is_wall(s.player + Vector2i(dx, 0)):
+					dy = 0
+				elif dy != 0 and not s.is_wall(s.player + Vector2i(0, dy)):
+					dx = 0
+				s.act("move", Vector2i(dx, dy))
+			else:
 				s.act("move", to_stove)
-				continue
-		if s.player == s.stove and int(s.hook_durability) < Simulation.HOOK_MAX and int(s.bottles) > 0:
+			continue
+		if s.player == s.stove and int(s.hook_durability) < Simulation.HOOK_MAX:
 			s.act("forge")
 			continue
 		if s.item.x >= 0 and int(s.bottles) < 2:
@@ -567,6 +575,111 @@ func run(output: String, host: Node = null) -> bool:
 	s = fresh()
 	var auto_dir: Vector2i = s.auto_step()
 	check("auto_step_is_legal", auto_dir != Vector2i.ZERO and not s.is_wall(s.player + auto_dir) and int(s.turns) == 0, {"step": [auto_dir.x, auto_dir.y]})
+	s = fresh()
+	s.play_campaign_slice()
+	var camp_fp: String = s.campaign_fingerprint()
+	var camp_player: Vector2i = s.player
+	s.save_game("user://campaign_roundtrip.json")
+	s.money = 0
+	s.inventory.clear()
+	s.storage.clear()
+	s.hook_bonus = 0
+	s.hook_affix = ""
+	s.coat_guard = 0
+	s.player = Vector2i(2, 3)
+	var camp_ok: bool = s.load_game("user://campaign_roundtrip.json")
+	check("campaign_save_restores_progress", camp_ok and s.campaign_fingerprint() == camp_fp and s.player == camp_player and s.storage.size() > 0 and s.hook_bonus == 1 and s.hook_affix == "bright" and s.coat_guard == 1 and s.status == "playing", {"fp": s.campaign_fingerprint()})
+	s = fresh()
+	s.tutorial_step = 1
+	var skip_turns: int = int(s.turns)
+	s.act("tutorial_skip")
+	s.save_game("user://tutorial_save.json")
+	s.tutorial_done = false
+	s.tutorial_step = 3
+	s.load_game("user://tutorial_save.json")
+	check("tutorial_skip_is_remembered", s.tutorial_done and s.tutorial_step == -1 and int(s.turns) == skip_turns, {"step": s.tutorial_step, "turns": s.turns})
+	s = fresh()
+	s.tutorial_step = 1
+	s.act("move", Vector2i.RIGHT)
+	check("tutorial_move_step", s.tutorial_step == 2, {"step": s.tutorial_step})
+	s = fresh()
+	s.inventory.append("book_sleep")
+	s.enemies[0]["pos"] = Vector2i(3, 3)
+	s._push_legacy()
+	s.act("book_sleep")
+	check("sleep_book_skips_a_turn", int(s.enemies[0].get("sleep", 0)) >= 1 and s.enemies[0].pos == Vector2i(3, 3), {"sleep": s.enemies[0].get("sleep", 0), "pos": s.enemies[0].pos})
+	s = fresh()
+	s.poison = 2
+	s.sleep_turns = 1
+	s.confusion = 1
+	s.inventory.append("book_purge")
+	s.act("book_purge")
+	check("purge_clears_status", s.poison == 0 and s.sleep_turns == 0 and s.confusion == 0 and not s.inventory.has("book_purge"), {"psn": s.poison})
+	s = fresh()
+	s.enemies[0]["kind"] = "warden"
+	s.enemies[0]["state"] = "boss"
+	s.enemies[0]["max_hp"] = 30
+	s.enemies[0]["hp"] = 16
+	s.enemies[0]["pos"] = Vector2i(3, 3)
+	s.facing = Vector2i.RIGHT
+	s._push_legacy()
+	s.act("attack")
+	check("boss_second_phase_telegraphs", int(s.enemies[0].get("phase", 1)) == 2 and s.message.contains("telegraphs"), {"hp": s.enemies[0].hp, "msg": s.message})
+	s = fresh()
+	s.act("set_hard")
+	s.act("wait")
+	check("hard_mode_hunger_is_heavier", s.hard_mode and int(s.energy) == 98, {"en": s.energy})
+	s = fresh()
+	s.status = "won"
+	s.boss_cleared[1] = true
+	s.boss_cleared[2] = true
+	s.boss_cleared[3] = true
+	var bonus_ok: bool = s.act("enter_bonus")
+	check("bonus_gallery_reuses_a_dungeon", bonus_ok and s.dungeon_id == 4 and s.status == "playing" and s.theme_id() in ["lantern_hollow", "crystal_depths", "ember_sanctuary"], {"theme": s.theme_id(), "floors": s.max_floors})
+	var fuzz_ok := true
+	for fuzz_seed in range(12):
+		var fuzz = fresh(fuzz_seed)
+		fuzz_ok = fuzz_ok and fuzz.fuzz_steps(fuzz_seed, 30)
+	check("fuzz_inputs_stay_in_bounds", fuzz_ok, {"seeds": 12, "steps": 30})
+	var sweeps := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0, "runs": 0, "by_dungeon": {}}
+	for sweep_dungeon in [1, 2, 3]:
+		var row := {"clears": 0, "deaths": 0, "stalls": 0, "hunger": 0}
+		for sweep_seed in range(4):
+			var sweep = fresh(sweep_seed)
+			sweep.go_town()
+			sweep.act("rest")
+			var bought := 0
+			while int(sweep.money) >= 12 and int(sweep.bottles) < 4 and bought < 3:
+				sweep.act("buy_dew")
+				bought += 1
+			var sweep_cleared: bool = _clear_dungeon(sweep, sweep_dungeon)
+			sweeps.runs = int(sweeps.runs) + 1
+			if sweep_cleared:
+				sweeps.clears = int(sweeps.clears) + 1
+				sweeps.hunger = int(sweeps.hunger) + int(sweep.energy)
+				row.clears = int(row.clears) + 1
+				row.hunger = int(row.hunger) + int(sweep.energy)
+			elif sweep.status == "lost":
+				sweeps.deaths = int(sweeps.deaths) + 1
+				row.deaths = int(row.deaths) + 1
+			else:
+				sweeps.stalls = int(sweeps.stalls) + 1
+				row.stalls = int(row.stalls) + 1
+		sweeps.by_dungeon[str(sweep_dungeon)] = row
+	var sweep_runs: int = int(sweeps.runs)
+	var sweep_clears: int = int(sweeps.clears)
+	check("balance_sweep_clears_a_majority", sweep_clears * 2 >= sweep_runs, sweeps)
+	print("BALANCE_SWEEP ", sweeps)
+	if host != null:
+		host.binds["attack"] = KEY_J
+		host.reduced_motion = true
+		host.colorblind = true
+		host._save_settings()
+		host.binds.clear()
+		host.reduced_motion = false
+		host.colorblind = false
+		host._load_settings()
+		check("settings_remap_and_access_roundtrip", host._bound("attack") == KEY_J and host.reduced_motion and host.colorblind, {"attack": host._bound("attack")})
 	var all_ok = true
 	for result in results:
 		all_ok = all_ok and result.passed

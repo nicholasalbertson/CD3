@@ -28,6 +28,13 @@ var auto_wait: float = 0.0
 var text_scale: float = 1.0
 var music_volume: float = -10.0
 var play_speed: float = 1.0
+var quality: String = "full"
+var quality_from_cli: bool = false
+var reduced_motion: bool = false
+var colorblind: bool = false
+var binds: Dictionary = {}
+var remap_action: String = ""
+const SETTINGS_PATH := "user://ashlantern_settings.json"
 var fade: float = 0.0
 var seen_floor: int = -1
 var fade_rect: ColorRect
@@ -89,6 +96,9 @@ func _ready() -> void:
 					benchmark_left = float(args[i + 1]) if args[i + 1].is_valid_float() else 3.0
 					if i + 2 < args.size() and not args[i + 2].begins_with("--"):
 						benchmark_path = args[i + 2]
+				"--quality":
+					quality = "low" if str(args[i + 1]) == "low" else "full"
+					quality_from_cli = true
 		if args[i] == "--visual-combat": preview_combat = true
 		if args[i] == "--visual-dialogue": dialogue_open = true
 		if args[i] == "--touch": force_touch = true
@@ -131,6 +141,17 @@ func _ready() -> void:
 	render_surface.world_viewport.add_child(art)
 	art.setup(sim)
 	art.preview_mode = not screenshot_path.is_empty()
+	_load_settings()
+	if OS.has_feature("web") and not args.has("--quality"):
+		var query := ""
+		if ClassDB.class_exists("JavaScriptBridge"):
+			var raw = JavaScriptBridge.eval("window.location.search", true)
+			query = str(raw)
+		if "quality=full" in query:
+			quality = "full"
+		else:
+			quality = "low"
+	_apply_saved_quality()
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "HighResolutionUI"
 	ui_layer.layer = 2
@@ -146,7 +167,7 @@ func _ready() -> void:
 	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
 	layout_surface()
 	refresh()
-	_web_save_probe()
+	_web_campaign_probe()
 	capture_start_ms = Time.get_ticks_msec()
 	if not test_path.is_empty():
 		var ok: bool = Tests.new().run(test_path, self)
@@ -289,28 +310,38 @@ func presentation_hud_text() -> String:
 	var narrow_hud: bool = get_viewport_rect().size.x < 760.0
 	if sim.status == "town":
 		if narrow_hud:
-			return "Pip's Rest  HP %d/%d  EN %d  $%d\nLv%d  cleared %d/3" % [
+			return ("Pip's Rest  HP %d/%d  EN %d  $%d\nLv%d  cleared %d/3" % [
 				sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
-			]
-		return "TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
+			]) + _status_marks()
+		return ("TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
 			sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
-		]
+		]) + _status_marks()
 	var place := "Lantern"
 	if sim.theme_id() == "crystal_depths":
 		place = "Crystal"
 	elif sim.theme_id() == "ember_sanctuary":
 		place = "Ember"
 	if narrow_hud:
-		return "%s %dF/%d  HP %d/%d  EN %d\nDEW %d  ATB %d%s  HK%d  $%d" % [
+		return ("%s %dF/%d  HP %d/%d  EN %d\nDEW %d  ATB %d%s  HK%d  $%d" % [
 			place, sim.floor_number, sim.max_floors,
 			sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
 			sim.hook_durability, sim.money
-		]
+		]) + _status_marks()
 	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  HK%d $%d" % [
 		place, sim.floor_number, sim.max_floors, sim.level,
 		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
 		sim.hook_durability, sim.money
-	]
+	] + _status_marks()
+
+func _status_marks() -> String:
+	var marks := ""
+	if sim.poison > 0:
+		marks += " PSN%d" % sim.poison
+	if sim.sleep_turns > 0:
+		marks += " SLP%d" % sim.sleep_turns
+	if sim.confusion > 0:
+		marks += " CNF%d" % sim.confusion
+	return marks
 
 func toggle_dialogue() -> void:
 	dialogue_open = not dialogue_open
@@ -413,6 +444,10 @@ func _settings_lines() -> PackedStringArray:
 		"Text size %.1f   (- / =)" % text_scale,
 		"Music %.0f dB   (9 / 0)" % music_volume,
 		"Speed %.1f   (, / . while this is open)" % play_speed,
+		"Quality %s   ([ low / ] full)" % quality,
+		"Motion %s   (F3)   colorblind %s   (F4)" % ["reduced" if reduced_motion else "full", "on" if colorblind else "off"],
+		"Hard mode %s   (H here)" % ("on" if sim.hard_mode else "off"),
+		"Remap %s   (F6, then a key)" % (remap_action if remap_action != "" else "off"),
 		"F2 closes settings. Nothing here spends a turn.",
 	])
 
@@ -422,13 +457,23 @@ func _draw_minimap(canvas: Node2D, origin: Vector2, cell: float) -> void:
 		for x in range(sim.SIZE.x):
 			var grid := Vector2i(x, y)
 			var color := Color("554637") if sim.is_wall(grid) else Color("a29a7f")
+			if colorblind:
+				color = Color(0.08, 0.08, 0.08) if sim.is_wall(grid) else Color(0.82, 0.82, 0.82)
 			if grid == sim.player:
 				color = Color("f7d93c")
 			elif grid == sim.follower:
 				color = Color("d8c4a0")
 			elif grid == sim.stairs:
 				color = Color("b5c8f5")
-			canvas.draw_rect(Rect2(origin + Vector2(4 + x * cell, 4 + y * cell), Vector2(cell - 1, cell - 1)), color)
+			var cell_rect := Rect2(origin + Vector2(4 + x * cell, 4 + y * cell), Vector2(cell - 1, cell - 1))
+			canvas.draw_rect(cell_rect, color)
+			# Shape as well as color, so the marks stay readable without hue.
+			if grid == sim.player and cell >= 4.0:
+				canvas.draw_rect(cell_rect.grow(-maxi(1.0, cell * 0.28)), Color(0.05, 0.04, 0.03))
+			elif grid == sim.stairs and cell >= 4.0:
+				var mid := cell_rect.position + cell_rect.size * 0.5
+				canvas.draw_line(mid + Vector2(-cell * 0.3, 0), mid + Vector2(cell * 0.3, 0), Color.WHITE, 1.0)
+				canvas.draw_line(mid + Vector2(0, -cell * 0.3), mid + Vector2(0, cell * 0.3), Color.WHITE, 1.0)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed:
@@ -447,6 +492,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if menu_open:
+		if remap_action != "" and event.keycode != KEY_F6 and event.keycode != KEY_F2:
+			binds[remap_action] = event.keycode
+			var nxt := _next_remap(remap_action)
+			remap_action = "" if nxt == "up" else nxt
+			_save_settings()
+			refresh()
+			get_viewport().set_input_as_handled()
+			return
 		match event.keycode:
 			KEY_MINUS:
 				text_scale = clampf(text_scale - 0.1, 0.8, 1.6)
@@ -470,6 +523,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_PERIOD:
 				play_speed = clampf(play_speed + 0.25, 0.5, 2.0)
 				Engine.time_scale = play_speed
+			KEY_BRACKETLEFT:
+				_apply_saved_quality("low")
+			KEY_BRACKETRIGHT:
+				_apply_saved_quality("full")
+			KEY_F3:
+				reduced_motion = not reduced_motion
+				if art:
+					art.reduced_motion = reduced_motion
+			KEY_F4:
+				colorblind = not colorblind
+			KEY_H:
+				sim.act("set_hard")
+			KEY_F6:
+				remap_action = "up"
+		_save_settings()
 		layout_surface()
 		refresh()
 		get_viewport().set_input_as_handled()
@@ -489,19 +557,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	var direction = Vector2i.ZERO
+	if event.keycode == _bound("up") or event.keycode == KEY_UP:
+		direction = Vector2i.UP
+	elif event.keycode == _bound("down") or event.keycode == KEY_DOWN:
+		direction = Vector2i.DOWN
+	elif event.keycode == _bound("left") or event.keycode == KEY_LEFT:
+		direction = Vector2i.LEFT
+	elif event.keycode == _bound("right") or event.keycode == KEY_RIGHT:
+		direction = Vector2i.RIGHT
+	elif event.keycode == _bound("attack"):
+		do_action("attack")
+	elif event.keycode == _bound("heal"):
+		do_action("heal")
+	elif event.keycode == _bound("wait"):
+		do_action("wait")
+	elif event.keycode == _bound("stairs") or event.keycode == KEY_ENTER:
+		do_action("stairs")
 	match event.keycode:
-		KEY_W, KEY_UP: direction = Vector2i.UP
-		KEY_S, KEY_DOWN: direction = Vector2i.DOWN
-		KEY_A, KEY_LEFT: direction = Vector2i.LEFT
-		KEY_D, KEY_RIGHT: direction = Vector2i.RIGHT
 		KEY_Q: direction = Vector2i(-1, -1) ## NW diagonal (S2.1)
 		KEY_E: direction = Vector2i(1, -1) ## NE
 		KEY_Z: direction = Vector2i(-1, 1) ## SW
 		KEY_C: direction = Vector2i(1, 1) ## SE
-		KEY_SPACE: do_action("attack")
-		KEY_H: do_action("heal")
-		KEY_PERIOD: do_action("wait")
-		KEY_ENTER, KEY_G: do_action("stairs")
 		KEY_F: do_action("forge")
 		KEY_B: do_action("book_spark")
 		KEY_V: do_action("book_chill")
@@ -523,6 +599,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			ui_root.queue_redraw()
 		KEY_X:
 			auto_run = not auto_run
+		KEY_BACKSPACE:
+			do_action("tutorial_skip")
+		KEY_4:
+			do_action("enter_bonus")
 		KEY_M:
 			map_open = not map_open
 			ui_root.queue_redraw()
@@ -543,18 +623,138 @@ func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 		message_time = 2.5
 	refresh()
 
-func _web_save_probe() -> void:
+func _bound(action: String) -> Key:
+	if binds.has(action):
+		return binds[action] as Key
+	match action:
+		"up": return KEY_W
+		"down": return KEY_S
+		"left": return KEY_A
+		"right": return KEY_D
+		"attack": return KEY_SPACE
+		"heal": return KEY_H
+		"wait": return KEY_PERIOD
+		"stairs": return KEY_G
+		_: return KEY_NONE
+
+func _next_remap(current: String) -> String:
+	var order: Array[String] = ["up", "down", "left", "right", "attack", "heal", "stairs", "wait"]
+	var index := order.find(current)
+	if index < 0 or index + 1 >= order.size():
+		return "up"
+	return order[index + 1]
+
+func _load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		return
+	var handle := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	if handle == null:
+		return
+	var data = JSON.parse_string(handle.get_as_text())
+	handle.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	if data.has("quality") and not quality_from_cli:
+		quality = "low" if str(data["quality"]) == "low" else "full"
+	reduced_motion = bool(data.get("reduced_motion", reduced_motion))
+	colorblind = bool(data.get("colorblind", colorblind))
+	text_scale = clampf(float(data.get("text_scale", text_scale)), 0.8, 1.6)
+	if typeof(data.get("binds", {})) == TYPE_DICTIONARY:
+		for key in data["binds"].keys():
+			binds[str(key)] = int(data["binds"][key]) as Key
+
+func _save_settings() -> void:
+	var payload := {
+		"quality": quality,
+		"reduced_motion": reduced_motion,
+		"colorblind": colorblind,
+		"text_scale": text_scale,
+		"binds": binds,
+	}
+	var handle := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if handle == null:
+		return
+	handle.store_string(JSON.stringify(payload))
+	handle.close()
+
+func _apply_saved_quality(mode: String = "") -> void:
+	if mode != "":
+		quality = mode
+	var low := quality == "low"
+	render_height = 140 if low else 240
+	if is_instance_valid(render_surface):
+		render_surface.target_height = render_height
+	if is_instance_valid(art):
+		art.low_spec = low
+		art.reduced_motion = reduced_motion
+		if low or mode != "":
+			art.current_floor = -999
+			art.sync(sim, true)
+	if mode != "":
+		layout_surface()
+		_save_settings()
+
+func _web_campaign_probe() -> void:
 	if not OS.has_feature("web"):
 		return
-	var path := "user://web_probe.json"
-	if FileAccess.file_exists(path):
-		print("WEB_SAVE_RELOAD_OK")
+	var phase_path := "user://web_campaign_phase.txt"
+	var phase := ""
+	if FileAccess.file_exists(phase_path):
+		phase = FileAccess.get_file_as_string(phase_path).strip_edges()
+	if phase == "" or phase == "new":
+		sim.play_campaign_slice()
+		var fp := sim.campaign_fingerprint()
+		var expect := FileAccess.open("user://web_campaign_expect.txt", FileAccess.WRITE)
+		if expect:
+			expect.store_string(fp)
+			expect.close()
+		var saved := sim.save_game()
+		var mark := FileAccess.open(phase_path, FileAccess.WRITE)
+		if mark:
+			mark.store_string("saved")
+			mark.close()
+		print("WEB_CAMPAIGN_SAVED ", "ok" if saved else "fail", " ", fp)
+		refresh()
+		return
+	if phase != "saved":
+		return
+	var expected := FileAccess.get_file_as_string("user://web_campaign_expect.txt").strip_edges()
+	var loaded := sim.load_game()
+	var fp := sim.campaign_fingerprint()
+	if loaded and fp == expected and sim.storage.size() > 0 and sim.hook_bonus == 1 and sim.hook_affix == "bright":
+		print("WEB_CAMPAIGN_MATCH ", fp)
 	else:
-		var handle := FileAccess.open(path, FileAccess.WRITE)
-		if handle:
-			handle.store_string("{\"ok\":true}")
-			handle.close()
-			print("WEB_SAVE_WROTE")
+		print("WEB_CAMPAIGN_MISMATCH ", fp)
+	var kept := sim.snapshot()
+	var bad := FileAccess.open(Simulation.SAVE_PATH, FileAccess.WRITE)
+	if bad:
+		bad.store_string("{not json")
+		bad.close()
+	var rejected := sim.load_game()
+	if not rejected and sim.snapshot() == kept:
+		print("WEB_CORRUPT_REJECTED")
+	else:
+		print("WEB_CORRUPT_FAILED")
+	var legacy := {
+		"version": 1, "seed": 42, "status": "town", "dungeon_id": 0, "floor": 1,
+		"hp": 18, "energy": 40, "bottles": 2, "money": 77,
+		"inventory": ["claw_mat", "feather_escape"], "storage": ["feather_escape"],
+		"claw": 7, "saddle": 9, "xp": 0, "level": 1, "boss_cleared": {}, "partner": "cid",
+	}
+	var old := FileAccess.open(Simulation.SAVE_PATH, FileAccess.WRITE)
+	if old:
+		old.store_string(JSON.stringify(legacy))
+		old.close()
+	var migrated := sim.load_game()
+	if migrated and sim.partner_id == "hale" and sim.hook_durability == 7 and sim.coat_durability == 9 and sim.inventory.has("hook_mat") and sim.inventory.has("hearth_token"):
+		print("WEB_V1_MIGRATED")
+	else:
+		print("WEB_V1_FAILED")
+	var done := FileAccess.open(phase_path, FileAccess.WRITE)
+	if done:
+		done.store_string("done")
+		done.close()
+	refresh()
 
 func _setup_audio() -> void:
 	# Self-test quits immediately; skip the live players so shutdown stays clean.
@@ -585,6 +785,9 @@ func _play_sfx(stream_name: String) -> void:
 	voice.play()
 
 func tutorial_hint() -> String:
+	var guided := sim.tutorial_line()
+	if guided != "":
+		return guided
 	if sim.status == "town" and sim.boss_cleared.is_empty():
 		return "Stairs enter a dungeon. Y rests. I opens the pack."
 	if sim.status == "playing" and int(sim.turns) < 4:
@@ -691,7 +894,7 @@ func refresh() -> void:
 	if sim.status == "town":
 		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
 	elif sim.status == "won":
-		victory_label.text = "V1 LOOP COMPLETE\nAll dungeons cleared · R for a new journey"
+		victory_label.text = "V1 LOOP COMPLETE\nAll dungeons cleared · R for a new journey\n" + "\n".join(sim.summary_lines())
 	elif sim.status == "lost":
 		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
 	else:

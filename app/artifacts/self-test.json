@@ -289,7 +289,7 @@
       "step": "trap_revealed_before_step"
     },
     {
-      "detail": "{\"foes\":3,\"msg\":\"The den wakes. 2 cinderlings rush in.\",\"open\":1}",
+      "detail": "{\"foes\":2,\"msg\":\"The den wakes. 1 cinderlings rush in.\",\"open\":2}",
       "passed": true,
       "step": "monster_house_leaves_exit"
     },
@@ -319,7 +319,7 @@
       "step": "hearth_token_returns_to_town"
     },
     {
-      "detail": "{\"bosses\":{\"1\":true,\"2\":true,\"3\":true},\"hp\":12,\"status\":\"won\",\"turns\":68}",
+      "detail": "{\"bosses\":{\"1\":true,\"2\":true,\"3\":true},\"hp\":16,\"status\":\"won\",\"turns\":87}",
       "passed": true,
       "step": "v1_three_dungeon_clear"
     },
@@ -377,6 +377,61 @@
       "detail": "{\"step\":[1,0]}",
       "passed": true,
       "step": "auto_step_is_legal"
+    },
+    {
+      "detail": "{\"fp\":\"stplaying|d1|f1|hp20|en98|$40|invdew,book_spark,hearth_token,dew|boxnut|hk20|ct20|hb1|afbright|cg1|sd42|p4,3|tut4|g0|psn0|hard0|\"}",
+      "passed": true,
+      "step": "campaign_save_restores_progress"
+    },
+    {
+      "detail": "{\"step\":-1,\"turns\":0}",
+      "passed": true,
+      "step": "tutorial_skip_is_remembered"
+    },
+    {
+      "detail": "{\"step\":2}",
+      "passed": true,
+      "step": "tutorial_move_step"
+    },
+    {
+      "detail": "{\"pos\":\"(3, 3)\",\"sleep\":2}",
+      "passed": true,
+      "step": "sleep_book_skips_a_turn"
+    },
+    {
+      "detail": "{\"psn\":0}",
+      "passed": true,
+      "step": "purge_clears_status"
+    },
+    {
+      "detail": "{\"hp\":10,\"msg\":\"Hollow Warden telegraphs the next blow.\"}",
+      "passed": true,
+      "step": "boss_second_phase_telegraphs"
+    },
+    {
+      "detail": "{\"en\":98}",
+      "passed": true,
+      "step": "hard_mode_hunger_is_heavier"
+    },
+    {
+      "detail": "{\"floors\":4,\"theme\":\"lantern_hollow\"}",
+      "passed": true,
+      "step": "bonus_gallery_reuses_a_dungeon"
+    },
+    {
+      "detail": "{\"seeds\":12,\"steps\":30}",
+      "passed": true,
+      "step": "fuzz_inputs_stay_in_bounds"
+    },
+    {
+      "detail": "{\"by_dungeon\":{\"1\":{\"clears\":4,\"deaths\":0,\"hunger\":200,\"stalls\":0},\"2\":{\"clears\":4,\"deaths\":0,\"hunger\":108,\"stalls\":0},\"3\":{\"clears\":2,\"deaths\":2,\"hunger\":3,\"stalls\":0}},\"clears\":10,\"deaths\":2,\"hunger\":311,\"runs\":12,\"stalls\":0}",
+      "passed": true,
+      "step": "balance_sweep_clears_a_majority"
+    },
+    {
+      "detail": "{\"attack\":74}",
+      "passed": true,
+      "step": "settings_remap_and_access_roundtrip"
     }
   ],
   "tests": [
@@ -2582,9 +2637,9 @@
     },
     {
       "details": {
-        "foes": 3,
-        "msg": "The den wakes. 2 cinderlings rush in.",
-        "open": 1
+        "foes": 2,
+        "msg": "The den wakes. 1 cinderlings rush in.",
+        "open": 2
       },
       "name": "monster_house_leaves_exit",
       "passed": true
@@ -2639,9 +2694,9 @@
           "2": true,
           "3": true
         },
-        "hp": 12,
+        "hp": 16,
         "status": "won",
-        "turns": 68
+        "turns": 87
       },
       "name": "v1_three_dungeon_clear",
       "passed": true
@@ -2736,6 +2791,112 @@
         ]
       },
       "name": "auto_step_is_legal",
+      "passed": true
+    },
+    {
+      "details": {
+        "fp": "stplaying|d1|f1|hp20|en98|$40|invdew,book_spark,hearth_token,dew|boxnut|hk20|ct20|hb1|afbright|cg1|sd42|p4,3|tut4|g0|psn0|hard0|"
+      },
+      "name": "campaign_save_restores_progress",
+      "passed": true
+    },
+    {
+      "details": {
+        "step": -1,
+        "turns": 0
+      },
+      "name": "tutorial_skip_is_remembered",
+      "passed": true
+    },
+    {
+      "details": {
+        "step": 2
+      },
+      "name": "tutorial_move_step",
+      "passed": true
+    },
+    {
+      "details": {
+        "pos": "(3, 3)",
+        "sleep": 2
+      },
+      "name": "sleep_book_skips_a_turn",
+      "passed": true
+    },
+    {
+      "details": {
+        "psn": 0
+      },
+      "name": "purge_clears_status",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 10,
+        "msg": "Hollow Warden telegraphs the next blow."
+      },
+      "name": "boss_second_phase_telegraphs",
+      "passed": true
+    },
+    {
+      "details": {
+        "en": 98
+      },
+      "name": "hard_mode_hunger_is_heavier",
+      "passed": true
+    },
+    {
+      "details": {
+        "floors": 4,
+        "theme": "lantern_hollow"
+      },
+      "name": "bonus_gallery_reuses_a_dungeon",
+      "passed": true
+    },
+    {
+      "details": {
+        "seeds": 12,
+        "steps": 30
+      },
+      "name": "fuzz_inputs_stay_in_bounds",
+      "passed": true
+    },
+    {
+      "details": {
+        "by_dungeon": {
+          "1": {
+            "clears": 4,
+            "deaths": 0,
+            "hunger": 200,
+            "stalls": 0
+          },
+          "2": {
+            "clears": 4,
+            "deaths": 0,
+            "hunger": 108,
+            "stalls": 0
+          },
+          "3": {
+            "clears": 2,
+            "deaths": 2,
+            "hunger": 3,
+            "stalls": 0
+          }
+        },
+        "clears": 10,
+        "deaths": 2,
+        "hunger": 311,
+        "runs": 12,
+        "stalls": 0
+      },
+      "name": "balance_sweep_clears_a_majority",
+      "passed": true
+    },
+    {
+      "details": {
+        "attack": 74
+      },
+      "name": "settings_remap_and_access_roundtrip",
       "passed": true
     }
   ],

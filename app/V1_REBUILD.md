@@ -78,12 +78,12 @@ Counts and the web save check are in `docs/CONTINUATION_STATUS.md`.
 | Town hub | Pip's Rest shop, chest, rest, keys 1–3 | In Godot (prices ESTIMATE) |
 | 3 dungeons | Lantern Hollow, Crystal Depths, Ember Sanctuary | In Godot (floors ESTIMATE) |
 | Traps | spike / hunger / alarm | In Godot (ESTIMATE) |
-| Monster houses | `house` room tag + ambush | In Godot (ESTIMATE) |
-| Bosses | Final-floor gate before stairs clear | In Godot (HP ESTIMATE) |
-| Books / hearth | spark, chill, mend, ward, hearth token | In Godot (ESTIMATE) |
-| Local save | schema v3, `user://ashlantern_save.json` | In Godot. Web IndexedDB reload printed `WEB_SAVE_RELOAD_OK` in headless Chrome. |
+| Monster houses | `house` room tag + ambush | In Godot. Floor 1 rushes one, later floors two, and a crowded floor does not gain another pack (ESTIMATE). |
+| Bosses | Final-floor gate, half-health telegraph | In Godot. Ember boss HP is 40 (ESTIMATE). |
+| Books / hearth | spark, chill, mend, ward, sleep, purge, hearth token | In Godot (ESTIMATE) |
+| Local save | schema v4, `user://ashlantern_save.json` | v1–v3 migrate. Headless Chrome matched a campaign save after reload, rejected corrupt JSON, and migrated a v1 file. |
 | Touch-first | Large icon pad, portrait and landscape | In Godot. iPhone Safari NOT RUN. |
-| Web | Godot Web export, threads off | Built. Browser frame time on llvmpipe was about 7.5 FPS. Native llvmpipe sample was about 50 FPS. |
+| Web | Godot Web export, threads off | Built. Low quality about 24.8 FPS, full quality about 15.3 FPS, on llvmpipe in headless Chrome. Native full quality about 71–73 FPS. |
 | Own music | Synthesized loops per dungeon and town, plus ambience | In Godot. No ripped audio. |
 
 ## Build order (brief § Next steps)

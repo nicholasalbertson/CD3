@@ -57,13 +57,13 @@ PASS corrupt_save_rejected { "status": "playing" }
 PASS future_save_rejected Save corrupt.
 PASS deeper_floor_hunger { "energy": 98 }
 PASS trap_revealed_before_step { "known": [(4, 3)] }
-PASS monster_house_leaves_exit { "open": 1, "foes": 3, "msg": "The den wakes. 2 cinderlings rush in." }
+PASS monster_house_leaves_exit { "open": 2, "foes": 2, "msg": "The den wakes. 1 cinderlings rush in." }
 PASS boss_telegraph_before_blast { "hp": 20, "msg": "Hollow Warden gathers a blast.", "charge": 86.25 }
 PASS lantern_150_seeds_reach_stairs { "seeds": 150, "floors": 3 }
 PASS softlock_150_seeds_each_dungeon { "seeds": 150, "dungeons": 3 }
 PASS town_storage_roundtrip { "storage": [], "inv": ["dew", "book_spark", "hearth_token"] }
 PASS hearth_token_returns_to_town { "status": "town" }
-PASS v1_three_dungeon_clear { "status": "won", "bosses": { 1: true, 2: true, 3: true }, "hp": 12, "turns": 68 }
+PASS v1_three_dungeon_clear { "status": "won", "bosses": { 1: true, 2: true, 3: true }, "hp": 16, "turns": 87 }
 PASS ranged_enemy_shoots_without_closing { "hp": 17, "pos": (6, 3) }
 PASS wounded_enemy_flees { "pos": (5, 2) }
 PASS caller_boosts_allies { "ally": 65.0 }
@@ -75,4 +75,16 @@ PASS book_ward_absorbs { "hp": 20, "guard": 0 }
 PASS forge_upgrade_hook { "bonus": 1, "money": 10 }
 PASS save_v2_migrates_to_v3 { "order": "follow", "bonus": 0 }
 PASS auto_step_is_legal { "step": [1, 0] }
-SELF_TEST 75 checks, passed=true output=/workspace/app/artifacts/self-test.json
+PASS campaign_save_restores_progress { "fp": "stplaying|d1|f1|hp20|en98|$40|invdew,book_spark,hearth_token,dew|boxnut|hk20|ct20|hb1|afbright|cg1|sd42|p4,3|tut4|g0|psn0|hard0|" }
+PASS tutorial_skip_is_remembered { "step": -1, "turns": 0 }
+PASS tutorial_move_step { "step": 2 }
+PASS sleep_book_skips_a_turn { "sleep": 2, "pos": (3, 3) }
+PASS purge_clears_status { "psn": 0 }
+PASS boss_second_phase_telegraphs { "hp": 10, "msg": "Hollow Warden telegraphs the next blow." }
+PASS hard_mode_hunger_is_heavier { "en": 98 }
+PASS bonus_gallery_reuses_a_dungeon { "theme": "lantern_hollow", "floors": 4 }
+PASS fuzz_inputs_stay_in_bounds { "seeds": 12, "steps": 30 }
+PASS balance_sweep_clears_a_majority { "clears": 10, "deaths": 2, "stalls": 0, "hunger": 311, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 2, "deaths": 2, "stalls": 0, "hunger": 3 } } }
+BALANCE_SWEEP { "clears": 10, "deaths": 2, "stalls": 0, "hunger": 311, "runs": 12, "by_dungeon": { "1": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 200 }, "2": { "clears": 4, "deaths": 0, "stalls": 0, "hunger": 108 }, "3": { "clears": 2, "deaths": 2, "stalls": 0, "hunger": 3 } } }
+PASS settings_remap_and_access_roundtrip { "attack": 74 }
+SELF_TEST 86 checks, passed=true output=/workspace/app/artifacts/self-test.json
