@@ -131,6 +131,7 @@ func _ready() -> void:
 	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
 	layout_surface()
 	refresh()
+	_web_save_probe()
 	capture_start_ms = Time.get_ticks_msec()
 	if not test_path.is_empty():
 		var ok: bool = Tests.new().run(test_path, self)
@@ -383,6 +384,19 @@ func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
 	if accepted and action != "move":
 		message_time = 2.5
 	refresh()
+
+func _web_save_probe() -> void:
+	if not OS.has_feature("web"):
+		return
+	var path := "user://web_probe.json"
+	if FileAccess.file_exists(path):
+		print("WEB_SAVE_RELOAD_OK")
+	else:
+		var handle := FileAccess.open(path, FileAccess.WRITE)
+		if handle:
+			handle.store_string("{\"ok\":true}")
+			handle.close()
+			print("WEB_SAVE_WROTE")
 
 func _setup_audio() -> void:
 	# Self-test quits immediately; skip the live players so shutdown stays clean.

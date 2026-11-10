@@ -2,7 +2,8 @@
 
 **Status:** Private repository, confirmed 2026-11-10. Working title **Ashlantern**.  
 **Cast:** Pell (player) and Wren (partner). Hale and Ivo are debug-only.  
-The 2026-11-06 scope still describes the loop: town, three dungeons, hunger, traps, one partner, local saves. Names below that still match an older draft are superseded by `docs/CONTINUATION_STATUS.md`.
+**Save:** schema version 3. See `docs/CONTINUATION_STATUS.md` for the 2026-11-10 test counts.  
+The loop is town, three dungeons, hunger, traps, one partner, local saves. Shop prices, gear affixes, and boss HP stay ESTIMATE.
 
 ## Decision
 
