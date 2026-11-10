@@ -129,8 +129,8 @@ func setup_environment() -> void:
 	# Characters stay unshaded via material_flag_unshaded.
 
 func build_dungeon_visuals() -> void:
-	var floor_mat := _make_tile_material("res://assets/tiles/mysterious_dungeon/floor.png", Color(0.22, 0.24, 0.32))
-	var wall_mat := _make_tile_material("res://assets/tiles/mysterious_dungeon/wall.png", Color(0.28, 0.28, 0.3))
+	var floor_mat := _make_tile_material("res://assets/tiles/lantern_hollow/floor.png", Color(0.40, 0.30, 0.22))
+	var wall_mat := _make_tile_material("res://assets/tiles/lantern_hollow/wall.png", Color(0.28, 0.20, 0.16))
 
 	# Single floor plane (UV-tiled) — far cheaper than 120 instances on soft GL.
 	var floor_mesh := PlaneMesh.new()
@@ -186,18 +186,18 @@ func _make_tile_material(path: String, fallback: Color) -> StandardMaterial3D:
 	return mat
 
 func build_character_placeholders() -> void:
-	player_anim = _load_anim_set("res://assets/characters/chocobo", "chocobo")
-	companion_anim = _load_anim_set("res://assets/characters/mog", "mog")
-	enemy_anim = _load_anim_set("res://assets/enemies/goblins", "goblin")
+	player_anim = _load_anim_set("res://assets/characters/pell", "pell")
+	companion_anim = _load_anim_set("res://assets/characters/wren", "wren")
+	enemy_anim = _load_anim_set("res://assets/enemies/cinderlings", "cinderling")
 	player_mesh = _make_anim_billboard(player_anim)
 	companion_mesh = _make_anim_billboard(companion_anim)
 	enemy_mesh = _make_anim_billboard(enemy_anim)
 	if player_mesh == null:
-		player_mesh = _make_billboard_or_primitive("res://assets/characters/chocobo", Color(0.95, 0.75, 0.15), true)
+		player_mesh = _make_billboard_or_primitive("res://assets/characters/pell", Color(0.16, 0.32, 0.36), true)
 	if companion_mesh == null:
-		companion_mesh = _make_billboard_or_primitive("res://assets/characters/mog", Color(0.9, 0.9, 0.9), false)
+		companion_mesh = _make_billboard_or_primitive("res://assets/characters/wren", Color(0.55, 0.32, 0.18), false)
 	if enemy_mesh == null:
-		enemy_mesh = _make_billboard_or_primitive("res://assets/enemies/goblins", Color(0.15, 0.25, 0.7), false)
+		enemy_mesh = _make_billboard_or_primitive("res://assets/enemies/cinderlings", Color(0.2, 0.18, 0.16), false)
 	add_child(player_mesh)
 	add_child(companion_mesh)
 	add_child(enemy_mesh)
@@ -209,12 +209,12 @@ func _setup_fps_hud() -> void:
 	fps_label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.75))
 	$CanvasLayer.add_child(fps_label)
 
-func _make_billboard_or_primitive(folder: String, fallback_color: Color, is_chocobo: bool) -> MeshInstance3D:
+func _make_billboard_or_primitive(folder: String, fallback_color: Color, is_hero: bool) -> MeshInstance3D:
 	var tex := _find_first_image(folder)
 	if tex:
 		return _make_billboard(tex)
-	if is_chocobo:
-		return _make_chocobo()
+	if is_hero:
+		return _make_hero_fallback()
 	var m := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.5, 0.7, 0.4)
@@ -228,12 +228,13 @@ func _make_billboard_or_primitive(folder: String, fallback_color: Color, is_choc
 func _preferred_primary_name(folder: String) -> String:
 	var base := folder.get_file()
 	var singulars := {
-		"goblins": "goblin",
-		"bombs": "bomb",
-		"skeletons": "skeleton",
-		"tonberries": "tonberry",
-		"malboros": "malboro",
-		"behemoths": "behemoth",
+		"cinderlings": "cinderling",
+		"shardlings": "shardling",
+		"brambles": "bramble",
+		"mites": "mite",
+		"wardens": "warden",
+		"sentinels": "sentinel",
+		"ashhorns": "ashhorn",
 	}
 	if singulars.has(base):
 		return singulars[base] + ".png"
@@ -365,32 +366,26 @@ func _capture_screenshot(args: PackedStringArray) -> void:
 	if "--self-test" not in args and benchmark_remaining < 0.0:
 		get_tree().quit()
 
-func _make_chocobo() -> MeshInstance3D:
+func _make_hero_fallback() -> MeshInstance3D:
 	var root := MeshInstance3D.new()
-	var body := SphereMesh.new()
-	body.radius = 0.35
-	body.height = 0.5
-	body.radial_segments = 8
-	body.rings = 6
+	var body := BoxMesh.new()
+	body.size = Vector3(0.45, 0.9, 0.35)
 	root.mesh = body
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.95, 0.75, 0.15)
+	mat.albedo_color = Color(0.16, 0.32, 0.36)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	root.material_override = mat
-	var beak := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.08
-	cone.height = 0.15
-	cone.radial_segments = 6
-	beak.mesh = cone
-	beak.position = Vector3(0.28, 0.05, 0)
-	beak.rotation_degrees = Vector3(0, 0, -90)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.9, 0.4, 0.1)
-	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beak.material_override = bmat
-	root.add_child(beak)
+	var lantern := MeshInstance3D.new()
+	var lamp := SphereMesh.new()
+	lamp.radius = 0.12
+	lamp.height = 0.24
+	lantern.mesh = lamp
+	lantern.position = Vector3(0.32, 0.05, 0)
+	var lmat := StandardMaterial3D.new()
+	lmat.albedo_color = Color(0.91, 0.64, 0.16)
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lantern.material_override = lmat
+	root.add_child(lantern)
 	return root
 
 func _cell_to_world(cell: Vector2i, y: float) -> Vector3:

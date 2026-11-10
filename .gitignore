@@ -4,6 +4,7 @@ node_modules/
 .env
 .env.*
 .godot/
+app/build/
 .runtime/
 __pycache__/
 .tools/

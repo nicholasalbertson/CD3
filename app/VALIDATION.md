@@ -1,4 +1,6 @@
-# Validation — reference visual pass, 2026-11-07
+# Validation
+
+**2026-11-10:** Fresh `sh app/build.sh --tests-only` on Godot 4.7.2 passed import, 86 self-test checks, 31 render checks, and smoke. Native llvmpipe full quality was about 71–73 FPS (before this pass, 59.2). Headless Chrome matched a campaign save after reload. Older FPS sentences below are historical notes. See `docs/CONTINUATION_STATUS.md`.
 
 ## Executed checks
 

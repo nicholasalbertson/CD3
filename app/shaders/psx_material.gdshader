@@ -24,8 +24,12 @@ uniform vec3 point_light_positions[5];
 uniform int point_light_count : hint_range(0, 5) = 0;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_strength = 0.0;
+uniform float outline_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 outline_color = vec3(1.0, 0.86, 0.58);
+uniform vec3 light_tint = vec3(1.0);
 uniform float fog_start = 21.0;
 uniform float fog_end = 42.0;
+uniform vec3 fog_color = vec3(0.22, 0.12, 0.06);
 
 varying vec3 affine_uv_w;
 varying vec3 vertex_illumination;
@@ -77,8 +81,16 @@ void fragment() {
 	if (use_top_texture && top_surface > 0.5) { texel = texture(top_texture, uv); }
 	if (texel.a * albedo_color.a < alpha_cutoff) { discard; }
 	vec3 color = texel.rgb * albedo_color.rgb * vertex_tint * vertex_illumination;
+	color *= light_tint;
+	if (outline_strength > 0.0 && use_texture) {
+		vec2 ts = vec2(1.0) / vec2(textureSize(albedo_texture, 0));
+		float side = texture(albedo_texture, uv + vec2(ts.x * 2.0, 0.0)).a;
+		float up = texture(albedo_texture, uv + vec2(0.0, ts.y * 2.0)).a;
+		float rim = clamp((texel.a - min(side, up)) * 2.2, 0.0, 1.0);
+		color += outline_color * rim * outline_strength;
+	}
 	color += emission_color * emission_strength;
 	float fog_amount = clamp((view_distance - fog_start) / max(fog_end - fog_start, 0.001), 0.0, 1.0);
-	ALBEDO = mix(color, vec3(0.0), fog_amount * 0.85);
+	ALBEDO = mix(color, fog_color, fog_amount * 0.72);
 	// PSX_ALPHA_VARIANT: transparent effects insert ALPHA here; opaque assets do not.
 }

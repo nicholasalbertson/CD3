@@ -4,7 +4,7 @@ const TILE: float = 1.45
 const PSX_SHADER = preload("res://shaders/psx_material.gdshader")
 const FLOOR_COLORS = [Color("53616c"), Color("728a9e"), Color("8e776a")]
 const WALL_COLORS = [Color("59646c"), Color("586c84"), Color("6d5c61")]
-const TILE_THEMES = ["mysterious_dungeon", "crystal_depths", "ember_sanctuary"]
+const TILE_THEMES = ["lantern_hollow", "crystal_depths", "ember_sanctuary"]
 var camera: Camera3D
 var environment: WorldEnvironment
 var scenery: Node3D
@@ -14,14 +14,14 @@ var static_batches: int = 0
 var actors: Node3D
 var hero: Node3D
 var companion: Node3D
-var goblin: Node3D
+var foe: Node3D
 var bottle: Node3D
 var current_floor: int = -1
 var current_seed: int = -1
 var clock: float = 0.0
 var hero_target: Vector3
 var companion_target: Vector3
-var goblin_target: Vector3
+var foe_target: Vector3
 var facing_angle: float = 0.0
 var focus: Vector3
 var limbs: Dictionary = {}
@@ -43,8 +43,8 @@ var last_hp: int = 20
 var last_enemy_hp: int = 12
 var strike: float = 0.0
 var squash: float = 0.0
-var tile_material: StandardMaterial3D
-var wall_material: StandardMaterial3D
+var tile_material: Material
+var wall_material: Material
 var accent: Color = Color("70c8d0")
 
 func setup(sim) -> void:
@@ -94,13 +94,13 @@ func setup(sim) -> void:
 	actors = Node3D.new()
 	actors.name = "Characters"
 	add_child(actors)
-	hero = make_chocobo()
+	hero = make_hero()
 	actors.add_child(hero)
-	companion = make_moogle()
+	companion = make_partner()
 	actors.add_child(companion)
-	goblin = make_goblin()
-	actors.add_child(goblin)
-	for actor in [hero, companion, goblin]:
+	foe = make_foe()
+	actors.add_child(foe)
+	for actor in [hero, companion, foe]:
 		merge_colored_children(actor)
 	build_floor(sim)
 	sync(sim, true)
@@ -290,113 +290,58 @@ func shadow(parent: Node3D, radius: float) -> void:
 	mesh.size = Vector2(radius, radius)
 	if shadow_material == null:
 		var shader = Shader.new()
-		shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never; void fragment(){float r=length(UV-vec2(0.5))*2.0; ALBEDO=vec3(0.015,0.012,0.02); ALPHA=pow(max(0.0,1.0-r),1.6)*0.52;}"
+		shader.code = "shader_type spatial; render_mode unshaded, cull_disabled, depth_draw_never; void fragment(){float r=length(UV-vec2(0.5))*2.0; ALBEDO=vec3(0.02,0.015,0.03); ALPHA=smoothstep(1.05,0.15,r)*0.62;}"
 		shadow_material = ShaderMaterial.new()
 		shadow_material.shader = shader
 	var node = instance(parent, mesh, Vector3(0, 0.018, 0), shadow_material)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func make_chocobo() -> Node3D:
+func make_hero() -> Node3D:
 	var root = Node3D.new()
-	root.name = "Chocobo"
-	shadow(root, 1.35)
+	root.name = "Pell"
+	shadow(root, 0.9)
 	var body = Node3D.new()
 	root.add_child(body)
 	limbs.hero_body = body
-	orb(body, Vector3(0, 0.88, 0.04), Vector3(0.88, 1.02, 0.93), Color("e6a832"))
-	orb(body, Vector3(0, 0.99, -0.17), Vector3(0.73, 0.82, 0.76), Color("ffd969"))
-	orb(body, Vector3(0, 1.27, -0.14), Vector3(0.45, 0.58, 0.48), Color("ffda61"))
-	var head = Node3D.new()
-	head.position = Vector3(0, 1.5, -0.16)
-	body.add_child(head)
-	limbs.hero_head = head
-	orb(head, Vector3.ZERO, Vector3(0.79, 0.77, 0.72), Color("ffd35c"))
-	orb(head, Vector3(0, -0.12, -0.14), Vector3(0.62, 0.48, 0.55), Color("ffe391"))
+	orb(body, Vector3(0, 0.86, 0), Vector3(0.52, 0.78, 0.38), Color("2a3842"))
+	orb(body, Vector3(0, 1.32, 0.02), Vector3(0.46, 0.42, 0.42), Color("145860"))
+	orb(body, Vector3(0, 1.28, -0.16), Vector3(0.24, 0.22, 0.16), Color("d6a47a"))
+	orb(body, Vector3(0, 1.08, -0.06), Vector3(0.46, 0.12, 0.28), Color("a84030"))
+	var lantern = Node3D.new()
+	lantern.position = Vector3(0.34, 0.92, -0.08)
+	body.add_child(lantern)
+	limbs.hero_lantern = lantern
+	orb(lantern, Vector3.ZERO, Vector3(0.16, 0.22, 0.16), Color("e8a030"), 0.4, 0.9)
 	for side in [-1.0, 1.0]:
-		orb(head, Vector3(side * 0.225, 0.026, -0.288), Vector3(0.205, 0.28, 0.105), Color("fff4d4"))
-		orb(head, Vector3(side * 0.224, 0.027, -0.337), Vector3(0.125, 0.205, 0.056), Color("163340"), 0.2)
-		orb(head, Vector3(side * 0.212, 0.071, -0.362), Vector3(0.047, 0.064, 0.025), Color.WHITE, 0.12)
-		orb(head, Vector3(side * 0.29, -0.12, -0.27), Vector3(0.14, 0.075, 0.055), Color("efae50"))
-	var beak = orb(head, Vector3(0, -0.115, -0.43), Vector3(0.33, 0.19, 0.38), Color("e77c26"), 0.4)
-	beak.rotation_degrees.x = -10
-	orb(head, Vector3(0, -0.185, -0.435), Vector3(0.28, 0.07, 0.29), Color("a94d22"))
-	for i in range(5):
-		var f = float(i - 2)
-		feather(head, Vector3(f * 0.075, 0.20, 0.07), Vector3(f * 0.13, 0.71 - absf(f) * 0.09, 0.19 + absf(f) * 0.06), 0.13, Color("ffcf48").lightened(i * 0.025))
-	for side in [-1.0, 1.0]:
-		var wing = Node3D.new()
-		wing.position = Vector3(side * 0.36, 1.1, 0.04)
-		body.add_child(wing)
-		limbs["hero_wing_l" if side < 0 else "hero_wing_r"] = wing
-		orb(wing, Vector3(side * 0.045, -0.12, 0), Vector3(0.23, 0.48, 0.56), Color("e9ac2d"))
-		for i in range(5):
-			var f = float(i)
-			feather(wing, Vector3(side * 0.08, 0.02, -0.17 + f * 0.08), Vector3(side * (0.19 + f * 0.015), -0.47 + f * 0.018, -0.11 + f * 0.12), 0.092, Color("ffe17a").darkened(f * 0.035))
-		var foot = Node3D.new()
-		foot.position = Vector3(side * 0.2, 0.0, 0.02)
-		root.add_child(foot)
-		limbs["hero_foot_l" if side < 0 else "hero_foot_r"] = foot
-		limb(foot, Vector3(0, 0.48, 0), Vector3(0, 0.14, -0.04), 0.066, Color("d8872c"))
-		for toe in range(3):
-			var spread = float(toe - 1) * 0.095
-			limb(foot, Vector3(0, 0.10, -0.035), Vector3(spread, 0.075, -0.32 + absf(spread) * 0.4), 0.043, Color("d88b36"))
-			orb(foot, Vector3(spread, 0.075, -0.32 + absf(spread) * 0.4), Vector3(0.063, 0.05, 0.12), Color("fff0bd"))
-	for i in range(5):
-		var f = float(i - 2)
-		feather(body, Vector3(0, 0.77, 0.3), Vector3(f * 0.18, 1.33 - absf(f) * 0.10, 0.95), 0.15, Color("e9ad26").lightened(i * 0.035))
+		orb(body, Vector3(side * 0.12, 0.28, 0.02), Vector3(0.14, 0.34, 0.16), Color("2a2420"))
 	return root
 
-func make_moogle() -> Node3D:
+func make_partner() -> Node3D:
 	var root = Node3D.new()
-	root.name = "Mog"
-	shadow(root, 1.0)
+	root.name = "Wren"
+	shadow(root, 0.7)
 	var body = Node3D.new()
 	root.add_child(body)
-	limbs.mog_body = body
-	orb(body, Vector3(0, 0.49, 0), Vector3(0.53, 0.66, 0.45), Color("e7d9c1"))
-	orb(body, Vector3(0, 0.88, -0.04), Vector3(0.66, 0.57, 0.56), Color("fff3dd"))
-	for side in [-1.0, 1.0]:
-		var ear = orb(body, Vector3(side * 0.24, 1.13, 0), Vector3(0.18, 0.24, 0.14), Color("eedac3"))
-		ear.rotation_degrees.z = side * -21
-		var inner = orb(body, Vector3(side * 0.24, 1.14, -0.05), Vector3(0.09, 0.14, 0.06), Color("d79c9e"))
-		inner.rotation_degrees.z = side * -21
-		orb(body, Vector3(side * 0.135, 0.91, -0.29), Vector3(0.05, 0.08, 0.03), Color("44323b"))
-		orb(body, Vector3(side * 0.31, 0.48, -0.04), Vector3(0.17, 0.26, 0.18), Color("f6e7cd"))
-		orb(body, Vector3(side * 0.15, 0.13, -0.12), Vector3(0.20, 0.16, 0.27), Color("c99785"))
-		feather(body, Vector3(side * 0.20, 0.65, 0.13), Vector3(side * 0.67, 0.95, 0.25), 0.20, Color("aa3a46"))
-	block(body, Vector3(0, 0.68, -0.02), Vector3(0.51, 0.09, 0.42), material(Color("b53946")), 0.03)
-	feather(body, Vector3(0.08, 0.70, 0.22), Vector3(0.32, 0.55, 0.35), 0.10, Color("bc3c46"))
-	orb(body, Vector3(0, 0.82, -0.33), Vector3(0.15, 0.12, 0.11), Color("d26b77"))
-	limb(body, Vector3(0, 1.12, 0), Vector3(0.1, 1.54, 0.06), 0.025, Color("44313d"))
-	orb(body, Vector3(0.1, 1.56, 0.06), Vector3(0.29, 0.29, 0.29), Color("e3bb3a"))
+	limbs.partner_body = body
+	orb(body, Vector3(0, 0.38, 0.05), Vector3(0.72, 0.36, 0.42), Color("8c4a2a"))
+	orb(body, Vector3(0.28, 0.52, -0.08), Vector3(0.32, 0.28, 0.28), Color("a85a34"))
+	orb(body, Vector3(0.18, 0.74, -0.06), Vector3(0.1, 0.18, 0.08), Color("6a321c"))
+	orb(body, Vector3(0.38, 0.74, -0.06), Vector3(0.1, 0.18, 0.08), Color("6a321c"))
+	orb(body, Vector3(-0.46, 0.5, 0.08), Vector3(0.38, 0.16, 0.16), Color("5c3318"))
+	orb(body, Vector3(0.12, 0.48, -0.02), Vector3(0.16, 0.08, 0.16), Color("d4a84a"))
 	return root
 
-func make_goblin() -> Node3D:
+func make_foe() -> Node3D:
 	var root = Node3D.new()
-	root.name = "Blue_goblin"
-	shadow(root, 1.3)
+	root.name = "Cinderling"
+	shadow(root, 0.8)
 	var body = Node3D.new()
 	root.add_child(body)
-	limbs.goblin_body = body
-	var blue = Color("3e6fa2")
-	orb(body, Vector3(0, 0.77, 0), Vector3(0.82, 0.96, 0.63), blue)
-	orb(body, Vector3(0, 1.37, -0.05), Vector3(0.69, 0.65, 0.64), blue.lightened(0.06))
-	orb(body, Vector3(0, 1.22, -0.3), Vector3(0.48, 0.28, 0.26), Color("5d87af"))
-	for side in [-1.0, 1.0]:
-		feather(body, Vector3(side * 0.27, 1.42, 0), Vector3(side * 0.76, 1.58, 0.06), 0.19, blue)
-		orb(body, Vector3(side * 0.17, 1.46, -0.32), Vector3(0.20, 0.095, 0.07), Color("f07453"), 0.35)
-		var brow = block(body, Vector3(side * 0.16, 1.53, -0.29), Vector3(0.26, 0.10, 0.10), material(blue.darkened(0.2)), 0.025)
-		brow.rotation_degrees.z = side * 14
-		orb(body, Vector3(side * 0.38, 1.00, 0), Vector3(0.29, 0.56, 0.33), blue)
-		orb(body, Vector3(side * 0.44, 0.67, -0.10), Vector3(0.26, 0.30, 0.26), blue.lightened(0.04))
-		orb(body, Vector3(side * 0.22, 0.30, 0), Vector3(0.26, 0.47, 0.29), blue.darkened(0.1))
-		orb(body, Vector3(side * 0.22, 0.10, -0.13), Vector3(0.32, 0.16, 0.44), Color("353840"))
-		cone(body, Vector3(side * 0.14, 1.16, -0.41), 0.045, 0.12, Color("f6e5bd"))
-	block(body, Vector3(0, 0.57, 0), Vector3(0.84, 0.14, 0.66), material(Color("75694c")), 0.04)
-	block(body, Vector3(0, 0.37, -0.21), Vector3(0.57, 0.38, 0.20), material(Color("5c7051")), 0.04)
-	block(body, Vector3(0, 0.58, -0.36), Vector3(0.19, 0.16, 0.07), material(Color("cfad64"), 0.3, 0.65), 0.025)
-	limb(body, Vector3(-0.53, 0.68, 0), Vector3(-0.7, 1.56, 0.10), 0.055, Color("674b33"))
-	orb(body, Vector3(-0.71, 1.54, 0.10), Vector3(0.37, 0.43, 0.36), Color("795b3d"))
+	limbs.foe_body = body
+	orb(body, Vector3(0, 0.72, 0), Vector3(0.55, 0.58, 0.46), Color("2c2a28"))
+	orb(body, Vector3(0, 1.12, 0), Vector3(0.72, 0.32, 0.58), Color("8a6244"))
+	orb(body, Vector3(-0.12, 0.82, -0.2), Vector3(0.08, 0.08, 0.05), Color("ff8a2a"), 0.3, 1.1)
+	orb(body, Vector3(0.12, 0.82, -0.2), Vector3(0.08, 0.08, 0.05), Color("ff8a2a"), 0.3, 1.1)
 	return root
 
 func make_texture(base: Color, wall: bool) -> Dictionary:
@@ -440,7 +385,7 @@ func make_texture(base: Color, wall: bool) -> Dictionary:
 			normal_image.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5))
 	return {"albedo": ImageTexture.create_from_image(image), "normal": ImageTexture.create_from_image(normal_image)}
 
-func stone_material(base: Color, wall: bool) -> StandardMaterial3D:
+func stone_material(base, wall: bool) -> Material:
 	var key = "%d|%s|%s" % [current_floor, wall, base]
 	if stone_cache.has(key):
 		return stone_cache[key]
@@ -758,7 +703,7 @@ func sync(sim, instant: bool = false) -> void:
 		instant = true
 	hero_target = world_position(sim.player)
 	companion_target = world_position(sim.follower)
-	goblin_target = world_position(sim.enemy)
+	foe_target = world_position(sim.enemy)
 	facing_angle = atan2(-float(sim.facing.x), -float(sim.facing.y))
 	if instant:
 		clear_effects()
@@ -768,14 +713,14 @@ func sync(sim, instant: bool = false) -> void:
 		squash = 0.0
 		hero.position = hero_target
 		companion.position = companion_target
-		goblin.position = goblin_target
+		foe.position = foe_target
 		hero.rotation.y = facing_angle
 		focus = hero_target + Vector3(1.7, 1.4, 0.7)
 		camera.position = focus + Vector3(10, 13, 12)
 		camera.look_at(focus)
 	if sim.enemy_hp < last_enemy_hp:
 		strike = 1.0
-		burst(goblin.position + Vector3(0, 0.9, 0), Color("ffe1a1"), 11)
+		burst(foe.position + Vector3(0, 0.9, 0), Color("ffe1a1"), 11)
 	if sim.hp < last_hp:
 		squash = 1.0
 		burst(hero.position + Vector3(0, 0.8, 0), Color("f59977"), 9)
@@ -783,7 +728,7 @@ func sync(sim, instant: bool = false) -> void:
 		burst(hero.position + Vector3(0, 0.5, 0), Color("8ff0ba"), 16)
 	last_hp = sim.hp
 	last_enemy_hp = sim.enemy_hp
-	goblin.visible = sim.enemy_hp > 0
+	foe.visible = sim.enemy_hp > 0
 	bottle.visible = sim.item.x >= 0
 	if bottle.visible:
 		bottle.position = world_position(sim.item)
@@ -805,26 +750,25 @@ func _process(delta: float) -> void:
 	var moving: float = clampf(hero.position.distance_to(hero_target) * 2.5, 0.0, 1.0)
 	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
 	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
-	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	foe.position = foe.position.lerp(foe_target, 1.0 - exp(-delta * 11.0))
 	hero.rotation.y = lerp_angle(hero.rotation.y, facing_angle, 1.0 - exp(-delta * 14.0))
-	var goblin_direction = hero.position - goblin.position
-	if goblin_direction.length() > 0.1:
-		goblin.rotation.y = lerp_angle(goblin.rotation.y, atan2(-goblin_direction.x, -goblin_direction.z), delta * 7.0)
+	var foe_direction = hero.position - foe.position
+	if foe_direction.length() > 0.1:
+		foe.rotation.y = lerp_angle(foe.rotation.y, atan2(-foe_direction.x, -foe_direction.z), delta * 7.0)
 	var follow_direction = hero.position - companion.position
 	companion.rotation.y = lerp_angle(companion.rotation.y, atan2(-follow_direction.x, -follow_direction.z), delta * 5.0)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
-	limbs.hero_body.position.y = sin(clock * 2.7) * 0.015 + absf(sin(clock * 13.0)) * 0.09 * moving
-	limbs.hero_head.rotation.x = sin(clock * 2.0) * 0.035 - strike * 0.25
-	limbs.hero_body.rotation.x = -strike * 0.32
 	hero.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.12, 1.0 + squash * 0.10)
-	var wing_swing: float = sin(clock * 2.7) * 0.045 + moving * sin(clock * 13.0) * 0.16 + strike * 0.6
-	limbs.hero_wing_l.rotation.z = -wing_swing
-	limbs.hero_wing_r.rotation.z = wing_swing
-	limbs.hero_foot_l.rotation.x = sin(clock * 13.0 - PI * 0.5) * 0.62 * moving
-	limbs.hero_foot_r.rotation.x = sin(clock * 13.0 + PI * 0.5) * 0.62 * moving
-	limbs.mog_body.position.y = 0.06 + sin(clock * 3.1) * 0.045
-	limbs.goblin_body.position.y = sin(clock * 2.3) * 0.025
+	if limbs.has("hero_body"):
+		limbs.hero_body.position.y = sin(clock * 2.7) * 0.015 + absf(sin(clock * 13.0)) * 0.09 * moving
+		limbs.hero_body.rotation.x = -strike * 0.32
+	if limbs.has("hero_lantern"):
+		limbs.hero_lantern.rotation.z = sin(clock * 3.0) * 0.35
+	if limbs.has("partner_body"):
+		limbs.partner_body.position.y = 0.04 + sin(clock * 3.1) * 0.03
+	if limbs.has("foe_body"):
+		limbs.foe_body.position.y = sin(clock * 2.3) * 0.025
 	var wanted_focus = hero.position + Vector3(1.7, 1.4, 0.7)
 	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))
 	camera.position = focus + Vector3(10, 13, 12)
@@ -848,4 +792,4 @@ func _process(delta: float) -> void:
 			effect.node.scale = Vector3.ONE * maxf(0.05, effect.life / 0.65)
 
 func enemy_screen_position() -> Vector2:
-	return camera.unproject_position(goblin.position + Vector3(0, 2.05, 0))
+	return camera.unproject_position(foe.position + Vector3(0, 2.05, 0))

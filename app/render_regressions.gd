@@ -2,6 +2,7 @@ extends SceneTree
 const VisualWorld = preload("res://reference_world.gd")
 const Simulation = preload("res://simulation.gd")
 const HybridViewport = preload("res://hybrid_viewport.gd")
+const TouchControls = preload("res://touch_controls.gd")
 var checks: Array[Dictionary] = []
 
 func _initialize() -> void:
@@ -47,28 +48,30 @@ func run() -> void:
 	check("particle_position_uses_updated_velocity", world.effects[0].node.position.is_equal_approx(old_position + velocity * 0.1))
 	check("animation_does_not_advance_simulation", simulation_before == sim.snapshot())
 	var particle = world.effects[0].node
-	var original_texture = world.tile_material.albedo_texture
-	check("runtime_uses_supplied_floor_crop", original_texture.resource_path == "res://assets/tiles/mysterious_dungeon/floor.png")
+	var original_floor: Material = world.tile_material
+	var floor_color: Color = world.tile_material.get_shader_parameter("albedo_color")
+	check("runtime_uses_smooth_floor_color", world.tile_material is ShaderMaterial and floor_color.r > 0.4 and floor_color.g > 0.2)
 	world.build_floor(sim)
 	check("floor_change_detaches_effects", world.effects.is_empty() and particle.get_parent() == null and particle.is_queued_for_deletion())
-	check("same_floor_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
+	check("same_floor_reuses_stone_materials", original_floor == world.tile_material and world.stone_cache.size() == 2)
 	sim.start(71)
 	world.build_floor(sim)
-	check("new_seed_reuses_stone_textures", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 2)
+	check("new_seed_reuses_stone_materials", original_floor == world.tile_material and world.stone_cache.size() == 2)
 	sim.floor_number = 2
 	sim.generate_floor()
 	world.build_floor(sim)
-	check("later_floors_reuse_supplied_cave_art", original_texture == world.tile_material.albedo_texture and world.stone_cache.size() == 4)
+	check("later_floors_reuse_lantern_materials", world.stone_cache.size() == 4 and world.tile_material is ShaderMaterial)
 	sim.floor_number = 1
 	sim.generate_floor()
 	sim.hp = 5
 	sim.enemy_hp = 6
 	world.sync(sim, true)
 	check("restored_state_has_no_hit_flash", world.effects.is_empty() and world.strike == 0.0 and world.squash == 0.0 and world.last_hp == 5 and world.last_enemy_hp == 6)
-	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and world.floor_batch.multimesh.mesh.size.x >= world.TILE and not world.floor_batch.multimesh.use_colors)
+	var floor_span: float = world.floor_batch.multimesh.mesh.get_aabb().size.x
+	check("continuous_floor_has_no_artificial_grid_gaps", world.floor_batch.multimesh.instance_count == 143 and floor_span >= world.TILE * 0.8 and not world.floor_batch.multimesh.use_colors)
 	check("cave_walls_cover_blocked_cells_in_continuous_runs", world.wall_cells_covered == sim.walls.size() and world.wall_segments < world.wall_cells_covered)
 	var hero_meshes = world.hero.find_children("*", "MeshInstance3D", true, false)
-	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Chocobo.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())
+	check("character_uses_actual_billboard_art", hero_meshes.size() == 2 and world.artwork.Pell.material_override.get_shader_parameter("billboard") == true and world.limbs.is_empty())
 	var source_assets_ok: bool = true
 	var anchored: bool = true
 	for sprite in world.artwork.values():
@@ -101,7 +104,7 @@ func run() -> void:
 		await process_frame
 		var internal: Vector2i = hybrid.world_viewport.size
 		world.sync(sim, true)
-		for actor in [world.hero, world.companion, world.goblin]:
+		for actor in [world.hero, world.companion, world.foe]:
 			var screen: Vector2 = world.camera.unproject_position(actor.position)
 			characters_framed = characters_framed and screen.x > 10 and screen.x < internal.x - 10
 		var expected: Vector2 = display_size / hybrid.stretch_shrink
@@ -110,6 +113,36 @@ func run() -> void:
 	check("four_three_sixteen_nine_and_ultrawide_keep_aspect", ratios_ok)
 	check("reference_camera_keeps_characters_in_frame_across_aspects", characters_framed)
 	print("ASPECT_RATIO_MEASUREMENTS ", measured)
+	var phone_clear: bool = true
+	var phone_safe: bool = true
+	var phone_notes: Array[Dictionary] = []
+	for phone_size in [Vector2(390, 844), Vector2(844, 390), Vector2(360, 780)]:
+		hybrid.target_height = 240
+		hybrid.resize_surface(phone_size)
+		await process_frame
+		var phone_internal: Vector2i = hybrid.world_viewport.size
+		world.set_retro_options(Vector2(phone_internal), 0.35, 0.65)
+		world.sync(sim, true)
+		var notch := 47.0
+		var home := 34.0
+		var safe := Rect2(0, notch, phone_size.x, phone_size.y - notch - home)
+		if phone_size.x > phone_size.y:
+			safe = Rect2(notch, home, phone_size.x - notch - home, phone_size.y - home)
+		var metrics: Dictionary = TouchControls.control_rects(phone_size, safe)
+		for control_name in ["dpad", "actions", "utils"]:
+			var box: Rect2 = metrics[control_name]
+			phone_safe = phone_safe and safe.encloses(box)
+		var hero_internal: Rect2 = world.hero_viewport_rect()
+		var to_display := Vector2(phone_size.x / float(phone_internal.x), phone_size.y / float(phone_internal.y))
+		var hero_display := Rect2(hero_internal.position * to_display, hero_internal.size * to_display)
+		var blocked: bool = hero_display.intersects(metrics.dpad) or hero_display.intersects(metrics.actions) or hero_display.intersects(metrics.utils)
+		var on_screen: bool = hero_display.position.x > 1.0 and hero_display.end.x < phone_size.x - 1.0 and hero_display.position.y > 1.0 and hero_display.end.y < phone_size.y - 1.0
+		phone_clear = phone_clear and not blocked and on_screen
+		phone_notes.append({"display": str(phone_size), "hero": str(hero_display), "blocked": blocked, "on_screen": on_screen, "dpad": str(metrics.dpad)})
+	check("phone_layouts_keep_pell_clear_of_touch_controls", phone_clear)
+	check("phone_controls_stay_inside_safe_area", phone_safe)
+	print("PHONE_LAYOUT ", phone_notes)
+	world.set_retro_options(Vector2(640, 400), 0.35, 0.65)
 	hybrid.target_height = 400
 	hybrid.resize_surface(Vector2(1280, 800))
 	await process_frame

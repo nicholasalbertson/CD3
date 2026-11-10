@@ -2,7 +2,7 @@
 
 ## Scene and responsibilities
 
-`main.gd` owns the classic white HUD, optional blue Mog panel, keyboard controls and capture commands. The authoritative simulation remains in `simulation.gd`. The active `reference_world.gd` presentation derives from `visual_world.gd` to reuse geometry, material caches and effects; it replaces the geometric characters with explicit supplied artwork and builds brown cave geometry from the logical walls.
+`main.gd` owns the HUD, Wren's help panel, keyboard controls, music, and capture commands. The authoritative simulation remains in `simulation.gd`. `reference_world.gd` draws original billboards and themed cave geometry.
 
 ```text
 Main (Node2D)

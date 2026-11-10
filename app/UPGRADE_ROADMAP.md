@@ -1,4 +1,6 @@
-# CD3 upgrade roadmap (iterated plan)
+# Ashlantern upgrade roadmap (iterated plan)
+
+**2026-11-10:** Working title is Ashlantern. Pell and Wren are the current cast. Older rows that name a previous cast are historical.
 
 Living execution plan derived from the Essential Upgrade Inventory and the
 uploaded CD2 reverse-engineering PDF (AI synthesis — secondary until measured).

@@ -1,6 +1,6 @@
-# CD3 — reference-art presentation
+# Ashlantern
 
-The current presentation uses the transparent Chocobo, Mog and goblin PNGs and the brown dungeon textures supplied in `CD3-cursor-cd2-presentation-assets-b5e0.zip`. The later `Update.zip` and three gameplay photos guided the camera, continuous cave walls, white top HUD and blue Mog panel. Gameplay remains the same three-floor prototype.
+Original billboards, tiles, and synthesized audio. Pell and Wren are the playable pair. Open `project.godot` in Godot 4.7.2, or run `sh run.sh`. See the repo README and `docs/CONTINUATION_STATUS.md`.
 
 ## Play
 
@@ -10,7 +10,7 @@ See `UPGRADE_ROADMAP.md` for the sequenced upgrade plan.
 - WASD / arrows / QE/ZC: 8-direction move. Shift + direction: face. Space: strike.
 - H: heal. Period: wait. G / Enter: descend on stairs. F: forge on stove. P: cycle partner.
 - R: retry. N: change seed. Scroll: zoom.
-- Tab / the Mog button: controls in a blue dialogue panel. M: map.
+- Tab / Wren help: controls in the blue panel. M: map. U: hearth token.
 - F1: classic/detail world rendering. Text and dialogue remain sharp.
 
 ### Mobile / iOS
