@@ -6,6 +6,8 @@ No photo, no noise field, no outside image is read.
 """
 from __future__ import annotations
 
+import math
+import random
 import struct
 import zlib
 from pathlib import Path
@@ -64,7 +66,7 @@ def height_to_normal(height: list[float]) -> list[tuple[int, int, int, int]]:
     return out
 
 
-def stone(base, mortar, cols, rows) -> tuple[list, list[float]]:
+def stone(base, mortar, cols, rows, ox: int = 0, oy: int = 0) -> tuple[list, list[float]]:
     img = fill(mortar)
     height = [0.2] * (S * S)
     bw = S // cols
@@ -73,13 +75,13 @@ def stone(base, mortar, cols, rows) -> tuple[list, list[float]]:
     for by in range(rows):
         for bx in range(cols):
             shift = (bh // 2) if bx % 2 else 0
-            tint = ((bx * 3 + by * 5) % 7) - 3
+            tint = ((bx * 3 + by * 5 + ox) % 7) - 3
             block = px(base[0] + tint * 10, base[1] + tint * 7, base[2] + tint * 5)
             edge = px(base[0] - 28, base[1] - 24, base[2] - 18)
             for y in range(gap, bh - 1):
                 for x in range(gap, bw - 1):
-                    yy = (by * bh + y + shift) % S
-                    xx = (bx * bw + x) % S
+                    yy = (by * bh + y + shift + oy) % S
+                    xx = (bx * bw + x + ox) % S
                     color = edge if y < gap + 3 or x < gap + 3 else block
                     setp(img, xx, yy, color)
                     height[yy * S + xx] = 0.55 if color == edge else 0.95
@@ -168,23 +170,201 @@ def crystal() -> tuple[list, list[float]]:
 
 
 def lava() -> tuple[list, list[float]]:
-    img = fill(px(36, 22, 20))
-    height = [0.75] * (S * S)
-    veins = []
-    for start in range(8, S, 36):
-        veins.append([(start, 4), ((start + 22) % S, 48), (start, 96), ((start + 14) % S, 124)])
-    for vein in veins:
-        for i in range(len(vein) - 1):
-            x0, y0 = vein[i]
-            x1, y1 = vein[i + 1]
-            steps = max(abs(x1 - x0), abs(y1 - y0), 1)
-            for s in range(steps + 1):
-                x = x0 + (x1 - x0) * s // steps
-                y = y0 + (y1 - y0) * s // steps
-                setp(img, x, y, px(220, 96, 32))
-                if 0 <= x < S and 0 <= y < S:
-                    height[y * S + x] = 0.3
+    return lava_variant(3)
+
+
+def lava_variant(seed: int) -> tuple[list, list[float]]:
+    rng = random.Random(seed)
+    img = fill(px(78, 44, 38))
+    height = [0.82] * (S * S)
+    for _plate in range(6):
+        x0 = rng.randint(0, S - 24)
+        y0 = rng.randint(0, S - 24)
+        w = rng.randint(16, 44)
+        h = rng.randint(12, 36)
+        tone = rng.randint(-14, 16)
+        color = px(96 + tone, 56 + tone // 2, 46)
+        for y in range(y0, min(S, y0 + h)):
+            for x in range(x0, min(S, x0 + w)):
+                if (x - x0) + (y - y0) < 3 or (x0 + w - x) + (y0 + h - y) < 2:
+                    continue
+                setp(img, x, y, color)
+                height[y * S + x] = 0.7
+    for _vein in range(rng.randint(3, 5)):
+        x, y = rng.randint(4, S - 5), rng.randint(4, S - 5)
+        angle = rng.random() * math.tau
+        for _step in range(rng.randint(28, 70)):
+            angle += rng.uniform(-0.7, 0.7)
+            x = int(x + math.cos(angle) * 2.2)
+            y = int(y + math.sin(angle) * 2.2)
+            if x < 2 or y < 2 or x >= S - 2 or y >= S - 2:
+                break
+            hot = px(210 + rng.randint(0, 30), 70 + rng.randint(0, 50), 18)
+            for oy in range(-1, 2):
+                for ox in range(-1, 2):
+                    if abs(ox) + abs(oy) > 2:
+                        continue
+                    setp(img, x + ox, y + oy, hot)
+                    height[(y + oy) * S + (x + ox)] = 0.22
     return img, height
+
+
+def grass_variant(seed: int) -> tuple[list, list[float]]:
+    rng = random.Random(seed)
+    img = fill(px(58 + seed % 3 * 6, 108, 40))
+    height = [0.4] * (S * S)
+    colors = [px(42, 86, 28), px(96, 150, 58), px(58, 108, 36), px(120, 168, 72), px(70, 124, 44)]
+    for _tuft in range(70):
+        x = rng.randint(0, S - 1)
+        y = rng.randint(0, S - 1)
+        color = colors[_tuft % len(colors)]
+        length = rng.randint(6, 14)
+        for i in range(length):
+            yy = (y + i) % S
+            setp(img, x, yy, color)
+            height[yy * S + x] = 0.9
+            if i % 3 == 0:
+                setp(img, (x + 1) % S, yy, color)
+    return img, height
+
+
+def crystal_variant(seed: int) -> tuple[list, list[float]]:
+    rng = random.Random(seed)
+    img = fill(px(110, 150, 184))
+    height = [0.4] * (S * S)
+    for _facet in range(7):
+        ax, ay = rng.randint(0, S - 1), rng.randint(0, S - 1)
+        bx, by = rng.randint(0, S - 1), rng.randint(0, S - 1)
+        cx, cy = rng.randint(0, S - 1), rng.randint(0, S - 1)
+        light = rng.random() > 0.5
+        color = px(186, 214, 232) if light else px(78, 118, 160)
+        h = 0.92 if light else 0.32
+        for y in range(S):
+            for x in range(S):
+                d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+                if d == 0:
+                    continue
+                wa = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d
+                wb = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d
+                wc = 1 - wa - wb
+                if wa >= 0 and wb >= 0 and wc >= 0:
+                    setp(img, x, y, color)
+                    height[y * S + x] = h
+    return img, height
+
+
+def cobble() -> tuple[list, list[float]]:
+    rng = random.Random(11)
+    img = fill(px(92, 78, 62))
+    height = [0.25] * (S * S)
+    for _stone in range(18):
+        cx, cy = rng.randint(8, S - 8), rng.randint(8, S - 8)
+        rx, ry = rng.randint(10, 18), rng.randint(8, 16)
+        tone = rng.randint(-12, 18)
+        color = px(150 + tone, 132 + tone, 108 + tone // 2)
+        edge = px(96, 82, 66)
+        for y in range(cy - ry, cy + ry):
+            for x in range(cx - rx, cx + rx):
+                nx = (x - cx) / rx
+                ny = (y - cy) / ry
+                d = nx * nx + ny * ny
+                if d <= 1:
+                    setp(img, x, y, edge if d > 0.72 else color)
+                    if 0 <= x < S and 0 <= y < S:
+                        height[y * S + x] = 0.9 if d < 0.72 else 0.45
+    return img, height
+
+
+def cliff() -> tuple[list, list[float]]:
+    img = fill(px(108, 102, 92))
+    height = [0.55] * (S * S)
+    for x in range(S):
+        for y in range(S):
+            band = (x // 14) % 2
+            shade = 22 if band else 0
+            crack = 1 if (y + x * 3) % 17 == 0 else 0
+            setp(img, x, y, px(118 + shade - crack * 36, 110 + shade // 2 - crack * 24, 96))
+            height[y * S + x] = 0.3 if crack else 0.75
+    return img, height
+
+
+def cap_stones(mossy: bool, crust: bool) -> tuple[list, list[float]]:
+    base = px(92, 58, 50) if crust else px(124, 114, 104)
+    mortar = px(52, 34, 30) if crust else px(78, 70, 64)
+    img, height = stone(base, mortar, 2, 2, 6 if mossy else 0, 10 if mossy else 0)
+    if mossy:
+        for cx, cy, rad in ((30, 40, 22), (90, 78, 16), (70, 24, 12)):
+            for y in range(cy - rad, cy + rad):
+                for x in range(cx - rad, cx + rad):
+                    if (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad:
+                        setp(img, x, y, px(46, 92, 38))
+                        if 0 <= x < S and 0 <= y < S:
+                            height[y * S + x] = 0.6
+    if crust:
+        rng = random.Random(19)
+        x, y = 20, 30
+        angle = 0.4
+        for _step in range(50):
+            angle += rng.uniform(-0.5, 0.5)
+            x = int(x + math.cos(angle) * 2)
+            y = int(y + math.sin(angle) * 2)
+            if x < 2 or y < 2 or x >= S - 2 or y >= S - 2:
+                break
+            setp(img, x, y, px(120, 48, 18))
+            height[y * S + x] = 0.3
+    return img, height
+
+
+def pack4(images: list) -> list:
+    w = S * 2
+    out = [(0, 0, 0, 255)] * (w * w)
+    for i, img in enumerate(images):
+        ox = (i % 2) * S
+        oy = (i // 2) * S
+        for y in range(S):
+            for x in range(S):
+                out[(oy + y) * w + (ox + x)] = img[y * S + x]
+    return out
+
+
+def ellipse(img, w, h, cx, cy, rx, ry, color) -> None:
+    for y in range(int(cy - ry), int(cy + ry) + 1):
+        for x in range(int(cx - rx), int(cx + rx) + 1):
+            if x < 0 or y < 0 or x >= w or y >= h or rx <= 0 or ry <= 0:
+                continue
+            nx = (x - cx) / rx
+            ny = (y - cy) / ry
+            if nx * nx + ny * ny <= 1:
+                img[y * w + x] = color
+
+
+def flame_strip() -> tuple[int, int, list]:
+    w, h = 256, 128
+    img = [(0, 0, 0, 0)] * (w * h)
+    leans = [-8, 6, -3, 9]
+    heights = [58, 70, 48, 64]
+    for frame in range(4):
+        ox = frame * 64
+        lean = leans[frame]
+        tall = heights[frame]
+        layers = [
+            (16, 78, px(255, 90, 16, 210)),
+            (11, 52, px(255, 150, 28, 230)),
+            (7, 28, px(255, 210, 70, 240)),
+            (3, 12, px(255, 246, 190, 250)),
+        ]
+        for i, (rx, ry, color) in enumerate(layers):
+            cy = 108 - int(tall * (i + 1) / 5)
+            cx = ox + 32 + int(lean * i / 3)
+            ellipse(img, w, h, cx, cy, rx, max(6, ry * tall / 70), color)
+    return w, h, img
+
+
+def decal_puddle() -> list:
+    img = [(0, 0, 0, 0)] * (S * S)
+    ellipse(img, S, S, 64, 70, 40, 22, px(70, 110, 130, 150))
+    ellipse(img, S, S, 58, 64, 16, 8, px(190, 220, 230, 90))
+    return img
 
 
 def radial_card() -> list:
@@ -256,6 +436,13 @@ def save_pair(name: str, img, height) -> None:
     write_png(ROOT / f"{name}_n.png", S, S, height_to_normal(height))
 
 
+def save_atlas(name: str, pairs: list) -> None:
+    colors = [img for img, _height in pairs]
+    normals = [height_to_normal(height) for _img, height in pairs]
+    write_png(ROOT / f"{name}.png", S * 2, S * 2, pack4(colors))
+    write_png(ROOT / f"{name}_n.png", S * 2, S * 2, pack4(normals))
+
+
 def main() -> None:
     pairs = {
         "stone": stone(px(168, 140, 112), px(92, 74, 58), 4, 4),
@@ -264,15 +451,32 @@ def main() -> None:
         "dirt": dirt(),
         "grass": grass(),
         "crystal": crystal(),
-        "lava": lava(),
+        "lava": lava_variant(3),
+        "cobble": cobble(),
+        "cliff": cliff(),
+        "cap_stone": cap_stones(False, False),
+        "cap_moss": cap_stones(True, False),
+        "cap_crust": cap_stones(False, True),
     }
     for name, (img, height) in pairs.items():
         save_pair(name, img, height)
+    save_atlas("stone_atlas", [
+        stone(px(168, 140, 112), px(92, 74, 58), 4, 4, 0, 0),
+        stone(px(150, 126, 98), px(80, 64, 50), 3, 4, 18, 6),
+        stone(px(176, 148, 118), px(100, 82, 64), 5, 3, 8, 22),
+        stone(px(140, 116, 90), px(74, 58, 46), 4, 5, 30, 14),
+    ])
+    save_atlas("lava_atlas", [lava_variant(seed) for seed in (2, 9, 15, 27)])
+    save_atlas("grass_atlas", [grass_variant(seed) for seed in (1, 4, 8, 13)])
+    save_atlas("crystal_atlas", [crystal_variant(seed) for seed in (3, 6, 11, 18)])
     write_png(ROOT / "glow.png", S, S, radial_card())
     write_png(ROOT / "crack.png", S, S, decal_crack())
     write_png(ROOT / "moss.png", S, S, decal_moss())
     write_png(ROOT / "growth.png", S, S, decal_growth())
     write_png(ROOT / "ember.png", S, S, decal_ember())
+    write_png(ROOT / "puddle.png", S, S, decal_puddle())
+    fw, fh, flame = flame_strip()
+    write_png(ROOT / "flame.png", fw, fh, flame)
     print("wrote", ROOT)
 
 

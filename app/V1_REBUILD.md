@@ -2,7 +2,8 @@
 
 **Status:** Private repository, confirmed 2026-11-10. Working title **Ashlantern**.  
 **Cast:** Pell (player) and Wren (partner). Hale and Ivo are debug-only.  
-**Save:** schema version 3. See `docs/CONTINUATION_STATUS.md` for the 2026-11-10 test counts.  
+**Save:** schema version 4. See `docs/CONTINUATION_STATUS.md` for the 2026-11-10 test counts.  
+**Rooms:** painted floors and wall caps, torch brackets, and a denser Pip's Rest. Character sprites are unchanged.  
 The loop is town, three dungeons, hunger, traps, one partner, local saves. Shop prices, gear affixes, and boss HP stay ESTIMATE.
 
 ## Decision

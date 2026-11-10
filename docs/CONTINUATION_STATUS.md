@@ -10,13 +10,15 @@ Art of characters, enemies, and bosses was not redrawn. Floors, walls, town prop
 
 ## Environment pass (2026-11-10)
 
-Runtime floors and walls use `env_smooth.gdshader` (toon, no texture). Pip's Rest has shop, smith, and store blocks, a tree, lamps, and a path. Each dungeon has its own palette, trim, a few props, fog, and a key light. Shadow maps, SSAO, and glow run only with a display and full quality; the Compatibility renderer does not show SSAO. Full quality renders at height 360. Low quality stays at height 140 with shadows off.
+Runtime floors and walls use `env_smooth.gdshader` (toon). Floor tiles pick one of four painted variants, with a per-cell rotation, so a room does not repeat one stamp. Wall tops use a darker cap texture (moss, cap stone, or cooled crust) so the floor stays the lighter surface. Torches are a post, an iron bracket, a cup, and a flipbook flame, with a flickering point light and a soft pool on the floor. Pip's Rest has six buildings, a cobble lane, a square fountain, fences, signboards, crates, barrels, flower beds, a hedge line, and a cliff behind the roofs. Each area has its own fog color and grade (saturation, contrast, brightness). Character sprites were not redrawn.
 
-Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s: before the textured pass **73.8 FPS** at height 240, then **43.3 FPS** at height 360 with flat colors. After painted textures, props, and darker light: full quality **41.5 FPS** at height 360 (above 30). Low quality **82.8 FPS** at height 140. The dev FPS label is hidden unless `--debug-fps` is passed.
+Shadow maps run only with a display and full quality, at a 1024 map so llvmpipe can keep up. Fullscreen glow and SSAO are off: this Compatibility renderer does not show SSAO, and the glow pass dropped the dungeon under 30 FPS. Full quality renders at height 360. Low quality stays at height 140 with shadows, decals, and extra lights off.
 
-Screenshots: `app/artifacts/vis3-town.png`, `vis3-lantern.png`, `vis3-crystal.png`, `vis3-ember.png`, `vis3-combat.png`, `vis3-phone.png`, `vis3-land.png`.
+Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s after a 0.75 s warmup: before this cap-and-town pass, full quality was **41.5 FPS** at height 360. After it, two samples were **32.1** and **31.3 FPS**. Low quality was **48.8 FPS** at height 140 (it was 82.8 before the extra caps and props). Both stay above 30. The dev FPS label is hidden unless `--debug-fps` is passed.
 
-What still falls short: the sprites are the old pixels on top of the new rooms, the town is a handful of blocks rather than a street, light shafts are simple cones, and SSAO does not appear on this renderer.
+After shots: `app/artifacts/vis4-town.png`, `vis4-lantern.png`, `vis4-crystal.png`, `vis4-ember.png`.
+
+What still falls short: floor seams are still visible, wall caps read as dark slabs more than chipped stone, Ember's grade is very red, and the town grass still breaks into tiles. The web build was not re-exported this pass.
 
 ## Later areas (same day)
 

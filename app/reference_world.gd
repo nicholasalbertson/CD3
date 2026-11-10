@@ -4,6 +4,7 @@ extends "res://visual_world.gd"
 const CAMERA_OFFSET = Vector3(0.25, 8.0, 6.6)
 const ENV_SHADER = preload("res://shaders/env_smooth.gdshader")
 const DECAL_SHADER = preload("res://shaders/decal_card.gdshader")
+const FLAME_SHADER = preload("res://shaders/flame_card.gdshader")
 const WALK_ANIM_FPS := 10.0 ## ESTIMATE presentation walk cycle rate
 const HERO_KEY := "Pell"
 const PARTNER_KEY := "Wren"
@@ -44,10 +45,14 @@ var paint_cache: Dictionary = {}
 var torch_lights: Array = []
 var torch_flames: Array = []
 var place_colors: Dictionary = {}
+var flame_root: Node3D
+var flame_mat: ShaderMaterial
 
 func setup(sim) -> void:
 	super.setup(sim)
 	camera.fov = 36.0
+	# A 4096 shadow map stalls llvmpipe. 1024 still throws a key-light shadow.
+	RenderingServer.directional_shadow_atlas_set_size(1024, true)
 	var sun := get_node_or_null("Warm_key_light") as DirectionalLight3D
 	if sun:
 		sun.visible = true
@@ -260,26 +265,34 @@ func _palette(sim) -> Dictionary:
 	var town := sim != null and str(sim.status) == "town"
 	if town:
 		return {
-			"floor": Color("d5e2c4"),
-			"wall": Color("f0e2cc"),
-			"trim": Color("b55232"),
-			"path": Color("c4a36a"),
+			"floor": Color("c5d4ae"),
+			"wall": Color("6a5648"),
+			"trim": Color("5c4038"),
+			"cap": Color("4a4036"),
+			"cap_tex": "cap_moss",
+			"path": Color("c4b49a"),
 			"glow": Color("ffb15a"),
-			"fog": Color("6e6248"),
-			"floor_tex": "grass",
+			"fog": Color("3e4a34"),
+			"floor_tex": "grass_atlas",
 			"wall_tex": "wood",
+			"sun": Color("fff2d2"),
+			"sun_energy": 0.72,
+			"grade_sat": 1.14,
+			"grade_con": 1.2,
+			"grade_bri": 1.04,
 		}
 	var theme := "lantern_hollow"
 	if sim != null and sim.has_method("theme_id"):
 		theme = str(sim.theme_id())
 	if theme == "crystal_depths":
-		return {"floor": Color("d7e4ee"), "wall": Color("9eb4c8"), "trim": Color("e7f2f8"), "path": Color("7f98ae"), "glow": Color("9ad8ff"), "fog": Color("142838"), "floor_tex": "crystal", "wall_tex": "crystal"}
+		return {"floor": Color("d4e4f0"), "wall": Color("7e98ae"), "trim": Color("5a7084"), "cap": Color("6a727c"), "cap_tex": "cap_stone", "path": Color("6a8498"), "glow": Color("9ad8ff"), "fog": Color("142433"), "floor_tex": "crystal_atlas", "wall_tex": "crystal", "sun": Color("d5e4f4"), "sun_energy": 0.58, "grade_sat": 0.84, "grade_con": 1.14, "grade_bri": 1.0}
 	if theme == "ember_sanctuary":
-		return {"floor": Color("d8c4bc"), "wall": Color("a89084"), "trim": Color("e07a3a"), "path": Color("5a342c"), "glow": Color("ff6a2a"), "fog": Color("140a08"), "floor_tex": "lava", "wall_tex": "wall"}
-	return {"floor": Color("c4a070"), "wall": Color("b09070"), "trim": Color("e2b56a"), "path": Color("8a6848"), "glow": Color("ffb45a"), "fog": Color("2a160e"), "floor_tex": "stone", "wall_tex": "wall"}
+		return {"floor": Color("e4c8bc"), "wall": Color("8a6056"), "trim": Color("6a4038"), "cap": Color("6a4038"), "cap_tex": "cap_crust", "path": Color("6a4036"), "glow": Color("ff6a2a"), "fog": Color("1a0c0a"), "floor_tex": "lava_atlas", "wall_tex": "wall", "sun": Color("ffc0a0"), "sun_energy": 0.52, "grade_sat": 1.16, "grade_con": 1.16, "grade_bri": 1.0}
+	return {"floor": Color("c4a070"), "wall": Color("9a7a62"), "trim": Color("6a5344"), "cap": Color("6e5c4c"), "cap_tex": "cap_moss", "path": Color("8a6848"), "glow": Color("ffb45a"), "fog": Color("241610"), "floor_tex": "stone_atlas", "wall_tex": "wall", "sun": Color("ffd8b0"), "sun_energy": 0.6, "grade_sat": 1.06, "grade_con": 1.14, "grade_bri": 1.0}
 
 func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> ShaderMaterial:
-	var key := "%s|%.2f|%s" % [color, emission, tex_name]
+	var atlas := tex_name.ends_with("_atlas")
+	var key := "%s|%.2f|%s|%s" % [color, emission, tex_name, atlas]
 	if paint_cache.has(key):
 		return paint_cache[key]
 	var mat := ShaderMaterial.new()
@@ -287,14 +300,16 @@ func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> Shader
 	mat.set_shader_parameter("albedo_color", color)
 	mat.set_shader_parameter("emission_color", Vector3(color.r, color.g, color.b))
 	mat.set_shader_parameter("emission_strength", emission)
-	mat.set_shader_parameter("roughness_amount", 0.72 if tex_name == "wood" else 0.9)
+	mat.set_shader_parameter("roughness_amount", 0.72 if tex_name == "wood" else 0.92)
+	mat.set_shader_parameter("use_atlas", atlas)
 	if tex_name != "":
 		var albedo_path := "res://assets/tiles/crafted/%s.png" % tex_name
 		var normal_path := "res://assets/tiles/crafted/%s_n.png" % tex_name
 		if ResourceLoader.exists(albedo_path):
 			mat.set_shader_parameter("use_tex", true)
 			mat.set_shader_parameter("albedo_tex", load(albedo_path))
-		if ResourceLoader.exists(normal_path):
+		# Atlas floors cover the whole view. Normal maps there blow the llvmpipe frame time.
+		if ResourceLoader.exists(normal_path) and not atlas:
 			mat.set_shader_parameter("use_normal", true)
 			mat.set_shader_parameter("normal_tex", load(normal_path))
 	paint_cache[key] = mat
@@ -332,12 +347,18 @@ func build_floor(sim) -> void:
 	scenery = Node3D.new()
 	scenery.name = "ThemedCave"
 	add_child(scenery)
+	flame_root = Node3D.new()
+	flame_root.name = "FlameCards"
+	scenery.add_child(flame_root)
 	tile_material = stone_material(sim, false)
 	wall_material = stone_material(sim, true)
-	var plane := BoxMesh.new()
-	plane.size = Vector3(TILE * 0.985, 0.07, TILE * 0.985)
+	# A flat plane, not a box: the box sides read as dark grooves between tiles.
+	var plane := PlaneMesh.new()
+	plane.orientation = PlaneMesh.FACE_Y
+	plane.size = Vector2(TILE * 1.012, TILE * 1.012)
 	var tiles = MultiMesh.new()
 	tiles.transform_format = MultiMesh.TRANSFORM_3D
+	tiles.use_custom_data = true
 	tiles.mesh = plane
 	tiles.instance_count = sim.SIZE.x * sim.SIZE.y
 	floor_batch = MultiMeshInstance3D.new()
@@ -349,8 +370,9 @@ func build_floor(sim) -> void:
 	var grout := BoxMesh.new()
 	grout.size = Vector3((sim.SIZE.x + 6) * TILE, 0.04, (sim.SIZE.y + 6) * TILE)
 	var grout_colors: Dictionary = _palette(sim)
-	var under_tex := "grass" if str(sim.status) == "town" else "dirt"
-	var under_color: Color = grout_colors.floor if str(sim.status) == "town" else grout_colors.path
+	var town_ground: bool = str(sim.status) == "town"
+	var under_tex := "cliff" if town_ground else "dirt"
+	var under_color: Color = Color("7a8068") if town_ground else grout_colors.path
 	var grout_node := instance(scenery, grout, Vector3((sim.SIZE.x - 1) * TILE * 0.5, -0.08, (sim.SIZE.y - 1) * TILE * 0.5), paint(under_color, 0.0, under_tex))
 	grout_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Small tiles, not one giant plane: the PSX vertex snap breaks meshes that
@@ -361,25 +383,33 @@ func build_floor(sim) -> void:
 	var outside: int = (sim.SIZE.x + extra * 2) * (sim.SIZE.y + extra * 2) - sim.SIZE.x * sim.SIZE.y
 	var skirt_mm := MultiMesh.new()
 	skirt_mm.transform_format = MultiMesh.TRANSFORM_3D
+	skirt_mm.use_custom_data = true
 	skirt_mm.mesh = plane
 	skirt_mm.instance_count = outside
 	var skirt_batch := MultiMeshInstance3D.new()
 	skirt_batch.name = "GroundFill"
 	skirt_batch.multimesh = skirt_mm
-	skirt_batch.material_override = tile_material
+	skirt_batch.material_override = paint(Color("8a9078"), 0.0, "cliff") if town_ground else tile_material
 	scenery.add_child(skirt_batch)
 	var skirt_i := 0
 	for sy in range(-extra, sim.SIZE.y + extra):
 		for sx in range(-extra, sim.SIZE.x + extra):
 			if sx >= 0 and sy >= 0 and sx < sim.SIZE.x and sy < sim.SIZE.y:
 				continue
-			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis.IDENTITY, world_position(Vector2i(sx, sy)) + Vector3(0, -0.28, 0)))
+			var skirt_spin := float(posmod(sx * 3 + sy * 5, 4)) * PI * 0.5
+			skirt_mm.set_instance_transform(skirt_i, Transform3D(Basis(Vector3.UP, skirt_spin), world_position(Vector2i(sx, sy)) + Vector3(0, -0.04, 0)))
+			skirt_mm.set_instance_custom_data(skirt_i, Color(float(posmod(sx + sy, 4)), 0.2, 0.7, 1.0))
 			skirt_i += 1
 	for y in range(sim.SIZE.y):
 		for x in range(sim.SIZE.x):
 			var cell = Vector2i(x, y)
 			var pos = world_position(cell)
-			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos + Vector3(0, 0.02, 0)))
+			var variant := float((x * 3 + y * 7) % 4)
+			var spin := float((x * 5 + y * 3) % 4) * PI * 0.5
+			var jitter := Vector3(float((x * 13 + y) % 5 - 2) * 0.02, 0.02, float((y * 11 + x) % 5 - 2) * 0.02)
+			var idx: int = y * sim.SIZE.x + x
+			tiles.set_instance_transform(idx, Transform3D(Basis(Vector3.UP, spin), pos + jitter))
+			tiles.set_instance_custom_data(idx, Color(variant, float((x * 9) % 7) / 7.0, float((y * 5) % 7) / 7.0, 1.0))
 	build_cave_walls(sim)
 	_add_wall_trim(sim)
 	make_portal(world_position(sim.stairs))
@@ -467,16 +497,13 @@ func _grade_atmosphere(glow: Color) -> void:
 	env.ambient_light_energy = 0.2 if low_spec else 0.12
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.06
-	# SSAO is ignored by the Compatibility renderer this project uses.
-	var fancy := not low_spec and DisplayServer.get_name() != "headless"
-	env.ssao_enabled = fancy
-	env.ssao_radius = 0.85
-	env.ssao_intensity = 1.4
-	env.glow_enabled = fancy
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.12
+	env.adjustment_saturation = float(place_colors.get("grade_sat", 1.1))
+	env.adjustment_contrast = float(place_colors.get("grade_con", 1.2))
+	env.adjustment_brightness = float(place_colors.get("grade_bri", 0.94))
+	# SSAO is ignored by the Compatibility renderer. Fullscreen glow also
+	# stalls llvmpipe, so torch color comes from the lights and the flame cards.
+	env.ssao_enabled = false
+	env.glow_enabled = false
 
 func _arc_pickup(from: Vector3, to: Vector3, color: Color) -> void:
 	var gem := MeshInstance3D.new()
@@ -541,45 +568,103 @@ func _sync_trap_markers(sim) -> void:
 
 func _add_wall_trim(sim) -> void:
 	var colors: Dictionary = _palette(sim)
-	var trim := paint(colors.trim)
+	var cap_mat := paint(colors.get("cap", Color("3a3028")), 0.0, str(colors.get("cap_tex", "cap_stone")))
 	var cap := BoxMesh.new()
-	cap.size = Vector3(TILE * 0.9, 0.07, TILE * 0.9)
+	cap.size = Vector3(TILE * 0.92, 0.16, TILE * 0.92)
+	var chip := BoxMesh.new()
+	chip.size = Vector3(TILE * 0.34, 0.08, TILE * 0.22)
 	for y in range(sim.SIZE.y):
 		for x in range(sim.SIZE.x):
 			if not sim.is_wall(Vector2i(x, y)):
 				continue
 			var height := 0.58 if y == sim.SIZE.y - 1 else 1.62
-			var node := instance(scenery, cap, world_position(Vector2i(x, y)) + Vector3(0, height, 0), trim)
+			var jx := float((x * 3 + y * 5) % 5 - 2) * 0.03
+			var jz := float((x * 7 + y) % 5 - 2) * 0.03
+			var node := instance(scenery, cap, world_position(Vector2i(x, y)) + Vector3(jx, height + 0.02, jz), cap_mat)
+			node.rotation.y = float((x + y * 2) % 4) * 0.12
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if (x * 4 + y) % 5 == 0:
+				var bit := instance(scenery, chip, world_position(Vector2i(x, y)) + Vector3(0.4, height + 0.1, -0.28), cap_mat)
+				bit.rotation.y = float((x * 3) % 6) * 0.4
+				bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _prop(mesh: Mesh, pos: Vector3, mat: Material, shadow: bool = false) -> MeshInstance3D:
 	var node := instance(scenery, mesh, pos, mat)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and not low_spec else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
-func _house(cell: Vector2i, body_color: Color, roof_color: Color, door: Color, wide: float) -> void:
+func _house(cell: Vector2i, body_color: Color, roof_color: Color, door: Color, wide: float, tall: float = 1.15) -> void:
 	var origin := world_position(cell)
 	var plaster := paint(body_color, 0.0, "wall")
 	var roof_mat := paint(roof_color, 0.0, "wood")
-	var wood := paint(Color("6a4630"), 0.0, "wood")
-	var glass := paint(Color("203040"))
+	var glass := paint(Color("1c3044"), 0.15)
 	var body := BoxMesh.new()
-	body.size = Vector3(wide, 1.15, 1.35)
-	_prop(body, origin + Vector3(0, 0.62, 0), plaster, true)
+	body.size = Vector3(wide, tall, 1.25)
+	_prop(body, origin + Vector3(0, tall * 0.5 + 0.04, 0), plaster, true)
 	var roof := PrismMesh.new()
-	roof.size = Vector3(wide + 0.28, 0.55, 1.6)
-	var roof_node := _prop(roof, origin + Vector3(0, 1.4, 0), roof_mat, true)
+	roof.size = Vector3(wide + 0.28, 0.48, 1.5)
+	var roof_node := _prop(roof, origin + Vector3(0, tall + 0.28, 0), roof_mat, true)
 	roof_node.rotation.y = PI * 0.5
 	var door_mesh := BoxMesh.new()
-	door_mesh.size = Vector3(0.38, 0.72, 0.06)
-	_prop(door_mesh, origin + Vector3(0, 0.4, 0.68), paint(door, 0.0, "wood"), true)
+	door_mesh.size = Vector3(0.34, minf(0.7, tall * 0.62), 0.06)
+	_prop(door_mesh, origin + Vector3(0, 0.38, 0.64), paint(door, 0.0, "wood"), true)
 	var win := BoxMesh.new()
-	win.size = Vector3(0.28, 0.28, 0.05)
-	_prop(win, origin + Vector3(-wide * 0.28, 0.78, 0.68), glass)
-	_prop(win, origin + Vector3(wide * 0.28, 0.78, 0.68), glass)
+	win.size = Vector3(0.26, 0.24, 0.05)
+	_prop(win, origin + Vector3(-wide * 0.28, tall * 0.62, 0.64), glass)
+	if wide > 1.3:
+		_prop(win, origin + Vector3(wide * 0.28, tall * 0.62, 0.64), glass)
+	if tall > 1.35:
+		_prop(win, origin + Vector3(0, tall * 0.86, 0.64), glass)
 	var chimney := BoxMesh.new()
-	chimney.size = Vector3(0.22, 0.48, 0.22)
-	_prop(chimney, origin + Vector3(wide * 0.28, 1.7, -0.2), paint(Color("6e4638"), 0.0, "wall"), true)
+	chimney.size = Vector3(0.2, 0.46, 0.2)
+	_prop(chimney, origin + Vector3(wide * 0.26, tall + 0.48, -0.18), paint(Color("5e3a32"), 0.0, "wall"), true)
+
+func _awning(cell: Vector2i, color: Color) -> void:
+	var origin := world_position(cell)
+	var cloth := BoxMesh.new()
+	cloth.size = Vector3(1.15, 0.05, 0.55)
+	_prop(cloth, origin + Vector3(0, 1.05, 0.7), paint(color), true)
+
+func _sign(pos: Vector3, board: Color) -> void:
+	var wood := paint(Color("6a4630"), 0.0, "wood")
+	var post := CylinderMesh.new()
+	post.top_radius = 0.035
+	post.bottom_radius = 0.05
+	post.height = 0.85
+	_prop(post, pos + Vector3(0, 0.42, 0), wood, true)
+	var plank := BoxMesh.new()
+	plank.size = Vector3(0.48, 0.28, 0.05)
+	_prop(plank, pos + Vector3(0, 0.82, 0), paint(board, 0.0, "wood"), true)
+
+func _flowers(pos: Vector3) -> void:
+	var bed := BoxMesh.new()
+	bed.size = Vector3(0.72, 0.08, 0.36)
+	_prop(bed, pos + Vector3(0, 0.06, 0), paint(Color("6a4a30"), 0.0, "dirt"))
+	var bloom := SphereMesh.new()
+	bloom.radius = 0.07
+	bloom.height = 0.12
+	var petals := [Color("d4526a"), Color("e2b23a"), Color("f4f0e4"), Color("c45a8a")]
+	for i in range(4):
+		_prop(bloom, pos + Vector3(-0.24 + float(i) * 0.16, 0.14, 0.0), paint(petals[i]))
+
+func _fountain(cell: Vector2i) -> void:
+	var pos := world_position(cell)
+	var stone := paint(Color("8a8478"), 0.0, "stone")
+	var basin := BoxMesh.new()
+	basin.size = Vector3(1.2, 0.32, 1.2)
+	_prop(basin, pos + Vector3(0, 0.18, 0), stone, true)
+	var water := BoxMesh.new()
+	water.size = Vector3(0.86, 0.06, 0.86)
+	_prop(water, pos + Vector3(0, 0.36, 0), paint(Color("7ec8e0"), 0.7))
+	var jet := CylinderMesh.new()
+	jet.top_radius = 0.05
+	jet.bottom_radius = 0.08
+	jet.height = 0.7
+	_prop(jet, pos + Vector3(0, 0.74, 0), paint(Color("e8fbff"), 1.1))
+	var spray := SphereMesh.new()
+	spray.radius = 0.14
+	spray.height = 0.2
+	_prop(spray, pos + Vector3(0, 1.14, 0), paint(Color("f4fdff"), 0.8))
 
 func _barrel(pos: Vector3) -> void:
 	var wood := paint(Color("a56b3c"), 0.0, "wood")
@@ -606,30 +691,83 @@ func _crate(pos: Vector3) -> void:
 
 func _torch(pos: Vector3, glow: Color) -> void:
 	var wood := paint(Color("5a3a28"), 0.0, "wood")
+	var iron := paint(Color("c8b8a4"))
 	var post := CylinderMesh.new()
-	post.top_radius = 0.045
-	post.bottom_radius = 0.06
-	post.height = 0.72
-	_prop(post, pos + Vector3(0, 0.4, 0), wood, true)
-	var flame := SphereMesh.new()
-	flame.radius = 0.16
-	flame.height = 0.36
-	var flame_node := _prop(flame, pos + Vector3(0, 0.86, 0), paint(glow, 2.2))
-	torch_flames.append(flame_node)
+	post.top_radius = 0.07
+	post.bottom_radius = 0.09
+	post.height = 0.86
+	_prop(post, pos + Vector3(0, 0.43, 0), wood, true)
+	var arm := BoxMesh.new()
+	arm.size = Vector3(0.42, 0.07, 0.07)
+	_prop(arm, pos + Vector3(0.2, 0.86, 0), iron, true)
+	var cup := CylinderMesh.new()
+	cup.top_radius = 0.14
+	cup.bottom_radius = 0.11
+	cup.height = 0.14
+	_prop(cup, pos + Vector3(0.38, 0.94, 0), iron, true)
+	var band := TorusMesh.new()
+	band.inner_radius = 0.07
+	band.outer_radius = 0.1
+	_prop(band, pos + Vector3(0, 0.7, 0), iron)
+	_add_flame(pos + Vector3(0.38, 1.22, 0), glow, 0.78)
 	if torch_lights.size() < (2 if low_spec else 4):
 		var light := OmniLight3D.new()
 		light.light_color = glow
-		light.light_energy = 1.35
-		light.omni_range = 4.2
-		light.position = pos + Vector3(0, 0.9, 0)
+		light.light_energy = 2.1
+		light.omni_range = 5.4
+		light.position = pos + Vector3(0.2, 1.05, 0)
 		light.shadow_enabled = false
 		scenery.add_child(light)
-		light.set_meta("base_energy", 1.35)
+		light.set_meta("base_energy", 2.1)
 		light.set_meta("phase", float(torch_lights.size()) * 1.7)
 		torch_lights.append(light)
 		lights.append(light)
 	if not low_spec:
-		_soft_pool(pos + Vector3(0, 0.2, 0), glow, 1.15)
+		_soft_pool(Vector3(pos.x, 0.07, pos.z), glow, 1.65)
+		_wall_glow(pos + Vector3(0.05, 0.95, -0.42), glow)
+
+func _flame_material(glow: Color) -> ShaderMaterial:
+	if flame_mat == null:
+		flame_mat = ShaderMaterial.new()
+		flame_mat.shader = FLAME_SHADER
+		var path := "res://assets/tiles/crafted/flame.png"
+		if ResourceLoader.exists(path):
+			flame_mat.set_shader_parameter("albedo_tex", load(path))
+	flame_mat.set_shader_parameter("tint", Color(glow.r, glow.g, glow.b, 1.0))
+	return flame_mat
+
+func _add_flame(pos: Vector3, glow: Color, height: float) -> void:
+	var holder := flame_root if is_instance_valid(flame_root) else scenery
+	var card := QuadMesh.new()
+	card.size = Vector2(height * 0.72, height)
+	var node := MeshInstance3D.new()
+	node.mesh = card
+	node.material_override = _flame_material(glow)
+	node.position = pos
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(node)
+	torch_flames.append(node)
+	var core := MeshInstance3D.new()
+	core.mesh = card
+	core.material_override = node.material_override
+	core.position = pos + Vector3(0, -0.02, 0.02)
+	core.scale = Vector3(0.62, 0.78, 0.62)
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(core)
+	torch_flames.append(core)
+
+func _wall_glow(pos: Vector3, glow: Color) -> void:
+	var path := "res://assets/tiles/crafted/glow.png"
+	if not ResourceLoader.exists(path):
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = DECAL_SHADER
+	mat.set_shader_parameter("albedo_tex", load(path))
+	mat.set_shader_parameter("tint", Color(glow.r, glow.g, glow.b, 0.42))
+	var card := QuadMesh.new()
+	card.size = Vector2(1.5, 1.7)
+	var node := instance(scenery, card, pos, mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _soft_pool(pos: Vector3, glow: Color, radius: float) -> void:
 	var path := "res://assets/tiles/crafted/glow.png"
@@ -638,7 +776,7 @@ func _soft_pool(pos: Vector3, glow: Color, radius: float) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = DECAL_SHADER
 	mat.set_shader_parameter("albedo_tex", load(path))
-	mat.set_shader_parameter("tint", Color(glow.r, glow.g, glow.b, 0.45))
+	mat.set_shader_parameter("tint", Color(glow.r, glow.g, glow.b, 0.4))
 	for scale in [radius, radius * 0.62]:
 		var card := QuadMesh.new()
 		card.orientation = PlaneMesh.FACE_Y
@@ -646,10 +784,10 @@ func _soft_pool(pos: Vector3, glow: Color, radius: float) -> void:
 		var node := instance(scenery, card, pos + Vector3(0, 0.04, 0), mat)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _decal(pos: Vector3, file_name: String, span: float) -> void:
+func _decal(pos: Vector3, file_name: String, span: float) -> Node3D:
 	var path := "res://assets/tiles/crafted/%s.png" % file_name
 	if not ResourceLoader.exists(path):
-		return
+		return null
 	var mat := ShaderMaterial.new()
 	mat.shader = DECAL_SHADER
 	mat.set_shader_parameter("albedo_tex", load(path))
@@ -659,16 +797,25 @@ func _decal(pos: Vector3, file_name: String, span: float) -> void:
 	card.size = Vector2(span, span)
 	var node := instance(scenery, card, pos + Vector3(0, 0.06, 0), mat)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
 
 func _dress_town(colors: Dictionary) -> void:
-	var leaf := paint(Color("4f8a3a"))
-	var leaf_dark := paint(Color("2f6a32"))
+	var leaf := paint(Color("3f7a34"), 0.0, "grass")
+	var leaf_dark := paint(Color("245628"), 0.0, "grass")
 	var wood := paint(Color("6a4630"), 0.0, "wood")
-	_house(Vector2i(5, 1), Color("f3e2c4"), Color("c44832"), Color("6a3a28"), 1.7)
-	_house(Vector2i(8, 1), Color("e7d3b0"), Color("8a5a32"), Color("4a3428"), 1.55)
-	_house(Vector2i(11, 2), Color("d7c4a4"), Color("6e4030"), Color("3a2a24"), 1.4)
-	# Market stall in the near street, off the player's start cell.
-	var stall := world_position(Vector2i(6, 4))
+	var hedge_mat := paint(Color("2c5a28"), 0.0, "grass")
+	# Six distinct buildings inside the camera frame around the town start.
+	_house(Vector2i(2, 1), Color("f3e2c4"), Color("c44832"), Color("6a3a28"), 1.45, 1.05)
+	_house(Vector2i(4, 1), Color("e7d3b0"), Color("2f6d4a"), Color("4a3428"), 1.7, 1.2)
+	_house(Vector2i(6, 1), Color("c8b49a"), Color("4a4038"), Color("2a2420"), 1.5, 1.15)
+	_house(Vector2i(8, 1), Color("d8c8a8"), Color("8a3a28"), Color("5a3828"), 1.35, 1.55)
+	_house(Vector2i(1, 5), Color("efe4d0"), Color("6e4030"), Color("3a2a24"), 1.25, 0.95)
+	_house(Vector2i(8, 4), Color("b08968"), Color("5a4634"), Color("3a2a22"), 1.35, 0.85)
+	_awning(Vector2i(4, 1), Color("2f6d4a"))
+	_sign(world_position(Vector2i(4, 2)) + Vector3(0.15, 0, 0.2), Color("8a3a28"))
+	_sign(world_position(Vector2i(6, 2)) + Vector3(-0.2, 0, 0.15), Color("c4a36a"))
+	# Market stall just off the start cell.
+	var stall := world_position(Vector2i(6, 3))
 	var post := CylinderMesh.new()
 	post.top_radius = 0.05
 	post.bottom_radius = 0.06
@@ -681,46 +828,47 @@ func _dress_town(colors: Dictionary) -> void:
 	_crate(stall + Vector3(-0.28, 0, 0.1))
 	_crate(stall + Vector3(0.22, 0, -0.05))
 	_barrel(stall + Vector3(0.85, 0, 0.2))
-	# Well.
-	var well := world_position(Vector2i(4, 5))
-	var ring := CylinderMesh.new()
-	ring.top_radius = 0.42
-	ring.bottom_radius = 0.46
-	ring.height = 0.55
-	_prop(ring, well + Vector3(0, 0.3, 0), paint(Color("8d877c"), 0.0, "stone"), true)
-	var water := CylinderMesh.new()
-	water.top_radius = 0.28
-	water.bottom_radius = 0.28
-	water.height = 0.06
-	_prop(water, well + Vector3(0, 0.34, 0), paint(Color("3d6e86"), 0.15))
-	# Fence along the far side of the path.
+	_barrel(world_position(Vector2i(5, 2)) + Vector3(0.2, 0, 0.1))
+	_crate(world_position(Vector2i(7, 2)))
+	_crate(world_position(Vector2i(8, 3)) + Vector3(0.15, 0, 0.2))
+	_fountain(Vector2i(4, 4))
+	_flowers(world_position(Vector2i(3, 2)))
+	_flowers(world_position(Vector2i(5, 2)) + Vector3(-0.35, 0, 0.15))
+	_flowers(world_position(Vector2i(7, 5)))
+	# Cobbled lanes between the houses, the plaza, and the stall.
+	var path := PlaneMesh.new()
+	path.orientation = PlaneMesh.FACE_Y
+	path.size = Vector2(TILE * 1.02, TILE * 1.02)
+	var path_mat := paint(colors.path, 0.0, "cobble")
+	path_mat.set_shader_parameter("uv_scale", Vector2(2.0, 2.0))
+	for cell in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2), Vector2i(2, 3), Vector2i(3, 3), Vector2i(4, 3), Vector2i(3, 4), Vector2i(4, 4), Vector2i(5, 4), Vector2i(4, 5), Vector2i(5, 3), Vector2i(7, 3), Vector2i(7, 4)]:
+		_prop(path, world_position(cell) + Vector3(0, 0.03, 0), path_mat)
+	# Fence segments with a gap onto the plaza.
 	var rail := BoxMesh.new()
-	rail.size = Vector3(TILE * 0.9, 0.06, 0.06)
-	for x in range(6, 10):
-		_prop(post, world_position(Vector2i(x, 6)) + Vector3(0, 0.35, 0), wood)
-		_prop(rail, world_position(Vector2i(x, 6)) + Vector3(TILE * 0.45, 0.48, 0), wood)
-	# Foliage and flowers.
+	rail.size = Vector3(TILE * 0.82, 0.06, 0.06)
+	for x in [1, 2, 6, 7]:
+		_prop(post, world_position(Vector2i(x, 6)) + Vector3(0, 0.32, 0), wood)
+		_prop(rail, world_position(Vector2i(x, 6)) + Vector3(TILE * 0.4, 0.46, 0), wood)
+	# Backdrop ridge, hedges, and trees so the grass does not run forever.
+	var cliff_mat := paint(Color("b0a898"), 0.0, "cliff")
+	var cliff_box := BoxMesh.new()
+	cliff_box.size = Vector3(TILE * 1.05, 2.3, TILE * 0.85)
+	for x in range(-1, 14):
+		_prop(cliff_box, world_position(Vector2i(x, -1)) + Vector3(0, 0.7, 0), cliff_mat, true)
+	var hedge := BoxMesh.new()
+	hedge.size = Vector3(TILE * 0.98, 0.62, 0.42)
+	for x in range(0, 13):
+		_prop(hedge, world_position(Vector2i(x, 0)) + Vector3(0, 0.32, -0.35), hedge_mat, true)
+		if x % 2 == 0:
+			_prop(hedge, world_position(Vector2i(x, 8)) + Vector3(0, 0.32, 0), hedge_mat, true)
 	var crown := SphereMesh.new()
-	crown.radius = 0.42
-	crown.height = 0.7
-	for cell in [Vector2i(1, 1), Vector2i(3, 1), Vector2i(1, 8)]:
-		_prop(post, world_position(cell) + Vector3(0, 0.4, 0), wood)
-		_prop(crown, world_position(cell) + Vector3(0, 1.05, 0), leaf)
-		_prop(crown, world_position(cell) + Vector3(0.28, 0.85, 0.1), leaf_dark)
-	var bloom := SphereMesh.new()
-	bloom.radius = 0.08
-	bloom.height = 0.14
-	var petal := paint(Color("d4526a"))
-	var gold := paint(Color("e2b23a"))
-	for cell in [Vector2i(3, 4), Vector2i(3, 5), Vector2i(7, 5)]:
-		_prop(bloom, world_position(cell) + Vector3(-0.15, 0.1, 0), petal)
-		_prop(bloom, world_position(cell) + Vector3(0.12, 0.1, 0.1), gold)
-	var path := BoxMesh.new()
-	path.size = Vector3(TILE * 0.55, 0.035, TILE * 0.7)
-	var path_mat := paint(colors.path, 0.0, "dirt")
-	for step in range(2, 8):
-		_prop(path, world_position(Vector2i(2, step)) + Vector3(0.35, 0.03, 0), path_mat)
-	for cell in [Vector2i(4, 3), Vector2i(7, 2), Vector2i(9, 4)]:
+	crown.radius = 0.48
+	crown.height = 0.78
+	for cell in [Vector2i(0, 3), Vector2i(10, 1), Vector2i(0, 7), Vector2i(9, 6)]:
+		_prop(post, world_position(cell) + Vector3(0, 0.45, 0), wood, true)
+		_prop(crown, world_position(cell) + Vector3(0, 1.15, 0), leaf, true)
+		_prop(crown, world_position(cell) + Vector3(0.28, 0.95, 0.12), leaf_dark)
+	for cell in [Vector2i(3, 3), Vector2i(7, 4), Vector2i(5, 5)]:
 		_torch(world_position(cell), colors.glow)
 
 func _open_cell(sim, cell: Vector2i) -> bool:
@@ -772,6 +920,33 @@ func _dress_dungeon(sim, colors: Dictionary) -> void:
 				_torch(pos, colors.glow)
 			_decal(pos + Vector3(0.2, 0, 0.45), "moss" if placed == 0 else "crack", 0.75)
 		placed += 1
+	_scatter_decals(sim, theme)
+
+func _scatter_decals(sim, theme: String) -> void:
+	if low_spec:
+		return
+	var placed := 0
+	for y in range(1, sim.SIZE.y - 1):
+		for x in range(1, sim.SIZE.x - 1):
+			if placed >= 4:
+				return
+			var cell := Vector2i(x, y)
+			if not _open_cell(sim, cell):
+				continue
+			var roll := (x * 13 + y * 7 + current_floor * 3) % 8
+			if roll > 1:
+				continue
+			var kind := "crack"
+			if theme == "ember_sanctuary":
+				kind = "ember" if roll == 0 else "crack"
+			elif theme == "crystal_depths":
+				kind = "growth" if roll == 0 else "puddle"
+			else:
+				kind = "moss" if roll == 0 else "puddle"
+			var card := _decal(world_position(cell), kind, 0.9)
+			if card != null:
+				card.rotation.y = float((x * 5 + y) % 4) * PI * 0.5
+			placed += 1
 
 func _add_light_shafts(glow: Color) -> void:
 	# Layered soft cards stand in for volumetric shafts. Hard cones read as plastic.
@@ -784,11 +959,14 @@ func _enable_key_light(glow: Color) -> void:
 	if sun == null:
 		return
 	sun.visible = true
-	sun.light_color = Color(1.0, 0.82, 0.62)
-	sun.light_energy = 0.45 if low_spec else 0.62
+	sun.light_color = place_colors.get("sun", Color(1.0, 0.82, 0.62))
+	var sun_energy := float(place_colors.get("sun_energy", 0.5))
+	sun.light_energy = sun_energy * 0.8 if low_spec else sun_energy
 	# Shadow maps stall llvmpipe. Screenshots use a display; headless tests do not.
 	var show_shadows := not low_spec and DisplayServer.get_name() != "headless"
 	sun.shadow_enabled = show_shadows
+	if show_shadows:
+		RenderingServer.directional_shadow_atlas_set_size(1024, true)
 	sun.directional_shadow_max_distance = 26.0
 	sun.shadow_bias = 0.06
 	sun.shadow_normal_bias = 1.0
@@ -1105,12 +1283,13 @@ func _process(delta: float) -> void:
 		if is_instance_valid(lamp):
 			var phase := float(lamp.get_meta("phase", 0.0))
 			var base := float(lamp.get_meta("base_energy", 1.2))
-			lamp.light_energy = base * (0.82 + 0.18 * sin(clock * 10.0 + phase))
+			var flick := 0.62 + 0.28 * sin(clock * 9.0 + phase) + 0.1 * sin(clock * 23.0 + phase * 1.7)
+			lamp.light_energy = base * flick
 	for i in range(torch_flames.size()):
 		var flame: Node3D = torch_flames[i]
 		if is_instance_valid(flame):
-			var wobble := 1.0 + sin(clock * 13.0 + float(i)) * 0.16
-			flame.scale = Vector3(wobble, 0.85 + sin(clock * 17.0 + float(i)) * 0.2, wobble)
+			var wobble := 1.0 + sin(clock * 14.0 + float(i)) * 0.08
+			flame.scale = Vector3(wobble, 0.92 + sin(clock * 18.0 + float(i)) * 0.1, wobble)
 	if reduced_motion:
 		hit_stop = 0.0
 		land_squash = 0.0

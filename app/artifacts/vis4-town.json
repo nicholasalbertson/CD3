@@ -1,0 +1,22 @@
+{
+  "affine": 0.65,
+  "average_fps_including_capture": 15.8730158730159,
+  "capture_frames": 12,
+  "dialogue": false,
+  "draw_calls": 166.0,
+  "elapsed_ms": 756,
+  "engine": "4.7.2-stable (official)",
+  "floor": 1,
+  "image": "vis4-town.png",
+  "internal_resolution": [
+    640,
+    360
+  ],
+  "jitter": 0.35,
+  "last_fps_sample": 8.0,
+  "output_resolution": [
+    1280,
+    720
+  ],
+  "seed": 42
+}
