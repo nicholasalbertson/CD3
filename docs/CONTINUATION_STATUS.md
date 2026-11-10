@@ -12,7 +12,7 @@ Art of characters, enemies, and bosses was not redrawn. Floors, walls, town prop
 
 Runtime floors and walls use `env_smooth.gdshader` (toon, no texture). Pip's Rest has shop, smith, and store blocks, a tree, lamps, and a path. Each dungeon has its own palette, trim, a few props, fog, and a key light. Shadow maps, SSAO, and glow run only with a display and full quality; the Compatibility renderer does not show SSAO. Full quality renders at height 360. Low quality stays at height 140 with shadows off.
 
-Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s: before this pass **73.8 FPS** at height 240. After, full quality **43.3 FPS** at height 360. Low quality **89.6 FPS** at height 140. The drop at full quality is the higher internal resolution, not a new texture.
+Frame time, same llvmpipe command, 1280×720, dungeon 1, seed 42, 2.5 s: before the textured pass **73.8 FPS** at height 240, then **43.3 FPS** at height 360 with flat colors. After painted textures, props, and darker light: full quality **41.5 FPS** at height 360 (above 30). Low quality **82.8 FPS** at height 140. The dev FPS label is hidden unless `--debug-fps` is passed.
 
 Screenshots: `app/artifacts/vis3-town.png`, `vis3-lantern.png`, `vis3-crystal.png`, `vis3-ember.png`, `vis3-combat.png`, `vis3-phone.png`, `vis3-land.png`.
 

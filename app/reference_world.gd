@@ -3,6 +3,7 @@ extends "res://visual_world.gd"
 ## World dimensions and camera choices are presentation estimates.
 const CAMERA_OFFSET = Vector3(0.25, 8.0, 6.6)
 const ENV_SHADER = preload("res://shaders/env_smooth.gdshader")
+const DECAL_SHADER = preload("res://shaders/decal_card.gdshader")
 const WALK_ANIM_FPS := 10.0 ## ESTIMATE presentation walk cycle rate
 const HERO_KEY := "Pell"
 const PARTNER_KEY := "Wren"
@@ -40,6 +41,9 @@ var reduced_motion: bool = false
 var shown_frame: Dictionary = {}
 var frame_clock: int = 0
 var paint_cache: Dictionary = {}
+var torch_lights: Array = []
+var torch_flames: Array = []
+var place_colors: Dictionary = {}
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -256,24 +260,26 @@ func _palette(sim) -> Dictionary:
 	var town := sim != null and str(sim.status) == "town"
 	if town:
 		return {
-			"floor": Color("8ea56a"),
-			"wall": Color("d9c4a2"),
-			"trim": Color("c46a45"),
+			"floor": Color("d5e2c4"),
+			"wall": Color("f0e2cc"),
+			"trim": Color("b55232"),
 			"path": Color("c4a36a"),
-			"glow": Color("ffc56a"),
-			"fog": Color("c4b08a"),
+			"glow": Color("ffb15a"),
+			"fog": Color("6e6248"),
+			"floor_tex": "grass",
+			"wall_tex": "wood",
 		}
 	var theme := "lantern_hollow"
 	if sim != null and sim.has_method("theme_id"):
 		theme = str(sim.theme_id())
 	if theme == "crystal_depths":
-		return {"floor": Color("6f93b0"), "wall": Color("3d5878"), "trim": Color("d5e7f4"), "path": Color("8eb0c4"), "glow": Color("9ad8ff"), "fog": Color("1c3348")}
+		return {"floor": Color("d7e4ee"), "wall": Color("9eb4c8"), "trim": Color("e7f2f8"), "path": Color("7f98ae"), "glow": Color("9ad8ff"), "fog": Color("142838"), "floor_tex": "crystal", "wall_tex": "crystal"}
 	if theme == "ember_sanctuary":
-		return {"floor": Color("8a3a28"), "wall": Color("4a221c"), "trim": Color("e07a3a"), "path": Color("a34a2c"), "glow": Color("ff6a2a"), "fog": Color("3a140e")}
-	return {"floor": Color("b07a48"), "wall": Color("6a4330"), "trim": Color("e2b56a"), "path": Color("c48a55"), "glow": Color("ffb45a"), "fog": Color("4a2c18")}
+		return {"floor": Color("d8c4bc"), "wall": Color("a89084"), "trim": Color("e07a3a"), "path": Color("5a342c"), "glow": Color("ff6a2a"), "fog": Color("140a08"), "floor_tex": "lava", "wall_tex": "wall"}
+	return {"floor": Color("c4a070"), "wall": Color("b09070"), "trim": Color("e2b56a"), "path": Color("8a6848"), "glow": Color("ffb45a"), "fog": Color("2a160e"), "floor_tex": "stone", "wall_tex": "wall"}
 
-func paint(color: Color, emission: float = 0.0) -> ShaderMaterial:
-	var key := "%s|%.2f" % [color, emission]
+func paint(color: Color, emission: float = 0.0, tex_name: String = "") -> ShaderMaterial:
+	var key := "%s|%.2f|%s" % [color, emission, tex_name]
 	if paint_cache.has(key):
 		return paint_cache[key]
 	var mat := ShaderMaterial.new()
@@ -281,6 +287,16 @@ func paint(color: Color, emission: float = 0.0) -> ShaderMaterial:
 	mat.set_shader_parameter("albedo_color", color)
 	mat.set_shader_parameter("emission_color", Vector3(color.r, color.g, color.b))
 	mat.set_shader_parameter("emission_strength", emission)
+	mat.set_shader_parameter("roughness_amount", 0.72 if tex_name == "wood" else 0.9)
+	if tex_name != "":
+		var albedo_path := "res://assets/tiles/crafted/%s.png" % tex_name
+		var normal_path := "res://assets/tiles/crafted/%s_n.png" % tex_name
+		if ResourceLoader.exists(albedo_path):
+			mat.set_shader_parameter("use_tex", true)
+			mat.set_shader_parameter("albedo_tex", load(albedo_path))
+		if ResourceLoader.exists(normal_path):
+			mat.set_shader_parameter("use_normal", true)
+			mat.set_shader_parameter("normal_tex", load(normal_path))
 	paint_cache[key] = mat
 	return mat
 
@@ -294,7 +310,8 @@ func stone_material(sim, wall: bool) -> Material:
 		return stone_cache[key]
 	var colors: Dictionary = _palette(sim)
 	var chosen: Color = colors.wall if wall else colors.floor
-	var mat := paint(chosen)
+	var tex_name := str(colors.wall_tex if wall else colors.floor_tex)
+	var mat := paint(chosen, 0.0, tex_name)
 	stone_cache[key] = mat
 	return mat
 
@@ -310,6 +327,8 @@ func build_floor(sim) -> void:
 	flames.clear()
 	lights.clear()
 	motes.clear()
+	torch_lights.clear()
+	torch_flames.clear()
 	scenery = Node3D.new()
 	scenery.name = "ThemedCave"
 	add_child(scenery)
@@ -330,7 +349,9 @@ func build_floor(sim) -> void:
 	var grout := BoxMesh.new()
 	grout.size = Vector3((sim.SIZE.x + 6) * TILE, 0.04, (sim.SIZE.y + 6) * TILE)
 	var grout_colors: Dictionary = _palette(sim)
-	var grout_node := instance(scenery, grout, Vector3((sim.SIZE.x - 1) * TILE * 0.5, -0.08, (sim.SIZE.y - 1) * TILE * 0.5), paint(grout_colors.path))
+	var under_tex := "grass" if str(sim.status) == "town" else "dirt"
+	var under_color: Color = grout_colors.floor if str(sim.status) == "town" else grout_colors.path
+	var grout_node := instance(scenery, grout, Vector3((sim.SIZE.x - 1) * TILE * 0.5, -0.08, (sim.SIZE.y - 1) * TILE * 0.5), paint(under_color, 0.0, under_tex))
 	grout_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Small tiles, not one giant plane: the PSX vertex snap breaks meshes that
 	# extend far outside the frustum and leaves a void around the floor.
@@ -363,6 +384,7 @@ func build_floor(sim) -> void:
 	_add_wall_trim(sim)
 	make_portal(world_position(sim.stairs))
 	var colors := _palette(sim)
+	place_colors = colors
 	if str(sim.status) == "town":
 		_dress_town(colors)
 	else:
@@ -433,15 +455,16 @@ func _grade_atmosphere(glow: Color) -> void:
 	if environment == null or environment.environment == null:
 		return
 	var env := environment.environment
-	var haze := Color(glow.r * 0.42, glow.g * 0.26, glow.b * 0.14)
+	var haze: Color = place_colors.get("fog", Color(glow.r * 0.2, glow.g * 0.12, glow.b * 0.08))
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = haze
-	env.fog_enabled = not low_spec
+	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_density = 0.0 if low_spec else 0.012
+	env.fog_density = 0.006 if low_spec else 0.02
 	env.fog_light_color = haze
-	env.fog_light_energy = 0.55
-	env.ambient_light_energy = 0.55
+	env.fog_light_energy = 0.35
+	env.ambient_light_color = Color(haze.r * 0.45, haze.g * 0.4, haze.b * 0.38)
+	env.ambient_light_energy = 0.2 if low_spec else 0.12
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
@@ -534,119 +557,247 @@ func _prop(mesh: Mesh, pos: Vector3, mat: Material, shadow: bool = false) -> Mes
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow and not low_spec else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
-func _dress_town(colors: Dictionary) -> void:
-	var plaster := paint(colors.wall)
-	var roof := paint(colors.trim)
-	var wood := paint(Color("6b4a32"))
-	var leaf := paint(Color("5f8a45"))
-	var lamp := paint(colors.glow, 1.6)
+func _house(cell: Vector2i, body_color: Color, roof_color: Color, door: Color, wide: float) -> void:
+	var origin := world_position(cell)
+	var plaster := paint(body_color, 0.0, "wall")
+	var roof_mat := paint(roof_color, 0.0, "wood")
+	var wood := paint(Color("6a4630"), 0.0, "wood")
+	var glass := paint(Color("203040"))
 	var body := BoxMesh.new()
-	body.size = Vector3(1.7, 1.25, 1.45)
-	var lid := BoxMesh.new()
-	lid.size = Vector3(1.95, 0.28, 1.7)
+	body.size = Vector3(wide, 1.15, 1.35)
+	_prop(body, origin + Vector3(0, 0.62, 0), plaster, true)
+	var roof := PrismMesh.new()
+	roof.size = Vector3(wide + 0.28, 0.55, 1.6)
+	var roof_node := _prop(roof, origin + Vector3(0, 1.4, 0), roof_mat, true)
+	roof_node.rotation.y = PI * 0.5
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(0.38, 0.72, 0.06)
+	_prop(door_mesh, origin + Vector3(0, 0.4, 0.68), paint(door, 0.0, "wood"), true)
+	var win := BoxMesh.new()
+	win.size = Vector3(0.28, 0.28, 0.05)
+	_prop(win, origin + Vector3(-wide * 0.28, 0.78, 0.68), glass)
+	_prop(win, origin + Vector3(wide * 0.28, 0.78, 0.68), glass)
+	var chimney := BoxMesh.new()
+	chimney.size = Vector3(0.22, 0.48, 0.22)
+	_prop(chimney, origin + Vector3(wide * 0.28, 1.7, -0.2), paint(Color("6e4638"), 0.0, "wall"), true)
+
+func _barrel(pos: Vector3) -> void:
+	var wood := paint(Color("a56b3c"), 0.0, "wood")
+	var iron := paint(Color("5c534c"))
+	var drum := CylinderMesh.new()
+	drum.top_radius = 0.26
+	drum.bottom_radius = 0.26
+	drum.height = 0.42
+	_prop(drum, pos + Vector3(0, 0.24, 0), wood, true)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.22
+	hoop.outer_radius = 0.28
+	_prop(hoop, pos + Vector3(0, 0.14, 0), iron)
+	_prop(hoop, pos + Vector3(0, 0.34, 0), iron)
+
+func _crate(pos: Vector3) -> void:
+	var wood := paint(Color("b07d45"), 0.0, "wood")
+	var box := BoxMesh.new()
+	box.size = Vector3(0.48, 0.4, 0.48)
+	_prop(box, pos + Vector3(0, 0.22, 0), wood, true)
+	var slat := BoxMesh.new()
+	slat.size = Vector3(0.52, 0.05, 0.08)
+	_prop(slat, pos + Vector3(0, 0.34, 0.16), wood)
+
+func _torch(pos: Vector3, glow: Color) -> void:
+	var wood := paint(Color("5a3a28"), 0.0, "wood")
 	var post := CylinderMesh.new()
-	post.top_radius = 0.08
-	post.bottom_radius = 0.1
-	post.height = 1.15
-	var bulb := SphereMesh.new()
-	bulb.radius = 0.16
-	bulb.height = 0.32
+	post.top_radius = 0.045
+	post.bottom_radius = 0.06
+	post.height = 0.72
+	_prop(post, pos + Vector3(0, 0.4, 0), wood, true)
+	var flame := SphereMesh.new()
+	flame.radius = 0.16
+	flame.height = 0.36
+	var flame_node := _prop(flame, pos + Vector3(0, 0.86, 0), paint(glow, 2.2))
+	torch_flames.append(flame_node)
+	if torch_lights.size() < (2 if low_spec else 4):
+		var light := OmniLight3D.new()
+		light.light_color = glow
+		light.light_energy = 1.35
+		light.omni_range = 4.2
+		light.position = pos + Vector3(0, 0.9, 0)
+		light.shadow_enabled = false
+		scenery.add_child(light)
+		light.set_meta("base_energy", 1.35)
+		light.set_meta("phase", float(torch_lights.size()) * 1.7)
+		torch_lights.append(light)
+		lights.append(light)
+	if not low_spec:
+		_soft_pool(pos + Vector3(0, 0.2, 0), glow, 1.15)
+
+func _soft_pool(pos: Vector3, glow: Color, radius: float) -> void:
+	var path := "res://assets/tiles/crafted/glow.png"
+	if not ResourceLoader.exists(path):
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = DECAL_SHADER
+	mat.set_shader_parameter("albedo_tex", load(path))
+	mat.set_shader_parameter("tint", Color(glow.r, glow.g, glow.b, 0.45))
+	for scale in [radius, radius * 0.62]:
+		var card := QuadMesh.new()
+		card.orientation = PlaneMesh.FACE_Y
+		card.size = Vector2(scale, scale)
+		var node := instance(scenery, card, pos + Vector3(0, 0.04, 0), mat)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _decal(pos: Vector3, file_name: String, span: float) -> void:
+	var path := "res://assets/tiles/crafted/%s.png" % file_name
+	if not ResourceLoader.exists(path):
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = DECAL_SHADER
+	mat.set_shader_parameter("albedo_tex", load(path))
+	mat.set_shader_parameter("tint", Color(1, 1, 1, 0.9))
+	var card := QuadMesh.new()
+	card.orientation = PlaneMesh.FACE_Y
+	card.size = Vector2(span, span)
+	var node := instance(scenery, card, pos + Vector3(0, 0.06, 0), mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _dress_town(colors: Dictionary) -> void:
+	var leaf := paint(Color("4f8a3a"))
+	var leaf_dark := paint(Color("2f6a32"))
+	var wood := paint(Color("6a4630"), 0.0, "wood")
+	_house(Vector2i(5, 1), Color("f3e2c4"), Color("c44832"), Color("6a3a28"), 1.7)
+	_house(Vector2i(8, 1), Color("e7d3b0"), Color("8a5a32"), Color("4a3428"), 1.55)
+	_house(Vector2i(11, 2), Color("d7c4a4"), Color("6e4030"), Color("3a2a24"), 1.4)
+	# Market stall in the near street, off the player's start cell.
+	var stall := world_position(Vector2i(6, 4))
+	var post := CylinderMesh.new()
+	post.top_radius = 0.05
+	post.bottom_radius = 0.06
+	post.height = 1.05
+	for corner in [Vector3(-0.55, 0.55, -0.35), Vector3(0.55, 0.55, -0.35), Vector3(-0.55, 0.55, 0.35), Vector3(0.55, 0.55, 0.35)]:
+		_prop(post, stall + corner, wood)
+	var cloth := BoxMesh.new()
+	cloth.size = Vector3(1.35, 0.06, 0.9)
+	_prop(cloth, stall + Vector3(0, 1.12, 0), paint(Color("2f6d4a")), true)
+	_crate(stall + Vector3(-0.28, 0, 0.1))
+	_crate(stall + Vector3(0.22, 0, -0.05))
+	_barrel(stall + Vector3(0.85, 0, 0.2))
+	# Well.
+	var well := world_position(Vector2i(4, 5))
+	var ring := CylinderMesh.new()
+	ring.top_radius = 0.42
+	ring.bottom_radius = 0.46
+	ring.height = 0.55
+	_prop(ring, well + Vector3(0, 0.3, 0), paint(Color("8d877c"), 0.0, "stone"), true)
+	var water := CylinderMesh.new()
+	water.top_radius = 0.28
+	water.bottom_radius = 0.28
+	water.height = 0.06
+	_prop(water, well + Vector3(0, 0.34, 0), paint(Color("3d6e86"), 0.15))
+	# Fence along the far side of the path.
+	var rail := BoxMesh.new()
+	rail.size = Vector3(TILE * 0.9, 0.06, 0.06)
+	for x in range(6, 10):
+		_prop(post, world_position(Vector2i(x, 6)) + Vector3(0, 0.35, 0), wood)
+		_prop(rail, world_position(Vector2i(x, 6)) + Vector3(TILE * 0.45, 0.48, 0), wood)
+	# Foliage and flowers.
 	var crown := SphereMesh.new()
-	crown.radius = 0.55
-	crown.height = 0.9
-	# Shop, smith, and storage sit off the walking path. The stove cell stays clear.
-	# Far side of the camera (low Z) so the shop, smith, and store read in frame.
-	_prop(body, world_position(Vector2i(5, 1)) + Vector3(0, 0.7, 0), plaster, true)
-	_prop(lid, world_position(Vector2i(5, 1)) + Vector3(0, 1.45, 0), roof, true)
-	var awning := BoxMesh.new()
-	awning.size = Vector3(1.5, 0.08, 0.45)
-	_prop(awning, world_position(Vector2i(5, 1)) + Vector3(0, 1.05, 0.85), paint(Color("3f6b4a")), true)
-	_prop(body, world_position(Vector2i(8, 1)) + Vector3(0, 0.75, 0), plaster, true)
-	_prop(lid, world_position(Vector2i(8, 1)) + Vector3(0, 1.52, 0), roof, true)
-	_prop(body, world_position(Vector2i(11, 2)) + Vector3(0, 0.62, 0), wood, true)
-	_prop(lid, world_position(Vector2i(11, 2)) + Vector3(0, 1.35, 0), roof, true)
-	var chest := BoxMesh.new()
-	chest.size = Vector3(0.7, 0.42, 0.45)
-	_prop(chest, world_position(Vector2i(9, 6)) + Vector3(0, 0.28, 0), wood, true)
-	for cell in [Vector2i(4, 3), Vector2i(7, 6), Vector2i(2, 7)]:
-		_prop(post, world_position(cell) + Vector3(0, 0.7, 0), wood)
-		_prop(bulb, world_position(cell) + Vector3(0, 1.4, 0), lamp)
-	for cell in [Vector2i(1, 1), Vector2i(11, 1), Vector2i(1, 9), Vector2i(11, 9)]:
-		_prop(post, world_position(cell) + Vector3(0, 0.45, 0), wood)
-		_prop(crown, world_position(cell) + Vector3(0, 1.15, 0), leaf)
+	crown.radius = 0.42
+	crown.height = 0.7
+	for cell in [Vector2i(1, 1), Vector2i(3, 1), Vector2i(1, 8)]:
+		_prop(post, world_position(cell) + Vector3(0, 0.4, 0), wood)
+		_prop(crown, world_position(cell) + Vector3(0, 1.05, 0), leaf)
+		_prop(crown, world_position(cell) + Vector3(0.28, 0.85, 0.1), leaf_dark)
+	var bloom := SphereMesh.new()
+	bloom.radius = 0.08
+	bloom.height = 0.14
+	var petal := paint(Color("d4526a"))
+	var gold := paint(Color("e2b23a"))
+	for cell in [Vector2i(3, 4), Vector2i(3, 5), Vector2i(7, 5)]:
+		_prop(bloom, world_position(cell) + Vector3(-0.15, 0.1, 0), petal)
+		_prop(bloom, world_position(cell) + Vector3(0.12, 0.1, 0.1), gold)
 	var path := BoxMesh.new()
-	path.size = Vector3(TILE * 0.72, 0.04, TILE * 0.72)
-	var path_mat := paint(colors.path)
-	for step in range(2, 9):
-		_prop(path, world_position(Vector2i(2, step)) + Vector3(0, 0.02, 0), path_mat)
+	path.size = Vector3(TILE * 0.55, 0.035, TILE * 0.7)
+	var path_mat := paint(colors.path, 0.0, "dirt")
+	for step in range(2, 8):
+		_prop(path, world_position(Vector2i(2, step)) + Vector3(0.35, 0.03, 0), path_mat)
+	for cell in [Vector2i(4, 3), Vector2i(7, 2), Vector2i(9, 4)]:
+		_torch(world_position(cell), colors.glow)
 
 func _open_cell(sim, cell: Vector2i) -> bool:
 	return not sim.is_wall(cell) and cell != sim.player and cell != sim.follower and cell != sim.stairs and cell != sim.stove
 
+func _pillar(pos: Vector3, mat: Material) -> void:
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.16
+	shaft.bottom_radius = 0.2
+	shaft.height = 1.15
+	_prop(shaft, pos + Vector3(0, 0.6, 0), mat, true)
+	var cap := BoxMesh.new()
+	cap.size = Vector3(0.5, 0.12, 0.5)
+	_prop(cap, pos + Vector3(0, 1.22, 0), mat, true)
+
+func _arch(pos: Vector3, mat: Material) -> void:
+	_pillar(pos + Vector3(-0.55, 0, 0), mat)
+	_pillar(pos + Vector3(0.55, 0, 0), mat)
+	var lintel := BoxMesh.new()
+	lintel.size = Vector3(1.5, 0.16, 0.42)
+	_prop(lintel, pos + Vector3(0, 1.35, 0), mat, true)
+
 func _dress_dungeon(sim, colors: Dictionary) -> void:
 	var theme := str(sim.theme_id()) if sim.has_method("theme_id") else "lantern_hollow"
-	var glow_mat := paint(colors.glow, 1.4)
-	var stone := paint(colors.trim)
-	var spots: Array[Vector2i] = [Vector2i(4, 6), Vector2i(8, 7), Vector2i(6, 2), Vector2i(9, 4)]
+	var stone := paint(colors.trim, 0.0, str(colors.wall_tex))
+	var spots: Array[Vector2i] = [Vector2i(4, 6), Vector2i(8, 7), Vector2i(6, 2), Vector2i(9, 4), Vector2i(3, 5)]
+	var limit := 2 if low_spec else 4
 	var placed := 0
 	for cell in spots:
-		if not _open_cell(sim, cell) or placed >= (2 if low_spec else 4):
+		if not _open_cell(sim, cell) or placed >= limit:
 			continue
 		var pos := world_position(cell)
 		if theme == "crystal_depths":
-			var shard := SphereMesh.new()
-			shard.radius = 0.22
-			shard.height = 0.7
-			_prop(shard, pos + Vector3(0, 0.4, 0), glow_mat, true)
+			if placed % 2 == 0:
+				_pillar(pos, stone)
+				_decal(pos + Vector3(0.4, 0, 0.2), "growth", 0.7)
+			else:
+				_arch(pos, stone)
 		elif theme == "ember_sanctuary":
-			var bowl := CylinderMesh.new()
-			bowl.top_radius = 0.28
-			bowl.bottom_radius = 0.18
-			bowl.height = 0.28
-			_prop(bowl, pos + Vector3(0, 0.2, 0), stone, true)
-			var flame := SphereMesh.new()
-			flame.radius = 0.14
-			flame.height = 0.28
-			_prop(flame, pos + Vector3(0, 0.48, 0), glow_mat)
+			_torch(pos, colors.glow)
+			_decal(pos + Vector3(0.35, 0, 0.2), "ember", 0.8)
+			if placed == 0:
+				_crate(pos + Vector3(-0.55, 0, 0.1))
 		else:
-			var post := CylinderMesh.new()
-			post.top_radius = 0.06
-			post.bottom_radius = 0.08
-			post.height = 0.7
-			_prop(post, pos + Vector3(0, 0.4, 0), stone, true)
-			var bulb := SphereMesh.new()
-			bulb.radius = 0.12
-			bulb.height = 0.24
-			_prop(bulb, pos + Vector3(0.16, 0.72, 0), glow_mat)
+			if placed % 2 == 0:
+				_barrel(pos)
+				_crate(pos + Vector3(0.55, 0, 0.15))
+			else:
+				_torch(pos, colors.glow)
+			_decal(pos + Vector3(0.2, 0, 0.45), "moss" if placed == 0 else "crack", 0.75)
 		placed += 1
 
 func _add_light_shafts(glow: Color) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.07)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.04
-	cone.bottom_radius = 0.28
-	cone.height = 1.1
-	for spot in [Vector3(3.4, 2.3, 4.2), Vector3(9.2, 2.5, 7.6)]:
-		var shaft := instance(scenery, cone, spot, mat)
-		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Layered soft cards stand in for volumetric shafts. Hard cones read as plastic.
+	for spot in [Vector3(4.2, 0.05, 3.6), Vector3(8.6, 0.05, 6.4)]:
+		_soft_pool(spot, glow, 1.6)
+		_soft_pool(spot + Vector3(0, 0.9, 0), glow, 0.7)
 
 func _enable_key_light(glow: Color) -> void:
 	var sun := get_node_or_null("Warm_key_light") as DirectionalLight3D
 	if sun == null:
 		return
 	sun.visible = true
-	sun.light_color = glow.lightened(0.4)
-	sun.light_energy = 0.85 if low_spec else 1.3
+	sun.light_color = Color(1.0, 0.82, 0.62)
+	sun.light_energy = 0.45 if low_spec else 0.62
 	# Shadow maps stall llvmpipe. Screenshots use a display; headless tests do not.
 	var show_shadows := not low_spec and DisplayServer.get_name() != "headless"
 	sun.shadow_enabled = show_shadows
 	sun.directional_shadow_max_distance = 26.0
 	sun.shadow_bias = 0.06
 	sun.shadow_normal_bias = 1.0
+	for child in get_children():
+		if child is DirectionalLight3D and child != sun:
+			child.visible = not low_spec
+			child.light_color = Color(0.62, 0.74, 0.92)
+			child.light_energy = 0.22
+			child.shadow_enabled = false
 
 func build_cave_walls(sim) -> void:
 	# Merge occupied rectangles so a continuous cave edge does not become a row
@@ -750,6 +901,7 @@ func sync(sim, instant: bool = false) -> void:
 		focus = camera_focus(hero_target)
 		camera.position = focus + CAMERA_OFFSET + camera_extra + _wide_pull()
 		camera.look_at(focus)
+		camera.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(-4.5))
 		_apply_floor_roster(sim)
 	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
 	if sim.item.x < 0 and last_item.x >= 0:
@@ -948,6 +1100,17 @@ func _process(delta: float) -> void:
 		delta = 1.0 / 60.0
 	clock += delta
 	frame_clock += 1
+	for i in range(torch_lights.size()):
+		var lamp: OmniLight3D = torch_lights[i]
+		if is_instance_valid(lamp):
+			var phase := float(lamp.get_meta("phase", 0.0))
+			var base := float(lamp.get_meta("base_energy", 1.2))
+			lamp.light_energy = base * (0.82 + 0.18 * sin(clock * 10.0 + phase))
+	for i in range(torch_flames.size()):
+		var flame: Node3D = torch_flames[i]
+		if is_instance_valid(flame):
+			var wobble := 1.0 + sin(clock * 13.0 + float(i)) * 0.16
+			flame.scale = Vector3(wobble, 0.85 + sin(clock * 17.0 + float(i)) * 0.2, wobble)
 	if reduced_motion:
 		hit_stop = 0.0
 		land_squash = 0.0
@@ -1006,6 +1169,9 @@ func _process(delta: float) -> void:
 	if boss_telegraph:
 		shake_off += Vector3(sin(clock * 28.0), 0.0, cos(clock * 23.0)) * 0.07
 	camera.position = focus + CAMERA_OFFSET + camera_extra + _wide_pull() + shake_off
+	if camera:
+		camera.look_at(focus)
+		camera.rotate_object_local(Vector3(0, 0, 1), deg_to_rad(-4.5))
 	for i in range(pickups.size() - 1, -1, -1):
 		var arc: Dictionary = pickups[i]
 		arc["t"] = float(arc["t"]) + delta * 1.6

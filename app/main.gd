@@ -68,6 +68,7 @@ var cue_label: Label
 var prev_hp_seen: int = -1
 var prev_message: String = ""
 var prev_status: String = ""
+var show_fps: bool = false
 
 class HudSurface:
 	extends Node2D
@@ -103,6 +104,8 @@ func _ready() -> void:
 		if args[i] == "--visual-combat": preview_combat = true
 		if args[i] == "--visual-dialogue": dialogue_open = true
 		if args[i] == "--touch": force_touch = true
+		if args[i] == "--debug-fps":
+			show_fps = true
 		if args[i] == "--benchmark" and benchmark_left < 0.0:
 			benchmark_left = 3.0
 	if benchmark_path.is_empty():
@@ -195,7 +198,8 @@ func make_ui() -> void:
 	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.clip_text = false
-	fps_label = make_label(ui_root, Vector2(24, 70), "FPS --", 20)
+	fps_label = make_label(ui_root, Vector2(24, 70), "", 20)
+	fps_label.visible = show_fps
 	log_label = make_label(ui_root, Vector2(54, 670), "", 17)
 	log_label.visible = false
 	var hint = Button.new()
@@ -930,7 +934,7 @@ func _process(delta: float) -> void:
 	if log_label != null: log_label.visible = sim.history.size() > 0 and not dialogue_open and not title_open
 	fps_accum += delta
 	fps_frames += 1
-	if fps_accum >= 0.5 and fps_label != null:
+	if show_fps and fps_accum >= 0.5 and fps_label != null:
 		fps_label.text = "FPS %.1f  rh=%d" % [fps_frames / fps_accum, render_height]
 		fps_accum = 0.0
 		fps_frames = 0
