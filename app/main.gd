@@ -1,437 +1,826 @@
 extends Node2D
+## Presentation shell: title, HUD, menus, input (keyboard / touch / gamepad),
+## audio and capture flags. All rules live in simulation.gd; this file only
+## calls sim.act() and draws what the simulation reports.
 const Simulation = preload("res://simulation.gd")
 const Tests = preload("res://tests.gd")
-const WorldArt = preload("res://reference_world.gd")
+const WorldView = preload("res://world_view.gd")
 const HybridViewport = preload("res://hybrid_viewport.gd")
 const TouchControls = preload("res://touch_controls.gd")
+const GameAudio = preload("res://audio.gd")
 const HUD_FONT = preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
-const DIALOGUE_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
+const UI_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
+const VERSION := "0.2.0-v1core"
+const MOVE_REPEAT := 0.11
+
 var sim = Simulation.new()
 var art
 var render_surface
+var audio
 var ui_layer: CanvasLayer
-var ui_root: Node2D
-var touch_controls: Control
+var ui: Control ## scaled logical UI root
+var hud_canvas: Control
 var hud: Label
 var log_label: Label
-var hint_button: Button
-var dialogue_root: Node2D
-var dialogue_text: Label
-var victory_label: Label
-var dialogue_open: bool = false
-var map_open: bool = false
-var message_time: float = 0.0
+var fps_label: Label
+var banner: Label
+var touch_controls: Control
+var menu_panel: PanelContainer
+var menu_title: Label
+var menu_list: VBoxContainer
+var menu_desc: Label
+var menu_scroll: ScrollContainer
+var menu_open: bool = false
+var menu_back: Callable = Callable()
+var screen: String = "title" ## title | game
+var map_big: bool = false
+var ui_size: Vector2 = Vector2(1280, 720)
+var ui_zoom: float = 1.0
+var insets: Vector4 = Vector4.ZERO
+var move_cooldown: float = 0.0
+var render_height: int = 240 ## ESTIMATE low-res world target height
 var psx_jitter: float = 0.35
 var psx_affine: float = 0.65
-var render_height: int = 240 ## ESTIMATE soft-GL target height for ~60 FPS
-var capture_frames: int = 12
-var capture_start_ms: int = 0
+var force_touch: bool = false
+var force_hide_touch: bool = false
 var screenshot_path: String = ""
 var test_path: String = ""
+var shot_state: String = ""
+var capture_frames: int = 14
 var render_frames: int = 0
-var fps_label: Label
-var fps_accum: float = 0.0
-var fps_frames: int = 0
-var benchmark_secs: float = -1.0
+var capture_start_ms: int = 0
 var benchmark_left: float = -1.0
+var benchmark_secs: float = 0.0
 var benchmark_count: int = 0
 var benchmark_warmup: float = 0.0
-var benchmark_path: String = ""
-var force_touch: bool = false
-var paused: bool = false
-var force_hide_touch: bool = false
+var benchmark_path: String = "user://fps_benchmark.json"
+var fps_accum: float = 0.0
+var fps_frames: int = 0
+var show_fps: bool = false
 
-class HudSurface:
-	extends Node2D
+class Canvas:
+	extends Control
 	var presenter: Node
 	func _draw() -> void:
 		presenter.draw_hud(self)
 
+# ---------------------------------------------------------------- startup
 func _ready() -> void:
-	var args = OS.get_cmdline_user_args()
-	var seed_value: int = 42
-	var preview_floor: int = 1
-	var preview_combat: bool = false
-	var want_uncapped: bool = "--benchmark" in args
-	Engine.max_fps = 0 if want_uncapped else 60
+	var args := OS.get_cmdline_user_args()
+	var seed_value: int = int(Time.get_unix_time_from_system()) % 100000
+	var dungeon_arg := 0
+	var floor_arg := 1
+	var direct := false
 	for i in range(args.size()):
-		if i + 1 < args.size():
-			match args[i]:
-				"--seed": seed_value = int(args[i + 1])
-				"--screenshot", "--screenshot-output", "--render-screenshot": screenshot_path = args[i + 1]
-				"--self-test": test_path = args[i + 1]
-				"--visual-floor": preview_floor = clampi(int(args[i + 1]), 1, 5)
-				"--psx-jitter": psx_jitter = clampf(float(args[i + 1]), 0, 1)
-				"--psx-affine": psx_affine = clampf(float(args[i + 1]), 0, 1)
-				"--render-height": render_height = clampi(int(args[i + 1]), 120, 480)
-				"--benchmark-frames": capture_frames = maxi(12, int(args[i + 1]))
-				"--benchmark":
-					benchmark_left = float(args[i + 1]) if args[i + 1].is_valid_float() else 3.0
-					if i + 2 < args.size() and not args[i + 2].begins_with("--"):
-						benchmark_path = args[i + 2]
-		if args[i] == "--visual-combat": preview_combat = true
-		if args[i] == "--visual-dialogue": dialogue_open = true
-		if args[i] == "--touch": force_touch = true
-		if args[i] == "--benchmark" and benchmark_left < 0.0:
-			benchmark_left = 3.0
-	if benchmark_path.is_empty():
-		benchmark_path = "user://fps_benchmark.json"
-	var begin_town: bool = args.has("--town")
-	var dungeon_arg: int = 0
-	for i in range(args.size()):
-		if args[i] == "--dungeon" and i + 1 < args.size():
-			dungeon_arg = clampi(int(args[i + 1]), 1, 3)
-	# Default play opens Pip's Rest (V1). Captures/tests/visual flags keep direct dungeon entry.
-	if begin_town or (screenshot_path.is_empty() and test_path.is_empty() and not args.has("--visual-floor") and not args.has("--visual-combat") and dungeon_arg == 0 and benchmark_left < 0.0):
-		sim.start(seed_value, true)
-	else:
-		sim.start(seed_value, false)
-		if dungeon_arg >= 1:
-			sim.enter_dungeon(dungeon_arg)
-	if preview_floor > 1 and sim.status == "playing":
-		sim.floor_number = preview_floor
-		sim.max_floors = int(sim.dungeon_meta().floors)
-		sim.generate_floor()
-	if preview_combat:
-		sim.player = Vector2i(5, 3)
-		sim.follower = Vector2i(4, 3)
-		sim.enemy = Vector2i(6, 3)
-		sim.hp = 14
-		sim.enemy_hp = 6
-		sim.enemy_atb = 65
-		sim.item = Vector2i(-1, -1)
-		sim.bottles = 2
+		var nxt: String = args[i + 1] if i + 1 < args.size() else ""
+		match args[i]:
+			"--seed": seed_value = int(nxt); direct = true
+			"--screenshot": screenshot_path = nxt; direct = true
+			"--self-test": test_path = nxt; direct = true
+			"--shot-state": shot_state = nxt; direct = true
+			"--dungeon": dungeon_arg = clampi(int(nxt), 1, 3); direct = true
+			"--visual-floor": floor_arg = maxi(1, int(nxt)); direct = true
+			"--render-height": render_height = clampi(int(nxt), 120, 480)
+			"--psx-jitter": psx_jitter = clampf(float(nxt), 0, 1)
+			"--psx-affine": psx_affine = clampf(float(nxt), 0, 1)
+			"--benchmark-frames": capture_frames = maxi(12, int(nxt))
+			"--benchmark":
+				benchmark_left = float(nxt) if nxt.is_valid_float() else 3.0
+				if i + 2 < args.size() and not args[i + 2].begins_with("--"):
+					benchmark_path = args[i + 2]
+				direct = true
+			"--touch": force_touch = true
+			"--fps": show_fps = true
+			"--town": direct = true
+	Engine.max_fps = 0 if benchmark_left > 0.0 else 60
+	if not test_path.is_empty() or not screenshot_path.is_empty():
+		seed_value = seed_value if "--seed" in args else 42
+	sim.start(seed_value)
 	render_surface = HybridViewport.new()
 	render_surface.target_height = render_height
 	render_surface.z_index = -100
 	add_child(render_surface)
 	render_surface.configure(get_viewport_rect().size)
-	art = WorldArt.new()
+	art = WorldView.new()
 	render_surface.world_viewport.add_child(art)
 	art.setup(sim)
 	art.preview_mode = not screenshot_path.is_empty()
+	audio = GameAudio.new()
+	add_child(audio)
 	ui_layer = CanvasLayer.new()
 	ui_layer.name = "HighResolutionUI"
 	ui_layer.layer = 2
 	add_child(ui_layer)
-	ui_root = HudSurface.new()
-	ui_root.presenter = self
-	ui_root.name = "ClassicHUD"
-	ui_layer.add_child(ui_root)
-	make_ui()
-	make_touch_controls()
-	get_viewport().size_changed.connect(layout_surface)
+	_build_ui()
+	get_viewport().size_changed.connect(layout)
 	render_surface.world_viewport.size_changed.connect(sync_render_resolution)
-	layout_surface()
-	refresh()
+	get_tree().set_auto_accept_quit(false)
+	if direct:
+		screen = "game"
+		sim.autosave = false
+		sim.save_path = "user://cd3_capture_save.json"
+		if dungeon_arg > 0 or shot_state in ["dungeon", "combat", "boss", "bag"]:
+			_debug_enter(maxi(1, dungeon_arg), floor_arg)
+		_apply_shot_state()
+	else:
+		sim.autosave = true
+		open_title()
+	layout()
+	refresh(true)
 	capture_start_ms = Time.get_ticks_msec()
 	if not test_path.is_empty():
 		var ok: bool = Tests.new().run(test_path, self)
 		get_tree().quit(0 if ok else 1)
 
-func make_label(parent: Node, pos: Vector2, text: String, font_size: int, typeface: Font = DIALOGUE_FONT) -> Label:
-	var label = Label.new()
-	label.position = pos
-	label.text = text
+## Capture/test helper only (never bound to player input).
+func _debug_enter(dungeon: int, floor_value: int) -> void:
+	for i in range(1, dungeon):
+		sim.boss_cleared[i] = true
+	sim.go_town()
+	sim.enter_dungeon(dungeon)
+	if floor_value > 1:
+		sim.floor_number = mini(floor_value, sim.max_floors)
+		sim.generate_floor()
+
+func _apply_shot_state() -> void:
+	match shot_state:
+		"combat":
+			if not sim.enemies.is_empty():
+				var e: Dictionary = sim.enemies[0]
+				for d in sim.STEP_DIRS:
+					if sim.can_step(sim.player, d) and sim.enemy_at(sim.player + d) < 0:
+						e.pos = sim.player + d
+						e.state = "chase"
+						sim.facing = d
+						break
+				sim.hp = sim.max_hp - 9
+		"boss":
+			sim.floor_number = sim.max_floors
+			sim.generate_floor()
+			sim.max_hp = 400
+			sim.hp = 400
+			for i in range(5):
+				sim.act("move", Vector2i.UP)
+			sim.act("move", Vector2i.LEFT)
+			sim.act("wait")
+			sim.max_hp = 60
+			sim.hp = 41
+		"bag":
+			open_bag()
+		"shop":
+			sim.player = Vector2i(16, 6)
+			sim.follower = Vector2i(15, 7)
+			open_shop()
+		"title":
+			screen = "title"
+			open_title()
+
+func _notification(what: int) -> void:
+	# Interrupted sessions: persist whenever the app is closed or backgrounded.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_on_interrupt()
+		get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_save_on_interrupt()
+
+func _save_on_interrupt() -> void:
+	if screen == "game" and sim.autosave and sim.status in ["town", "playing"]:
+		sim.save_game()
+
+# ---------------------------------------------------------------- UI construction
+func _label(parent: Node, font_size: int, typeface: Font = UI_FONT) -> Label:
+	var label := Label.new()
 	label.add_theme_font_override("font", typeface)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color("f4f0ee"))
 	label.add_theme_color_override("font_outline_color", Color("17100e"))
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.add_theme_constant_override("outline_size", 6)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
 
-func make_ui() -> void:
-	hud = make_label(ui_root, Vector2(30, 5), "", 48, HUD_FONT)
-	hud.size = Vector2(1220, 65)
-	hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fps_label = make_label(ui_root, Vector2(24, 70), "FPS --", 20)
-	log_label = make_label(ui_root, Vector2(54, 670), "", 17)
-	log_label.visible = false
-	var hint = Button.new()
-	hint_button = hint
-	hint.text = "Mog / Controls [Tab]"
-	hint.position = Vector2(1030, 680)
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_font_override("font", DIALOGUE_FONT)
-	var empty = StyleBoxEmpty.new()
-	for state in ["normal", "hover", "pressed", "focus"]:
-		hint.add_theme_stylebox_override(state, empty)
-	hint.modulate = Color(0.8, 0.8, 0.8, 0.7)
-	hint.focus_mode = Control.FOCUS_NONE
-	hint.pressed.connect(toggle_dialogue)
-	hint.visible = screenshot_path.is_empty()
-	ui_root.add_child(hint)
-	dialogue_root = HudSurface.new()
-	dialogue_root.name = "MogDialogue"
-	dialogue_root.presenter = self
-	ui_root.add_child(dialogue_root)
-	make_label(dialogue_root, Vector2(137, 527), "Mog", 25)
-	dialogue_text = make_label(dialogue_root, Vector2(137, 563), "", 23)
-	dialogue_text.size = Vector2(1000, 105)
-	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	victory_label = make_label(ui_root, Vector2(320, 260), "", 32)
-	victory_label.size = Vector2(640, 140)
-	victory_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-func make_touch_controls() -> void:
+func _build_ui() -> void:
+	ui = Control.new()
+	ui.name = "UI"
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui_layer.add_child(ui)
+	var canvas := Canvas.new()
+	canvas.presenter = self
+	canvas.name = "ClassicHUD"
+	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(canvas)
+	hud_canvas = canvas
+	hud = _label(ui, 26, HUD_FONT)
+	log_label = _label(ui, 20)
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	fps_label = _label(ui, 16)
+	fps_label.visible = show_fps
+	banner = _label(ui, 54, HUD_FONT)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	touch_controls = TouchControls.new()
-	touch_controls.name = "TouchControls"
 	touch_controls.action_requested.connect(_on_touch_action)
-	ui_layer.add_child(touch_controls)
-	_update_touch_visibility()
+	ui.add_child(touch_controls)
+	# Menu: cream-bordered blue panel in the style of the reference dialogue box.
+	menu_panel = PanelContainer.new()
+	menu_panel.name = "Menu"
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.055, 0.05, 0.36, 0.95)
+	box.border_color = Color("d8d1b1")
+	box.set_border_width_all(5)
+	box.set_corner_radius_all(10)
+	box.set_content_margin_all(18)
+	menu_panel.add_theme_stylebox_override("panel", box)
+	ui.add_child(menu_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	menu_panel.add_child(column)
+	menu_title = _label(column, 28, HUD_FONT)
+	menu_scroll = ScrollContainer.new()
+	menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(menu_scroll)
+	menu_list = VBoxContainer.new()
+	menu_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu_list.add_theme_constant_override("separation", 6)
+	menu_scroll.add_child(menu_list)
+	menu_desc = _label(column, 18)
+	menu_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_desc.custom_minimum_size = Vector2(0, 48)
+	menu_panel.visible = false
 
 func touch_ui_wanted() -> bool:
 	if not test_path.is_empty() or force_hide_touch:
 		return false
 	if force_touch:
 		return true
-	# Clean reference captures hide the overlay unless --touch was requested.
 	if not screenshot_path.is_empty():
 		return false
 	if DisplayServer.is_touchscreen_available():
 		return true
-	var view := get_viewport_rect().size
-	# Narrow / phone-like windows get on-screen controls for mobile preview.
-	return view.x < 980.0 or view.y > view.x * 1.05
+	var win: Vector2 = get_window().size
+	return win.y > win.x * 1.05
 
-func _update_touch_visibility() -> void:
-	if touch_controls == null:
-		return
-	var show_touch: bool = touch_ui_wanted()
-	touch_controls.visible = show_touch
-	if hint_button != null:
-		# Touch overlay already exposes HELP; keep Tab hint on desktop only.
-		hint_button.visible = screenshot_path.is_empty() and not show_touch
-
-func _on_touch_action(action: String, direction: Vector2i) -> void:
-	if paused and action not in ["help", "retry"]:
-		return
-	match action:
-		"map":
-			map_open = not map_open
-			ui_root.queue_redraw()
-		"help":
-			toggle_dialogue()
-		"retry":
-			restart(false)
-		"pause":
-			toggle_pause()
-		"partner":
-			do_action("cycle_partner")
-		"stairs_or_enter":
-			if sim.status == "town":
-				do_action("enter_1")
-			else:
-				do_action("stairs")
-		_:
-			do_action(action, direction)
-
-func toggle_pause() -> void:
-	paused = not paused
-	if paused:
-		dialogue_open = true
-		dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
-	refresh()
-
-func presentation_hud_text() -> String:
-	# Honest prototype HUD (S1.1 + S2.4/S3 gear). Numeric rules remain ESTIMATE.
-	sim._push_legacy()
-	var charge := ""
-	var pe: Dictionary = sim.primary_enemy()
-	if not pe.is_empty() and str(pe.get("state", "")) == "charge":
-		charge = "*"
-	if sim.status == "town":
-		return "TOWN  Pip's Rest   HP %d/%d  EN %d  $%d  Lv%d  cleared %d/3" % [
-			sim.hp, Simulation.MAX_HP, sim.energy, sim.money, sim.level, sim.boss_cleared.size()
-		]
-	return "%s %dF/%d Lv%d  HP %d/%d  EN %d  DEW %d  ATB %d%s  CL%d $%d" % [
-		str(sim.dungeon_meta().name).substr(0, 7), sim.floor_number, sim.max_floors, sim.level,
-		sim.hp, Simulation.MAX_HP, sim.energy, sim.bottles, sim.enemy_atb, charge,
-		sim.claw_durability, sim.money
-	]
-
-func toggle_dialogue() -> void:
-	dialogue_open = not dialogue_open
-	refresh()
-
-func layout_surface() -> void:
-	var display_size = get_viewport_rect().size
-	render_surface.resize_surface(display_size)
+func layout() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	render_surface.resize_surface(view)
+	var portrait: bool = view.y > view.x * 1.05
+	ui_zoom = view.x / 720.0 if portrait else maxf(1.0, view.y / 720.0)
+	ui_size = view / ui_zoom
+	ui.scale = Vector2.ONE * ui_zoom
+	ui.size = ui_size
+	# Safe area arrives in window pixels; convert to logical UI units.
+	var win: Vector2 = get_window().size
+	var px: float = maxf(0.001, win.x / view.x) * ui_zoom
 	var safe := DisplayServer.get_display_safe_area()
-	var view := get_viewport_rect()
-	var top_inset: float = maxf(0.0, float(safe.position.y) - view.position.y)
-	var bottom_inset: float = maxf(0.0, (view.position.y + view.size.y) - float(safe.position.y + safe.size.y))
-	var left_inset: float = maxf(0.0, float(safe.position.x) - view.position.x)
-	var right_inset: float = maxf(0.0, (view.position.x + view.size.x) - float(safe.position.x + safe.size.x))
-	# Prefer readable HUD on phones: never shrink classic UI below ~55% unless the window is tiny.
-	var design_w: float = 1280.0
-	var scale_value: float = minf(display_size.x / design_w, display_size.y / 720.0)
-	if scale_value < 0.55 and display_size.x >= 320.0:
-		design_w = minf(1280.0, display_size.x / 0.55)
-		scale_value = display_size.x / design_w
-	ui_root.scale = Vector2.ONE * scale_value
-	ui_root.position = Vector2((display_size.x - 1280.0 * scale_value) * 0.5, top_inset)
-	var usable_h: float = maxf(1.0, display_size.y - top_inset - bottom_inset)
-	var logical_height: float = usable_h / scale_value
-	var side_pad: float = maxf(left_inset, right_inset) / scale_value
-	hud.position = Vector2(30.0 + side_pad, 5.0)
-	hud.size = Vector2(maxf(320.0, 1220.0 - side_pad * 2.0), 65.0)
-	fps_label.position = Vector2(24.0 + side_pad, 70.0)
-	dialogue_root.position.y = logical_height - 720.0
-	log_label.position.y = logical_height - 50.0 - (90.0 if touch_ui_wanted() else 0.0)
-	hint_button.position.y = logical_height - 38.0
-	victory_label.position.y = logical_height * 0.4
-	_update_touch_visibility()
-	if touch_controls != null and touch_controls.has_method("relayout"):
-		touch_controls.relayout()
-	art.set_retro_options(Vector2(render_surface.internal_resolution), psx_jitter, psx_affine)
+	insets = Vector4.ZERO
+	if safe.size.x > 0 and safe.size.y > 0 and DisplayServer.get_name() != "headless":
+		var screen_size: Vector2 = DisplayServer.screen_get_size()
+		insets = Vector4(maxf(0.0, safe.position.x), maxf(0.0, safe.position.y),
+			maxf(0.0, screen_size.x - safe.end.x), maxf(0.0, screen_size.y - safe.end.y)) / px
+		if insets.x > ui_size.x * 0.2 or insets.y > ui_size.y * 0.2:
+			insets = Vector4.ZERO ## desktop window managers report screen-space areas
+	hud_canvas.size = ui_size
+	hud.position = Vector2(insets.x + 20, insets.y + 10)
+	fps_label.position = Vector2(insets.x + 20, insets.y + 132)
+	banner.position = Vector2(0, ui_size.y * 0.24)
+	banner.size = Vector2(ui_size.x, 80)
+	var touch: bool = touch_ui_wanted()
+	touch_controls.visible = touch and screen == "game"
+	touch_controls.layout(ui_size, insets)
+	var log_bottom: float = ui_size.y - insets.w - 16 - (touch_controls.bottom_reserved() if touch else 0.0)
+	log_label.size = Vector2(minf(ui_size.x - 40 - insets.x - insets.z, 760), 96)
+	log_label.position = Vector2(insets.x + 20, log_bottom - 96)
+	var menu_w: float = minf(ui_size.x - 40, 640)
+	var menu_h: float = minf(ui_size.y - insets.y - insets.w - 60, 620)
+	menu_panel.size = Vector2(menu_w, menu_h)
+	menu_panel.position = Vector2((ui_size.x - menu_w) * 0.5, insets.y + (ui_size.y - insets.y - insets.w - menu_h) * 0.5)
+	if is_instance_valid(art):
+		art.set_retro_options(Vector2(render_surface.internal_resolution), psx_jitter, psx_affine)
+	hud_canvas.queue_redraw()
 
 func sync_render_resolution() -> void:
-	if not is_instance_valid(art): return
-	var resolution = Vector2(render_surface.world_viewport.size)
+	if not is_instance_valid(art):
+		return
+	var resolution := Vector2(render_surface.world_viewport.size)
 	art.set_retro_options(resolution, psx_jitter, psx_affine)
 	render_surface.post_process.size = resolution
 	render_surface.post_process.material.set_shader_parameter("render_resolution", resolution)
 
-func restart(new_seed: bool) -> void:
-	sim.start(sim.run_seed + (1 if new_seed else 0), true)
-	art.sync(sim, true)
+# ---------------------------------------------------------------- menus
+func open_menu(title: String, entries: Array, back: Callable = Callable(), desc: String = "") -> void:
+	menu_open = true
+	menu_back = back
+	menu_title.text = title
+	menu_desc.text = desc
+	for child in menu_list.get_children():
+		menu_list.remove_child(child)
+		child.queue_free()
+	var first: Button = null
+	for entry in entries:
+		var b := Button.new()
+		b.text = str(entry.text)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 56)
+		b.add_theme_font_override("font", UI_FONT)
+		b.add_theme_font_size_override("font_size", 22)
+		b.disabled = bool(entry.get("disabled", false))
+		b.clip_text = true
+		var cb: Callable = entry.cb
+		b.pressed.connect(func():
+			audio.play("menu")
+			cb.call())
+		var d: String = str(entry.get("desc", ""))
+		b.focus_entered.connect(func(): menu_desc.text = d if d != "" else desc)
+		b.mouse_entered.connect(func(): menu_desc.text = d if d != "" else desc)
+		menu_list.add_child(b)
+		if first == null and not b.disabled:
+			first = b
+	menu_panel.visible = true
+	if first != null and not DisplayServer.is_touchscreen_available():
+		first.grab_focus.call_deferred()
+	layout()
+
+func close_menu() -> void:
+	menu_open = false
+	menu_back = Callable()
+	menu_panel.visible = false
 	refresh()
+
+func _back() -> void:
+	if screen == "title":
+		return
+	if menu_back.is_valid():
+		var cb := menu_back
+		cb.call()
+	else:
+		close_menu()
+
+func _entry(text: String, cb: Callable, desc: String = "", disabled: bool = false) -> Dictionary:
+	return {"text": text, "cb": cb, "desc": desc, "disabled": disabled}
+
+func open_title() -> void:
+	screen = "title"
+	var entries: Array = []
+	if Simulation.has_save():
+		entries.append(_entry("Continue", continue_game, "Resume from your last save."))
+	entries.append(_entry("New Game", new_game, "Start a fresh journey from Pip's Rest."))
+	entries.append(_entry("Sound: %s" % ("on" if audio.sfx_on else "off"), func():
+		audio.sfx_on = not audio.sfx_on
+		audio.music_on = audio.sfx_on
+		audio.apply_volume()
+		audio.save_settings()
+		open_title()))
+	open_menu("CD3  —  v%s" % VERSION, entries, Callable(), "Private development build. Not for distribution.")
+
+func new_game() -> void:
+	sim.autosave = false
+	sim.save_path = Simulation.SAVE_PATH
+	sim.start(int(Time.get_unix_time_from_system()) % 100000)
+	sim.autosave = true
+	sim.save_game()
+	screen = "game"
+	close_menu()
+	refresh(true)
+
+func continue_game() -> void:
+	sim.autosave = false
+	sim.save_path = Simulation.SAVE_PATH
+	if sim.load_game():
+		sim.autosave = true
+		screen = "game"
+		close_menu()
+		refresh(true)
+	else:
+		open_menu("Save problem", [
+			_entry("Start a new game", new_game),
+			_entry("Back", open_title),
+		], open_title, "The save could not be read (%s). Your old file was left untouched." % sim.last_save_error)
+
+func open_pause() -> void:
+	var entries: Array = [
+		_entry("Resume", close_menu),
+		_entry("Bag", open_bag),
+		_entry("Save now", func():
+			var ok: bool = sim.save_game()
+			sim.note("Game saved." if ok else "Save failed: %s" % sim.last_save_error)
+			close_menu(), "Progress is also saved on every floor and when the app closes."),
+		_entry("Sound effects: %s" % ("on" if audio.sfx_on else "off"), func():
+			audio.sfx_on = not audio.sfx_on
+			audio.save_settings()
+			open_pause()),
+		_entry("Music: %s" % ("on" if audio.music_on else "off"), func():
+			audio.music_on = not audio.music_on
+			audio.apply_volume()
+			audio.save_settings()
+			open_pause()),
+		_entry("Volume: %d%%" % int(round(audio.volume * 100)), func():
+			audio.volume = 0.2 if audio.volume > 0.95 else audio.volume + 0.2
+			audio.apply_volume()
+			audio.save_settings()
+			open_pause()),
+		_entry("Detail: %s" % ("high" if render_height > 240 else "classic"), func():
+			render_height = 240 if render_height > 240 else 360
+			render_surface.target_height = render_height
+			layout()
+			open_pause(), "Classic renders the world at a low PS1-like resolution; high is sharper and slower."),
+		_entry("Touch controls: %s" % ("on" if touch_ui_wanted() else "off"), func():
+			var on: bool = touch_ui_wanted()
+			force_touch = not on
+			force_hide_touch = on
+			open_pause()),
+		_entry("How to play", open_help),
+		_entry("Quit to title", func():
+			_save_on_interrupt()
+			open_title()),
+	]
+	open_menu("Paused", entries, close_menu)
+
+func open_help() -> void:
+	var text := "Move in 8 directions; walking into a foe attacks it. Foes only act when you do.\n" \
+		+ "Red tiles are attacks about to land — step off them.\n" \
+		+ "Waiting searches for hidden traps. Eat nuts before energy runs out.\n" \
+		+ "Keys: arrows/WASD + QEZC move · Space attack · . wait · Enter use/stairs · I bag · M map · Esc menu"
+	open_menu("How to play", [_entry("Back", open_pause)], open_pause, text)
+
+func _item_line(it: Dictionary) -> String:
+	return sim.item_name(it)
+
+func open_bag() -> void:
+	var entries: Array = []
+	entries.append(_entry("Claw:   %s" % sim.item_name(sim.claw), func(): pass, "Attack power %d." % sim.attack_power(), true))
+	entries.append(_entry("Saddle: %s" % sim.item_name(sim.saddle), func(): pass, "Defense %d." % sim.defense_power(), true))
+	for i in range(sim.inventory.size()):
+		var idx := i
+		var it: Dictionary = sim.inventory[i]
+		entries.append(_entry(_item_line(it), func(): open_item(idx), sim.item_desc(it)))
+	entries.append(_entry("Close", close_menu))
+	open_menu("Bag  %d/%d   %d gil" % [sim.inventory.size(), sim.INV_CAP, sim.money], entries, close_menu,
+		"Choose an item." if not sim.inventory.is_empty() else "Your bag is empty.")
+
+func open_item(i: int) -> void:
+	if i < 0 or i >= sim.inventory.size():
+		open_bag()
+		return
+	var it: Dictionary = sim.inventory[i]
+	var cat: String = sim.item_cat(it)
+	var entries: Array = []
+	if cat == "claw" or cat == "saddle":
+		entries.append(_entry("Equip", func(): _menu_act("equip", i)))
+	else:
+		entries.append(_entry("Use", func(): _menu_act("use", i)))
+	if sim.status == "playing":
+		entries.append(_entry("Drop", func(): _menu_act("drop", i)))
+	entries.append(_entry("Back", open_bag))
+	open_menu(sim.item_name(it), entries, open_bag, sim.item_desc(it))
+
+func _menu_act(action: String, arg: Variant) -> void:
+	close_menu()
+	do_action(action, arg)
+
+func open_shop() -> void:
+	var entries: Array = []
+	for id in sim.shop_stock():
+		var item_id: String = id
+		var def: Dictionary = sim.ITEM_DEFS[item_id]
+		entries.append(_entry("Buy %-16s %4d gil" % [def.name, int(def.price)], func():
+			_town_act("buy", item_id)
+			open_shop(), str(def.desc), sim.money < int(def.price)))
+	for slot in ["claw", "saddle"]:
+		var s: String = slot
+		var cost: int = sim.repair_cost(s)
+		if cost > 0:
+			entries.append(_entry("Repair %s  %d gil" % [s, cost], func():
+				_town_act("repair", s)
+				open_shop(), "Restore durability to full.", sim.money < cost))
+	entries.append(_entry("Sell…", open_sell))
+	entries.append(_entry("Leave", close_menu))
+	open_menu("Pip's Shop   %d gil" % sim.money, entries, close_menu, sim.message)
+
+func open_sell() -> void:
+	var entries: Array = []
+	for i in range(sim.inventory.size()):
+		var idx := i
+		entries.append(_entry("%-22s %4d gil" % [sim.item_name(sim.inventory[i]), sim.sell_price(sim.inventory[i])], func():
+			_town_act("sell", idx)
+			open_sell()))
+	entries.append(_entry("Back", open_shop))
+	open_menu("Sell   %d gil" % sim.money, entries, open_shop)
+
+func _town_act(action: String, arg: Variant) -> void:
+	var ok: bool = sim.act(action, arg)
+	audio.play("pickup" if ok else "deny")
+	_consume_events()
+
+func open_chest() -> void:
+	var entries: Array = []
+	for i in range(sim.inventory.size()):
+		var idx := i
+		entries.append(_entry("Store  " + sim.item_name(sim.inventory[i]), func():
+			_town_act("store", idx)
+			open_chest()))
+	for i in range(sim.storage.size()):
+		var idx2 := i
+		entries.append(_entry("Take   " + sim.item_name(sim.storage[i]), func():
+			_town_act("take", idx2)
+			open_chest()))
+	entries.append(_entry("Close", close_menu))
+	open_menu("Chest  %d/%d" % [sim.storage.size(), sim.STORAGE_CAP], entries, close_menu,
+		"Stored items are safe if you fall in a dungeon.")
+
+func open_stove() -> void:
+	var entries: Array = []
+	for i in range(sim.inventory.size()):
+		var idx := i
+		var it: Dictionary = sim.inventory[i]
+		var cat: String = sim.item_cat(it)
+		if cat == "claw" or cat == "saddle":
+			entries.append(_entry("Fuse %s into equipped %s" % [sim.item_name(it), cat], func():
+				close_menu()
+				do_action("forge", [cat, idx]), "Keeps the stronger base, adds the plus values +1, and restores durability."))
+		var unknown: bool = (cat == "book" and not sim.identified.has(it.id)) or not it.get("known", true)
+		if unknown:
+			entries.append(_entry("Identify %s" % sim.item_name(it), func():
+				_town_act("identify", idx)
+				open_stove()))
+	entries.append(_entry("Leave", close_menu))
+	open_menu("Stove", entries, close_menu, "Bring a spare claw or saddle to forge." if entries.size() == 1 else "")
+
+func open_bed() -> void:
+	open_menu("Nest", [
+		_entry("Rest and save", func():
+			_town_act("rest", null)
+			close_menu(), "Restores HP, energy and Mog, then saves."),
+		_entry("Not now", close_menu),
+	], close_menu)
+
+func open_gate(id: int) -> void:
+	var meta: Dictionary = sim.dungeon_meta(id)
+	if not sim.gate_unlocked(id):
+		open_menu(str(meta.name), [_entry("Back", close_menu)], close_menu, sim.message)
+		return
+	open_menu(str(meta.name), [
+		_entry("Enter", func(): _menu_act("enter", id), "%d floors. The guardian waits on the last." % int(meta.floors)),
+		_entry("Not yet", close_menu),
+	], close_menu, "Hunger only ticks inside. Stock up first.")
+
+func open_result() -> void:
+	if sim.status == "defeated":
+		open_menu("You fell…", [_entry("Wake up in Pip's Rest", func(): _menu_act("continue", null))], Callable(),
+			"The bag and half your gil are gone. Gear, level and cleared dungeons remain.")
+	elif sim.status == "won":
+		open_menu("Pip's Rest is safe!", [_entry("Continue", func(): _menu_act("continue", null))], Callable(),
+			"All three guardians defeated in %d actions with %d falls. The dungeons stay open." % [sim.total_turns, sim.deaths])
+
+func _open_interaction(kind: String) -> void:
+	match kind:
+		"shop": open_shop()
+		"chest": open_chest()
+		"stove": open_stove()
+		"bed": open_bed()
+		"gate_1", "gate_2", "gate_3": open_gate(int(kind.substr(5)))
+
+func interact() -> void:
+	if sim.status == "playing" and sim.player == sim.stairs:
+		do_action("stairs")
+		return
+	var front: String = str(sim.objects.get(sim.player + sim.facing, ""))
+	if front == "":
+		for d in sim.STEP_DIRS:
+			if sim.objects.has(sim.player + d) and str(sim.objects[sim.player + d]) != "fountain":
+				front = str(sim.objects[sim.player + d])
+				break
+	if front != "":
+		_open_interaction(front)
+	else:
+		do_action("stairs")
+
+# ---------------------------------------------------------------- input
+func _on_touch_action(action: String, direction: Vector2i) -> void:
+	if menu_open or screen != "game":
+		return
+	match action:
+		"map": toggle_map()
+		"pause": open_pause()
+		"bag": open_bag()
+		"interact": interact()
+		_: do_action(action, direction)
+
+func toggle_map() -> void:
+	map_big = not map_big
+	hud_canvas.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP: art.camera.fov = maxf(30, art.camera.fov - 2)
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: art.camera.fov = minf(52, art.camera.fov + 2)
+	if event is InputEventJoypadButton and event.pressed:
+		if menu_open:
+			if event.button_index == JOY_BUTTON_B:
+				_back()
+			return
+		match event.button_index:
+			JOY_BUTTON_A: do_action("attack")
+			JOY_BUTTON_B: do_action("wait")
+			JOY_BUTTON_X: open_bag()
+			JOY_BUTTON_Y: interact()
+			JOY_BUTTON_START: open_pause()
+			JOY_BUTTON_BACK: toggle_map()
+			JOY_BUTTON_DPAD_UP: do_action("move", Vector2i.UP)
+			JOY_BUTTON_DPAD_DOWN: do_action("move", Vector2i.DOWN)
+			JOY_BUTTON_DPAD_LEFT: do_action("move", Vector2i.LEFT)
+			JOY_BUTTON_DPAD_RIGHT: do_action("move", Vector2i.RIGHT)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo: return
-	if event.keycode == KEY_ESCAPE:
-		toggle_pause()
-		get_viewport().set_input_as_handled()
+	if not event is InputEventKey or not event.pressed:
 		return
-	if event.keycode == KEY_T and paused:
-		force_touch = not force_touch
-		force_hide_touch = not force_touch
-		_update_touch_visibility()
-		toggle_pause()
-		get_viewport().set_input_as_handled()
+	if menu_open:
+		if event.keycode == KEY_ESCAPE and not event.echo:
+			_back()
+			get_viewport().set_input_as_handled()
 		return
-	if paused and event.keycode != KEY_F1:
-		get_viewport().set_input_as_handled()
+	if screen != "game":
 		return
-	var direction = Vector2i.ZERO
+	var direction := Vector2i.ZERO
 	match event.keycode:
-		KEY_W, KEY_UP: direction = Vector2i.UP
-		KEY_S, KEY_DOWN: direction = Vector2i.DOWN
-		KEY_A, KEY_LEFT: direction = Vector2i.LEFT
-		KEY_D, KEY_RIGHT: direction = Vector2i.RIGHT
-		KEY_Q: direction = Vector2i(-1, -1) ## NW diagonal (S2.1)
-		KEY_E: direction = Vector2i(1, -1) ## NE
-		KEY_Z: direction = Vector2i(-1, 1) ## SW
-		KEY_C: direction = Vector2i(1, 1) ## SE
+		KEY_W, KEY_UP, KEY_KP_8: direction = Vector2i.UP
+		KEY_S, KEY_DOWN, KEY_KP_2: direction = Vector2i.DOWN
+		KEY_A, KEY_LEFT, KEY_KP_4: direction = Vector2i.LEFT
+		KEY_D, KEY_RIGHT, KEY_KP_6: direction = Vector2i.RIGHT
+		KEY_Q, KEY_KP_7: direction = Vector2i(-1, -1)
+		KEY_E, KEY_KP_9: direction = Vector2i(1, -1)
+		KEY_Z, KEY_KP_1: direction = Vector2i(-1, 1)
+		KEY_C, KEY_KP_3: direction = Vector2i(1, 1)
+	if direction != Vector2i.ZERO:
+		if event.echo and move_cooldown > 0.0:
+			return
+		move_cooldown = MOVE_REPEAT
+		do_action("face" if event.shift_pressed else "move", direction)
+		get_viewport().set_input_as_handled()
+		return
+	if event.echo:
+		return
+	match event.keycode:
 		KEY_SPACE: do_action("attack")
-		KEY_H: do_action("heal")
-		KEY_PERIOD: do_action("wait")
-		KEY_ENTER, KEY_G: do_action("stairs")
-		KEY_F: do_action("forge")
-		KEY_B: do_action("book_spark")
-		KEY_V: do_action("book_chill")
-		KEY_U: do_action("feather_escape")
-		KEY_1: do_action("enter_1")
-		KEY_2: do_action("enter_2")
-		KEY_3: do_action("enter_3")
-		KEY_K: do_action("save")
-		KEY_L: do_action("load")
-		KEY_BRACKETLEFT: do_action("store_item")
-		KEY_BRACKETRIGHT: do_action("take_item")
-		KEY_P: do_action("cycle_partner")
-		KEY_R: restart(false)
-		KEY_N: restart(true)
-		KEY_TAB: toggle_dialogue()
-		KEY_M:
-			map_open = not map_open
-			ui_root.queue_redraw()
+		KEY_PERIOD, KEY_KP_5: do_action("wait")
+		KEY_ENTER, KEY_G, KEY_KP_ENTER: interact()
+		KEY_I, KEY_B: open_bag()
+		KEY_M: toggle_map()
+		KEY_ESCAPE, KEY_TAB: open_pause()
 		KEY_F1:
-			render_height = 180 if render_height > 180 else 360
+			render_height = 240 if render_height > 240 else 360
 			render_surface.target_height = render_height
-			layout_surface()
-			if paused:
-				dialogue_text.text = "PAUSED\nEsc resume · F1 quality · T touch on/off\nP partner · F forge · current rh=%d" % render_height
-	if direction != Vector2i.ZERO: do_action("face" if event.shift_pressed else "move", direction)
+			layout()
+		KEY_F3:
+			show_fps = not show_fps
+			fps_label.visible = show_fps
 	get_viewport().set_input_as_handled()
 
-func do_action(action: String, direction: Vector2i = Vector2i.ZERO) -> void:
-	if paused:
+func do_action(action: String, arg: Variant = null) -> void:
+	if screen != "game":
 		return
-	var accepted: bool = sim.act(action, direction)
-	if accepted and action != "move":
-		message_time = 2.5
+	var changed: bool = sim.act(action, arg)
+	if not changed and action in ["use", "equip", "drop", "forge", "enter", "stairs"]:
+		audio.play("deny")
+	var pending: String = sim.interaction
 	refresh()
+	if pending != "" and pending != "fountain" and not menu_open:
+		_open_interaction(pending)
+	if sim.status in ["defeated", "won"] and not menu_open:
+		open_result()
 
-func refresh() -> void:
-	hud.text = presentation_hud_text()
-	dialogue_root.visible = dialogue_open
-	if sim.status == "town":
-		dialogue_text.text = "PIP'S REST (town hub)\n1/2/3 enter dungeon · [/] chest store/take\nK save · L load · Tab close · touch DOWN=enter1"
-	elif touch_ui_wanted():
-		dialogue_text.text = "D-pad / swipe: move   FACE + pad: turn\nATK · HEAL · DOWN · WAIT · FORGE · B spark book\nMAP · HELP · RETRY · ALLY · II pause"
-	else:
-		dialogue_text.text = "WASD/QE/ZC move · Space atk · H heal · G stairs\nF forge · B/V books · U feather · 1–3 dungeons\nK/L save/load · Esc pause · M map · Tab help"
-	log_label.text = sim.message.replace("shardling", "goblin").replace("Shardling", "Goblin").replace("stair lantern", "stairs")
-	log_label.visible = message_time > 0 and not dialogue_open
-	if sim.status == "town":
-		victory_label.text = "PIP'S REST\n1 Lantern · 2 Crystal · 3 Ember"
-	elif sim.status == "won":
-		victory_label.text = "V1 LOOP COMPLETE\nAll dungeons cleared · R for a new journey"
-	elif sim.status == "lost":
-		victory_label.text = "EJECTED — inventory lost\nRETRY or R · half money kept"
-	else:
-		victory_label.text = ""
+func _consume_events() -> void:
+	audio.handle_events(sim.events)
 	art.sync(sim)
-	ui_root.queue_redraw()
-	dialogue_root.queue_redraw()
+	sim.events.clear()
+	hud_canvas.queue_redraw()
+	hud.text = presentation_hud_text()
 
+func presentation_hud_text() -> String:
+	if sim.status == "playing":
+		return "%s  %dF/%d" % [sim.dungeon_meta().name, sim.floor_number, sim.max_floors]
+	return "Pip's Rest   cleared %d/3" % sim.cleared_count()
+
+func refresh(instant: bool = false) -> void:
+	hud.text = presentation_hud_text()
+	audio.handle_events(sim.events)
+	art.sync(sim, instant)
+	sim.events.clear()
+	audio.set_theme(sim.theme_id() if screen == "game" else "town")
+	var lines: Array = []
+	for i in range(mini(3, sim.history.size()) - 1, -1, -1):
+		lines.append(sim.history[i])
+	log_label.text = "\n".join(lines)
+	log_label.visible = screen == "game" and not menu_open
+	hud.visible = screen == "game"
+	banner.text = "C D 3" if screen == "title" else ""
+	touch_controls.visible = touch_ui_wanted() and screen == "game" and not menu_open
+	if touch_controls.visible:
+		touch_controls.set_label("interact", "STAIRS" if sim.status == "playing" and sim.player == sim.stairs else "USE")
+	hud_canvas.queue_redraw()
+
+# ---------------------------------------------------------------- drawing
+func _bar(canvas: Control, rect: Rect2, ratio: float, fill: Color, text: String) -> void:
+	canvas.draw_rect(rect.grow(3), Color(0.05, 0.04, 0.04, 0.85))
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), fill)
+	canvas.draw_rect(rect.grow(3), Color("d8d1b1"), false, 2.0)
+	canvas.draw_string_outline(UI_FONT, rect.position + Vector2(8, rect.size.y - 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color("17100e"))
+	canvas.draw_string(UI_FONT, rect.position + Vector2(8, rect.size.y - 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("f4f0ee"))
+
+func draw_hud(canvas: Control) -> void:
+	if screen != "game":
+		canvas.draw_rect(Rect2(Vector2.ZERO, ui_size), Color(0.02, 0.02, 0.08, 0.55))
+		return
+	var x: float = insets.x + 20
+	var y: float = insets.y + 48
+	var hp_ratio: float = float(sim.hp) / maxf(1.0, sim.max_hp)
+	_bar(canvas, Rect2(x, y, 250, 24), hp_ratio, Color("d94a3a") if hp_ratio < 0.3 else Color("3fae5a"), "HP %d/%d" % [sim.hp, sim.max_hp])
+	_bar(canvas, Rect2(x, y + 34, 250, 24), sim.energy / 100.0, Color("c9952a") if sim.energy > 20 else Color("d94a3a"), "Energy %d" % sim.energy)
+	var info := "Lv%d  %d gil%s" % [sim.level, sim.money, "  POISON" if sim.poison > 0 else ""]
+	canvas.draw_string_outline(UI_FONT, Vector2(x + 266, y + 19), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
+	canvas.draw_string(UI_FONT, Vector2(x + 266, y + 19), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f4f0ee"))
+	var gear := "Mog %d/%d" % [sim.mog_hp, sim.mog_max_hp] if sim.mog_active() else "Mog resting"
+	canvas.draw_string_outline(UI_FONT, Vector2(x + 266, y + 53), gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
+	canvas.draw_string(UI_FONT, Vector2(x + 266, y + 53), gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("cfe8ff"))
+	# Boss bar, or the foe you are facing.
+	var focus_enemy: Dictionary = {}
+	for e in sim.enemies:
+		if int(e.hp) > 0 and e.boss:
+			focus_enemy = e
+	if focus_enemy.is_empty():
+		var fi: int = sim.enemy_at(sim.player + sim.facing)
+		if fi >= 0:
+			focus_enemy = sim.enemies[fi]
+	if not focus_enemy.is_empty():
+		var w: float = minf(520.0, ui_size.x - 60.0)
+		var by: float = insets.y + 132 if ui_size.x < 1000 else insets.y + 14
+		var rect := Rect2((ui_size.x - w) * 0.5, by, w, 24)
+		var tag: String = str(focus_enemy.name)
+		if int(focus_enemy.slow) > 0:
+			tag += "  (slowed)"
+		_bar(canvas, rect, float(focus_enemy.hp) / maxf(1.0, float(focus_enemy.max_hp)), Color("a83a6a"), "%s  %d/%d" % [tag, int(focus_enemy.hp), int(focus_enemy.max_hp)])
+	_draw_map(canvas)
+
+func _draw_map(canvas: Control) -> void:
+	var cell: float = 9.0 if map_big else 5.0
+	if map_big and cell * sim.size.x > ui_size.x - 40:
+		cell = floorf((ui_size.x - 40) / sim.size.x)
+	var map_px := Vector2(sim.size) * cell
+	var origin := Vector2(ui_size.x - insets.z - 20 - map_px.x, insets.y + 20 + (64.0 if touch_controls.visible else 0.0))
+	if map_big:
+		origin = (ui_size - map_px) * 0.5
+	canvas.draw_rect(Rect2(origin - Vector2(6, 6), map_px + Vector2(12, 12)), Color(0, 0, 0, 0.72 if map_big else 0.45))
+	for c in sim.seen:
+		if sim.is_wall(c):
+			continue
+		var color := Color(0.62, 0.6, 0.52, 0.9)
+		if sim.objects.has(c):
+			color = Color("c47a3a")
+		elif sim.traps.has(c) and sim.traps[c].seen:
+			color = Color("b03030")
+		elif sim.ground.has(c):
+			color = Color("8ff0ba")
+		canvas.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2.ONE * cell), color)
+	if sim.stairs != sim.NO_CELL and sim.seen.has(sim.stairs):
+		canvas.draw_rect(Rect2(origin + Vector2(sim.stairs) * cell, Vector2.ONE * cell), Color("6aa8ff"))
+	for e in sim.enemies:
+		if int(e.hp) > 0 and sim.is_visible(e.pos):
+			canvas.draw_rect(Rect2(origin + Vector2(e.pos) * cell, Vector2.ONE * cell), Color("ff5a48"))
+	if sim.mog_active():
+		canvas.draw_rect(Rect2(origin + Vector2(sim.follower) * cell, Vector2.ONE * cell), Color.WHITE)
+	canvas.draw_rect(Rect2(origin + Vector2(sim.player) * cell, Vector2.ONE * cell), Color("ffe03c"))
+
+# ---------------------------------------------------------------- frame loop / capture
 func _process(delta: float) -> void:
-	message_time = maxf(0, message_time - delta)
-	if log_label != null: log_label.visible = message_time > 0 and not dialogue_open
+	move_cooldown = maxf(0.0, move_cooldown - delta)
 	fps_accum += delta
 	fps_frames += 1
-	if fps_accum >= 0.5 and fps_label != null:
-		fps_label.text = "FPS %.1f  rh=%d" % [fps_frames / fps_accum, render_height]
+	if fps_accum >= 0.5:
+		if show_fps:
+			fps_label.text = "FPS %.1f  draw %d  rh=%d" % [fps_frames / fps_accum, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), render_height]
 		fps_accum = 0.0
 		fps_frames = 0
 	if benchmark_left > 0.0:
 		if benchmark_warmup < 0.75:
 			benchmark_warmup += delta
 		else:
-			benchmark_secs = maxf(0.0, benchmark_secs) + delta
+			benchmark_secs += delta
 			benchmark_count += 1
 			benchmark_left -= delta
 			if benchmark_left <= 0.0:
-				_finish_fps_benchmark()
+				_finish_benchmark()
 	if not screenshot_path.is_empty():
 		render_frames += 1
-		if render_frames == capture_frames: capture.call_deferred()
+		if render_frames == capture_frames:
+			capture.call_deferred()
 
-func _finish_fps_benchmark() -> void:
+func _finish_benchmark() -> void:
 	var avg: float = 0.0 if benchmark_secs <= 0.0 else float(benchmark_count) / benchmark_secs
 	var payload := {
-		"avg_fps": avg,
-		"frames": benchmark_count,
-		"seconds": benchmark_secs,
-		"target_fps": 60,
-		"render_height": render_height,
-		"status": "VERIFIED" if avg >= 59.0 else "BELOW_TARGET",
-		"renderer": RenderingServer.get_video_adapter_name(),
+		"avg_fps": avg, "frames": benchmark_count, "seconds": benchmark_secs, "render_height": render_height,
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"static_memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		"renderer": RenderingServer.get_video_adapter_name(), "map": [sim.size.x, sim.size.y],
+		"note": "Uncapped. Software rasteriser unless a GPU adapter is named; not a device measurement.",
 	}
-	var path := benchmark_path
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null and not path.begins_with("user://"):
-		f = FileAccess.open(ProjectSettings.globalize_path(path) if path.begins_with("res://") else path, FileAccess.WRITE)
+	var f := FileAccess.open(benchmark_path, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(payload, "\t"))
 		f.close()
@@ -440,49 +829,20 @@ func _finish_fps_benchmark() -> void:
 
 func capture() -> void:
 	await RenderingServer.frame_post_draw
-	var picture = get_viewport().get_texture().get_image()
-	var path = ProjectSettings.globalize_path(screenshot_path)
+	var picture: Image = get_viewport().get_texture().get_image()
+	var path: String = ProjectSettings.globalize_path(screenshot_path)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var result = picture.save_png(path)
-	var elapsed: int = Time.get_ticks_msec() - capture_start_ms
-	var report = {"engine": Engine.get_version_info().string, "image": path.get_file(), "internal_resolution": [render_surface.world_viewport.size.x, render_surface.world_viewport.size.y], "output_resolution": [picture.get_width(), picture.get_height()], "draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "last_fps_sample": Engine.get_frames_per_second(), "capture_frames": render_frames, "elapsed_ms": elapsed, "average_fps_including_capture": float(render_frames) * 1000 / maxi(1, elapsed), "seed": sim.run_seed, "floor": sim.floor_number, "jitter": psx_jitter, "affine": psx_affine, "dialogue": dialogue_open}
-	var file = FileAccess.open(path.get_basename() + ".json", FileAccess.WRITE)
-	file.store_string(JSON.stringify(report, "  "))
-	file.close()
-	print("SCREENSHOT ", path, " result=", result, " ", JSON.stringify(report))
+	var result: int = picture.save_png(path)
+	var report := {
+		"engine": Engine.get_version_info().string, "image": path.get_file(), "state": shot_state,
+		"internal_resolution": [render_surface.world_viewport.size.x, render_surface.world_viewport.size.y],
+		"output_resolution": [picture.get_width(), picture.get_height()],
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"seed": sim.run_seed, "dungeon": sim.dungeon_id, "floor": sim.floor_number, "touch": touch_controls.visible,
+	}
+	var file := FileAccess.open(path.get_basename() + ".json", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(report, "  "))
+		file.close()
+	print("SCREENSHOT ", path, " result=", result)
 	get_tree().quit(0 if result == OK else 1)
-
-func draw_hud(canvas: Node2D) -> void:
-	if canvas == dialogue_root:
-		if not dialogue_open: return
-		var outer = StyleBoxFlat.new()
-		outer.bg_color = Color("d8d1b1")
-		outer.set_corner_radius_all(10)
-		canvas.draw_style_box(outer, Rect2(112, 515, 1056, 190))
-		var inner = StyleBoxFlat.new()
-		inner.bg_color = Color(0.055, 0.045, 0.39, 0.94)
-		inner.border_color = Color("a0a5dc")
-		inner.set_border_width_all(2)
-		inner.set_corner_radius_all(7)
-		canvas.draw_style_box(inner, Rect2(117, 520, 1046, 180))
-		canvas.draw_colored_polygon(PackedVector2Array([Vector2(628, 684), Vector2(650, 684), Vector2(639, 695)]), Color("eee4af"))
-		return
-	if not map_open: return
-	var map_y: float = get_viewport_rect().size.y / ui_root.scale.y - 250.0
-	canvas.draw_rect(Rect2(1025, map_y, 210, 195), Color(0, 0, 0, 0.7))
-	for y in range(sim.SIZE.y):
-		for x in range(sim.SIZE.x):
-			var cell = Vector2i(x, y)
-			var color = Color("554637") if sim.is_wall(cell) else Color("a29a7f")
-			if sim.room_tags.get(cell, "") == "secret" and sim.secrets_known.has(cell):
-				color = Color("7a5cff")
-			if cell == sim.stove: color = Color("c47a3a")
-			if cell == sim.nut: color = Color("6dba5c")
-			if cell == sim.item: color = Color("8ff0ba")
-			if cell == sim.player: color = Color("f7d93c")
-			if cell == sim.follower: color = Color.WHITE
-			if cell == sim.stairs: color = Color("b5c8f5")
-			for e in sim.enemies:
-				if int(e.hp) > 0 and e.pos == cell:
-					color = Color("d66c58")
-			canvas.draw_rect(Rect2(1041 + x * 13, map_y + 12 + y * 15, 11, 13), color)

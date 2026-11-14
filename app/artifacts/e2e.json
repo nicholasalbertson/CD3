@@ -1,0 +1,214 @@
+{
+  "engine": "4.7.2-stable (official)",
+  "note": "Scripted player using only Simulation.act(). Proves the rules allow completion; it is not a human playtest.",
+  "runs": [
+    {
+      "actions": 2099,
+      "cleared": {
+        "1": {
+          "actions": 483,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 962,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2099,
+          "deaths": 0,
+          "level": 11
+        }
+      },
+      "deaths": 0,
+      "kills": 110,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 463 total actions",
+        "enter dungeon 2 at Lv5 with 95 gil",
+        "cleared D2 at Lv7, 902 total actions",
+        "enter dungeon 3 at Lv7 with 628 gil",
+        "cleared D3 at Lv11, 2002 total actions"
+      ],
+      "money": 2634,
+      "seed": 1,
+      "won": true
+    },
+    {
+      "actions": 1908,
+      "cleared": {
+        "1": {
+          "actions": 513,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1300,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 1908,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 95,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 493 total actions",
+        "enter dungeon 2 at Lv4 with 48 gil",
+        "cleared D2 at Lv7, 1236 total actions",
+        "enter dungeon 3 at Lv7 with 277 gil",
+        "cleared D3 at Lv10, 1804 total actions"
+      ],
+      "money": 1625,
+      "seed": 2,
+      "won": true
+    },
+    {
+      "actions": 1553,
+      "cleared": {
+        "1": {
+          "actions": 391,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 853,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 1553,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 81,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 371 total actions",
+        "enter dungeon 2 at Lv4 with 149 gil",
+        "cleared D2 at Lv7, 793 total actions",
+        "enter dungeon 3 at Lv7 with 273 gil",
+        "cleared D3 at Lv10, 1453 total actions"
+      ],
+      "money": 1764,
+      "seed": 3,
+      "won": true
+    },
+    {
+      "actions": 1875,
+      "cleared": {
+        "1": {
+          "actions": 267,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 916,
+          "deaths": 0,
+          "level": 6
+        },
+        "3": {
+          "actions": 1875,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 88,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 247 total actions",
+        "enter dungeon 2 at Lv4 with 61 gil",
+        "cleared D2 at Lv6, 854 total actions",
+        "enter dungeon 3 at Lv6 with 91 gil",
+        "cleared D3 at Lv10, 1773 total actions"
+      ],
+      "money": 1652,
+      "seed": 4,
+      "won": true
+    },
+    {
+      "actions": 2386,
+      "cleared": {
+        "1": {
+          "actions": 418,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1298,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2386,
+          "deaths": 0,
+          "level": 11
+        }
+      },
+      "deaths": 0,
+      "kills": 107,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 398 total actions",
+        "enter dungeon 2 at Lv4 with 24 gil",
+        "cleared D2 at Lv7, 1239 total actions",
+        "enter dungeon 3 at Lv7 with 200 gil",
+        "cleared D3 at Lv11, 2287 total actions"
+      ],
+      "money": 2212,
+      "seed": 5,
+      "won": true
+    },
+    {
+      "actions": 3486,
+      "cleared": {
+        "1": {
+          "actions": 470,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1160,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3486,
+          "deaths": 0,
+          "level": 13
+        }
+      },
+      "deaths": 0,
+      "kills": 176,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 450 total actions",
+        "enter dungeon 2 at Lv4 with 67 gil",
+        "cleared D2 at Lv7, 1098 total actions",
+        "enter dungeon 3 at Lv7 with 181 gil",
+        "escape D3 F6 at HP 6",
+        "enter dungeon 3 at Lv11 with 1634 gil",
+        "cleared D3 at Lv13, 3343 total actions"
+      ],
+      "money": 3836,
+      "seed": 6,
+      "won": true
+    }
+  ],
+  "seeds": 6,
+  "wins": 6
+}

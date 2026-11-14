@@ -1,177 +1,570 @@
 extends RefCounted
-# Every numerical gameplay value is an ESTIMATED prototype design choice.
-# Roadmap slices S2–S5 land here; promote via L0 measurement lab only.
-const SIZE = Vector2i(13, 11)
-const MAX_HP = 20
-const HEAL = 10
-const ATB_LIMIT = 100
-const CHARGE_LIMIT = 150 ## ESTIMATE multi-turn charge threshold (S2.4)
-const COSTS = {"move": 25, "attack": 40, "heal": 50, "wait": 25, "forge": 30}
-const STEP_DIRS = [
+## CD3 game core (V1 rebuild). Pure rules: no nodes, no rendering, no wall-clock time.
+## Presentation reads state + `events`; every state change goes through `act()`.
+##
+## CONFIDENCE: the action-driven ATB scheduler is the only DOCUMENTED rule
+## (supplied manual summary, see MECHANICS.md). Every number, formula, table and
+## AI behaviour below is an ESTIMATE authored for this rebuild, not a measured
+## original-game value. Do not relabel without the L0 measurement lab.
+
+const SAVE_VERSION := 2
+const SAVE_FORMAT := "cd3-save"
+const SAVE_PATH := "user://cd3_save.json"
+const LEGACY_SAVE_PATH := "user://cd2_v1_save.json"
+
+const ATB_LIMIT := 100 ## DOCUMENTED concept; threshold value ESTIMATE
+## ESTIMATE: enemy ATB gained per player action (before enemy speed multiplier).
+const COSTS := {"move": 60, "attack": 80, "item": 80, "wait": 60, "equip": 40, "forge": 80, "stairs": 0}
+const STEP_DIRS: Array[Vector2i] = [
 	Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)
 ]
-const PLAYER_DAMAGE = 6 ## ESTIMATE
-const ENEMY_DAMAGE = 3 ## ESTIMATE
-const CLAW_MAX = 20 ## ESTIMATE durability
-const SADDLE_MAX = 20 ## ESTIMATE durability
-const INV_CAP = 12 ## ESTIMATE
-const SAVE_PATH := "user://cd2_v1_save.json"
-## V1 locked dungeon table (see V1_REBUILD.md). Floors ESTIMATE.
+const INV_CAP := 16 ## ESTIMATE
+const STORAGE_CAP := 32 ## ESTIMATE
+const MAX_ENERGY := 100
+const HUNGER_PERIOD := 3 ## ESTIMATE: actions per 1 energy
+const REGEN_PERIOD := 7 ## ESTIMATE: actions per 1 natural HP while fed
+const SPAWN_PERIOD := 45 ## ESTIMATE: actions between wandering reinforcements
+const CRIT_DENOM := 16 ## ESTIMATE: 1-in-N critical
+const ENEMY_MISS_DENOM := 10 ## ESTIMATE: 1-in-N enemy miss
+const NO_CELL := Vector2i(-1, -1)
+
+## V1 dungeon table. Floor counts ESTIMATE; last floor is the boss arena.
 const DUNGEONS := [
-	{"id": 1, "name": "Lantern Hollow", "theme": "mysterious_dungeon", "floors": 3, "boss_kind": "goblin", "boss_hp": 30},
-	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 4, "boss_kind": "skeleton", "boss_hp": 36},
-	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 5, "boss_kind": "behemoth", "boss_hp": 48},
+	{"id": 1, "name": "Lantern Hollow", "theme": "mysterious_dungeon", "floors": 4, "size": Vector2i(30, 20),
+		"boss": "warden", "pool": ["goblin", "goblin", "skeleton"], "tier": 0, "reward": 150},
+	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 5, "size": Vector2i(34, 22),
+		"boss": "sentinel", "pool": ["goblin", "skeleton", "skeleton", "bomb"], "tier": 1, "reward": 300},
+	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 6, "size": Vector2i(38, 24),
+		"boss": "behemoth", "pool": ["skeleton", "bomb", "bomb", "tonberry", "malboro"], "tier": 2, "reward": 600},
 ]
 
+## ESTIMATE bestiary. speed multiplies ATB gain; art = billboard family.
+const ENEMY_DEFS := {
+	"goblin": {"name": "Goblin", "hp": 12, "atk": 5, "def": 0, "speed": 1.0, "xp": 6, "gil": 6, "art": "goblin"},
+	"skeleton": {"name": "Skeleton", "hp": 16, "atk": 6, "def": 1, "speed": 0.9, "xp": 10, "gil": 9, "art": "skeleton"},
+	"bomb": {"name": "Bomb", "hp": 14, "atk": 5, "def": 0, "speed": 1.1, "xp": 11, "gil": 8, "art": "bomb"},
+	"tonberry": {"name": "Tonberry", "hp": 32, "atk": 13, "def": 2, "speed": 0.55, "xp": 28, "gil": 30, "art": "tonberry"},
+	"malboro": {"name": "Malboro", "hp": 28, "atk": 8, "def": 1, "speed": 0.8, "xp": 20, "gil": 18, "art": "malboro"},
+	"warden": {"name": "Hollow Warden", "hp": 90, "atk": 8, "def": 1, "speed": 1.0, "xp": 60, "gil": 0, "art": "goblin", "boss": true},
+	"sentinel": {"name": "Crystal Sentinel", "hp": 150, "atk": 11, "def": 2, "speed": 1.05, "xp": 120, "gil": 0, "art": "skeleton", "boss": true},
+	"behemoth": {"name": "Ember Behemoth", "hp": 230, "atk": 14, "def": 3, "speed": 1.0, "xp": 250, "gil": 0, "art": "behemoth", "boss": true},
+}
+
+## ESTIMATE item table. cat: food | book | feather | claw | saddle.
+const ITEM_DEFS := {
+	"dew": {"name": "Dew Bottle", "cat": "food", "price": 30, "desc": "Restores HP."},
+	"nut": {"name": "Gysahl Nut", "cat": "food", "price": 20, "desc": "Restores energy."},
+	"book_spark": {"name": "Spark Book", "cat": "book", "price": 90, "desc": "Scorches every foe within 3 tiles."},
+	"book_chill": {"name": "Chill Book", "cat": "book", "price": 90, "desc": "Slows every foe within 4 tiles."},
+	"feather_escape": {"name": "Escape Feather", "cat": "feather", "price": 60, "desc": "Returns you to Pip's Rest with your bag."},
+	"claw_wood": {"name": "Wood Claw", "cat": "claw", "power": 2, "dur": 30, "price": 40, "desc": "Claw."},
+	"claw_iron": {"name": "Iron Claw", "cat": "claw", "power": 4, "dur": 40, "price": 160, "desc": "Claw."},
+	"claw_mythril": {"name": "Mythril Claw", "cat": "claw", "power": 6, "dur": 50, "price": 380, "desc": "Claw."},
+	"claw_ember": {"name": "Ember Claw", "cat": "claw", "power": 8, "dur": 45, "price": 700, "desc": "Claw."},
+	"saddle_leather": {"name": "Leather Saddle", "cat": "saddle", "power": 1, "dur": 30, "price": 40, "desc": "Saddle."},
+	"saddle_iron": {"name": "Iron Saddle", "cat": "saddle", "power": 3, "dur": 40, "price": 160, "desc": "Saddle."},
+	"saddle_mythril": {"name": "Mythril Saddle", "cat": "saddle", "power": 5, "dur": 50, "price": 380, "desc": "Saddle."},
+}
+## Shop stock: [item id, dungeons that must be cleared first].
+const SHOP_STOCK := [
+	["dew", 0], ["nut", 0], ["feather_escape", 0], ["book_spark", 0], ["book_chill", 0],
+	["claw_iron", 1], ["saddle_iron", 1], ["claw_mythril", 2], ["saddle_mythril", 2],
+]
+
+## Authored hub. # wall, . floor, digits gates, C chest, S stove, B bed, P shop, ~ fountain.
+const TOWN_MAP := [
+	"#####################",
+	"########1#2#3########",
+	"#...................#",
+	"#..C.............S..#",
+	"#...................#",
+	"#.........~.........#",
+	"#..B.............P..#",
+	"#...................#",
+	"#...................#",
+	"#...................#",
+	"#####################",
+]
+const TOWN_START := Vector2i(10, 8)
+
+# ---------------------------------------------------------------- state
 var run_seed: int = 42
-var dungeon_id: int = 1 ## 0 = town, 1–3 = dungeons
-var floor_number: int = 1
-var max_floors: int = 3
-var player = Vector2i(2, 3)
-var follower = Vector2i(1, 3)
-var facing = Vector2i.RIGHT
-var stairs = Vector2i(10, 8)
-var item = Vector2i(4, 3)
-var stove = Vector2i(5, 5)
-var nut = Vector2i(-1, -1) ## S6 floor nut pickup
-var enemy = Vector2i(7, 3) ## legacy mirror of primary enemy
+var status: String = "town" ## town | playing | defeated | won
+var dungeon_id: int = 0 ## 0 = town
+var floor_number: int = 0
+var max_floors: int = 0
+var size: Vector2i = Vector2i(21, 11)
 var walls: Dictionary = {}
-var room_tags: Dictionary = {} ## cell -> corridor|junction|terminator|secret|house
-var secrets_known: Dictionary = {} ## revealed secret cells
-var traps: Dictionary = {} ## cell -> spike|hunger|alarm
-var hp: int = MAX_HP
-var energy: int = 100 ## hunger/energy ESTIMATE economy
-var bottles: int = 1
-var enemy_hp: int = 12
-var enemy_atb: int = 0
-var enemy_actions: int = 0
-var turns: int = 0
-var status: String = "playing" ## town | playing | won | lost
-var message: String = "Find the stair lantern. Your actions wake the hollow."
-var history: Array[String] = []
-var rng = RandomNumberGenerator.new()
-var xp: int = 0 ## S6 ESTIMATE progression stub
-var level: int = 1
-var boss_cleared: Dictionary = {} ## dungeon_id -> bool
-var storage: Array = [] ## town chest
-
-## S2: multi-enemy records {pos, hp, atb, speed, state, kind, charge}
+var objects: Dictionary = {} ## cell -> solid interactable kind
+var rooms: Array[Rect2i] = []
+var room_index: Dictionary = {} ## cell -> room idx
+var seen: Dictionary = {} ## explored cells (minimap / fog)
+var ground: Dictionary = {} ## cell -> item dict
+var traps: Dictionary = {} ## cell -> {kind, seen}
+var stairs: Vector2i = NO_CELL
+var house_room: int = -1
+var house_triggered: bool = false
+var telegraphs: Array = [] ## {owner, cells, timer, dmg, kind}
 var enemies: Array = []
-## S3: gear / inventory / money (ESTIMATE)
-var claw_durability: int = CLAW_MAX
-var saddle_durability: int = SADDLE_MAX
-var inventory: Array = [] ## dew, nut, claw_mat, ???, book_spark, book_chill, feather_escape
-var money: int = 50 ## ESTIMATE
-## V1: one partner role (Mog). Extra skins are debug-only.
+var next_enemy_id: int = 1
+
+var player: Vector2i = TOWN_START
+var facing: Vector2i = Vector2i.UP
+var hp: int = 24
+var max_hp: int = 24
+var level: int = 1
+var xp: int = 0
+var energy: int = MAX_ENERGY
+var money: int = 60
+var poison: int = 0
+var claw: Dictionary = {}
+var saddle: Dictionary = {}
+var inventory: Array = []
+var storage: Array = []
+var identified: Dictionary = {}
+var boss_cleared: Dictionary = {} ## int dungeon id -> true
+
 var partner_id: String = "mog"
+var follower: Vector2i = TOWN_START + Vector2i.LEFT
+var mog_hp: int = 20
+var mog_max_hp: int = 20
 
-func dungeon_meta() -> Dictionary:
-	for d in DUNGEONS:
-		if int(d.id) == dungeon_id:
-			return d
-	return DUNGEONS[0]
+var turns: int = 0 ## actions on this floor
+var total_turns: int = 0
+var enemy_actions: int = 0
+var kills: int = 0
+var deaths: int = 0
+var message: String = ""
+var history: Array[String] = []
+var interaction: String = "" ## set when the player bumps an interactable
+var events: Array = [] ## presentation events produced by the last act()
+var autosave: bool = false
+var save_path: String = SAVE_PATH
+var last_save_error: String = ""
 
-func start(seed_value: int = 42, begin_in_town: bool = false) -> void:
+var rng := RandomNumberGenerator.new() ## layout
+var crng := RandomNumberGenerator.new() ## combat / runtime rolls
+var _flow: Dictionary = {}
+var _flow_valid: bool = false
+
+# ---------------------------------------------------------------- lifecycle
+func start(seed_value: int = 42, _begin_in_town: bool = true) -> void:
 	run_seed = seed_value
-	floor_number = 1
-	dungeon_id = 1
-	max_floors = int(dungeon_meta().floors)
-	hp = MAX_HP
-	energy = 100
-	bottles = 1
-	turns = 0
-	enemy_actions = 0
-	claw_durability = CLAW_MAX
-	saddle_durability = SADDLE_MAX
-	inventory = ["dew", "book_spark", "feather_escape"]
-	storage = []
-	money = 50
-	xp = 0
+	crng.seed = hash([seed_value, "combat"])
 	level = 1
-	secrets_known.clear()
-	traps.clear()
-	boss_cleared.clear()
+	xp = 0
+	max_hp = _max_hp_for(1)
+	hp = max_hp
+	energy = MAX_ENERGY
+	money = 60
+	poison = 0
+	claw = make_item("claw_wood")
+	saddle = make_item("saddle_leather")
+	inventory = [make_item("dew"), make_item("dew"), make_item("nut"), make_item("feather_escape")]
+	storage = []
+	identified = {}
+	boss_cleared = {}
+	total_turns = 0
+	kills = 0
+	deaths = 0
 	history.clear()
-	partner_id = "mog"
-	if begin_in_town:
-		go_town()
-	else:
-		status = "playing"
-		generate_floor()
-		note("Lantern Hollow awaits. Hunger ticks every step.")
+	_refresh_mog(true)
+	go_town()
+	note("Pip's Rest. Walk into things to use them; the three gates lead below.")
 
-func go_town() -> void:
-	status = "town"
-	dungeon_id = 0
-	enemies.clear()
-	walls.clear()
-	traps.clear()
-	room_tags.clear()
-	_push_legacy()
-	note("Pip's Rest. 1–3 enter a dungeon · Tab help · K save · L load.")
+func _max_hp_for(lv: int) -> int:
+	return 24 + 5 * (lv - 1) ## ESTIMATE
 
-func enter_dungeon(id: int) -> bool:
-	if status != "town" and status != "won" and status != "lost":
-		# Allow from town primarily.
-		pass
-	if id < 1 or id > DUNGEONS.size():
-		note("No such dungeon.")
-		return false
-	dungeon_id = id
-	floor_number = 1
-	max_floors = int(dungeon_meta().floors)
-	status = "playing"
-	turns = 0
-	generate_floor()
-	note("%s — floor 1/%d. Watch traps and hunger." % [dungeon_meta().name, max_floors])
-	return true
+func xp_to_next(lv: int) -> int:
+	return 12 * lv + 4 * lv * lv ## ESTIMATE
 
-func theme_id() -> String:
-	if status == "town" or dungeon_id <= 0:
-		return "mysterious_dungeon"
-	return str(dungeon_meta().theme)
+func _refresh_mog(full: bool) -> void:
+	mog_max_hp = 16 + 4 * level ## ESTIMATE
+	if full:
+		mog_hp = mog_max_hp
+	mog_hp = mini(mog_hp, mog_max_hp)
 
-func _make_enemy(pos: Vector2i, kind: String, speed: float, charges: bool = false) -> Dictionary:
-	return {
-		"pos": pos,
-		"hp": 12,
-		"atb": 0.0,
-		"speed": speed,
-		"state": "chase",
-		"kind": kind,
-		"charge": 0.0,
-		"charges": charges,
-	}
-
-func _push_legacy() -> void:
-	var e := primary_enemy()
-	if e.is_empty():
-		enemy = Vector2i(-1, -1)
-		enemy_hp = 0
-		enemy_atb = 0
-	else:
-		enemy = e.pos
-		enemy_hp = int(e.hp)
-		enemy_atb = int(e.atb)
-
-func _pull_legacy() -> void:
-	# Tests mutate enemy / enemy_hp / enemy_atb directly — mirror into primary.
-	if enemies.is_empty():
-		enemies.append(_make_enemy(enemy, "goblin", 1.0))
-	enemies[0].pos = enemy
-	enemies[0].hp = enemy_hp
-	enemies[0].atb = float(enemy_atb)
-
-func primary_enemy() -> Dictionary:
-	for e in enemies:
-		if int(e.hp) > 0:
-			return e
+func dungeon_meta(id: int = -1) -> Dictionary:
+	var want: int = dungeon_id if id < 0 else id
+	for d in DUNGEONS:
+		if int(d.id) == want:
+			return d
 	return {}
 
-func enemy_at(cell: Vector2i) -> int:
+func theme_id() -> String:
+	if dungeon_id <= 0:
+		return "town"
+	return str(dungeon_meta().theme)
+
+func is_boss_floor() -> bool:
+	return dungeon_id > 0 and floor_number >= max_floors
+
+func gate_unlocked(id: int) -> bool:
+	return id == 1 or boss_cleared.has(id - 1)
+
+func cleared_count() -> int:
+	return boss_cleared.size()
+
+func _reset_floor_state() -> void:
+	walls.clear()
+	objects.clear()
+	rooms.clear()
+	room_index.clear()
+	seen.clear()
+	ground.clear()
+	traps.clear()
+	telegraphs.clear()
+	enemies.clear()
+	stairs = NO_CELL
+	house_room = -1
+	house_triggered = false
+	turns = 0
+	_flow_valid = false
+
+func go_town() -> void:
+	_reset_floor_state()
+	status = "town"
+	dungeon_id = 0
+	floor_number = 0
+	max_floors = 0
+	poison = 0
+	size = Vector2i(TOWN_MAP[0].length(), TOWN_MAP.size())
+	for y in range(size.y):
+		var row: String = TOWN_MAP[y]
+		for x in range(size.x):
+			var c := Vector2i(x, y)
+			match row[x]:
+				"#": walls[c] = true
+				"1": objects[c] = "gate_1"
+				"2": objects[c] = "gate_2"
+				"3": objects[c] = "gate_3"
+				"C": objects[c] = "chest"
+				"S": objects[c] = "stove"
+				"B": objects[c] = "bed"
+				"P": objects[c] = "shop"
+				"~": objects[c] = "fountain"
+			seen[c] = true
+	rooms.append(Rect2i(1, 2, size.x - 2, size.y - 3))
+	player = TOWN_START
+	follower = TOWN_START + Vector2i.LEFT
+	facing = Vector2i.UP
+	if mog_hp <= 0:
+		mog_hp = maxi(1, mog_max_hp / 2)
+	_emit({"type": "floor"})
+	if autosave:
+		save_game()
+
+func enter_dungeon(id: int) -> bool:
+	var meta := dungeon_meta(id)
+	if meta.is_empty():
+		note("No such dungeon.")
+		return false
+	if not gate_unlocked(id):
+		note("The gate is sealed. Clear %s first." % dungeon_meta(id - 1).name)
+		return false
+	dungeon_id = id
+	max_floors = int(meta.floors)
+	floor_number = 1
+	status = "playing"
+	generate_floor()
+	note("%s — floor 1 of %d." % [meta.name, max_floors])
+	if autosave:
+		save_game()
+	return true
+
+# ---------------------------------------------------------------- generation
+func floor_seed() -> int:
+	return hash([run_seed, dungeon_id, floor_number, deaths])
+
+func generate_floor() -> void:
+	_reset_floor_state()
+	var meta := dungeon_meta()
+	rng.seed = floor_seed()
+	if is_boss_floor():
+		_generate_arena(meta)
+	else:
+		_generate_rooms(meta)
+	if mog_hp <= 0:
+		mog_hp = maxi(1, mog_max_hp / 2) ## ESTIMATE: Mog recovers between floors
+	_place_follower()
+	_reveal_around_player()
+	_emit({"type": "floor"})
+
+func _fill_walls() -> void:
+	for y in range(size.y):
+		for x in range(size.x):
+			walls[Vector2i(x, y)] = true
+
+func _carve(c: Vector2i) -> void:
+	if c.x > 0 and c.y > 0 and c.x < size.x - 1 and c.y < size.y - 1:
+		walls.erase(c)
+
+func _add_room(r: Rect2i) -> void:
+	var idx := rooms.size()
+	r = r.intersection(Rect2i(1, 1, size.x - 2, size.y - 2))
+	rooms.append(r)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			walls.erase(c)
+			room_index[c] = idx
+
+func _generate_rooms(meta: Dictionary) -> void:
+	size = meta.size
+	_fill_walls()
+	# ESTIMATE: sector-grid layout (rooms in a 3x3 grid joined by corridors).
+	var cols := 3
+	var rows := 3
+	var sw: int = (size.x - 2) / cols
+	var sh: int = (size.y - 2) / rows
+	var nodes: Array[Vector2i] = []
+	for sy in range(rows):
+		for sx in range(cols):
+			var ox: int = 1 + sx * sw
+			var oy: int = 1 + sy * sh
+			var is_room: bool = rng.randf() < 0.82
+			if is_room:
+				var rw: int = rng.randi_range(4, sw - 2)
+				var rh: int = rng.randi_range(3, sh - 2)
+				var rx: int = ox + rng.randi_range(1, sw - rw - 1)
+				var ry: int = oy + rng.randi_range(1, sh - rh - 1)
+				_add_room(Rect2i(rx, ry, rw, rh))
+				nodes.append(Vector2i(rx + rng.randi_range(1, rw - 2), ry + rng.randi_range(1, rh - 2)))
+			else:
+				var jc := Vector2i(ox + sw / 2, oy + sh / 2)
+				_carve(jc)
+				nodes.append(jc)
+	if rooms.size() < 4:
+		# Deterministic fallback so every floor has enough rooms for spawns.
+		for i in range(nodes.size()):
+			if rooms.size() >= 4:
+				break
+			if not room_index.has(nodes[i]):
+				_add_room(Rect2i(nodes[i].x - 2, nodes[i].y - 1, 4, 3))
+	# Spanning tree over the sector grid, then a few loops.
+	var linked: Dictionary = {0: true}
+	var frontier: Array[int] = [0]
+	var edges: Array = []
+	while linked.size() < nodes.size():
+		var from: int = frontier[rng.randi_range(0, frontier.size() - 1)]
+		var options: Array[int] = []
+		for nb in _sector_neighbors(from, cols, rows):
+			if not linked.has(nb):
+				options.append(nb)
+		if options.is_empty():
+			frontier.erase(from)
+			continue
+		var to: int = options[rng.randi_range(0, options.size() - 1)]
+		linked[to] = true
+		frontier.append(to)
+		edges.append([from, to])
+	for i in range(rng.randi_range(1, 3)):
+		var a: int = rng.randi_range(0, nodes.size() - 1)
+		var nbs := _sector_neighbors(a, cols, rows)
+		edges.append([a, nbs[rng.randi_range(0, nbs.size() - 1)]])
+	for e in edges:
+		_carve_corridor(nodes[e[0]], nodes[e[1]])
+	# Placement.
+	var start_room: int = rng.randi_range(0, rooms.size() - 1)
+	player = _random_cell_in(start_room)
+	facing = Vector2i.DOWN
+	_flow_valid = false
+	var field := _flow_from(player)
+	var far_room := start_room
+	var far_d := -1
+	for i in range(rooms.size()):
+		var c := rooms[i].get_center()
+		var d: int = int(field.get(c, 0))
+		if i != start_room and d > far_d:
+			far_d = d
+			far_room = i
+	stairs = _free_cell_in(far_room)
+	if stairs == NO_CELL:
+		stairs = rooms[far_room].get_center()
+	var tier: int = int(meta.tier)
+	# Monster house (ESTIMATE odds), never the start or stairs room.
+	if floor_number >= 2 and rooms.size() >= 5 and rng.randf() < 0.4:
+		var cands: Array[int] = []
+		for i in range(rooms.size()):
+			if i != start_room and i != far_room and rooms[i].get_area() >= 12:
+				cands.append(i)
+		if not cands.is_empty():
+			house_room = cands[rng.randi_range(0, cands.size() - 1)]
+	# Stove (ESTIMATE odds): solid, placed against a room corner.
+	if rng.randf() < 0.45:
+		var sr: int = rng.randi_range(0, rooms.size() - 1)
+		var sc: Vector2i = rooms[sr].position
+		if sr != house_room and sc != player and sc != stairs and _is_room_interior_safe(sc):
+			objects[sc] = "stove"
+	# Items.
+	var item_count: int = 4 + rng.randi_range(0, 2) + tier
+	for i in range(item_count):
+		var ic := _free_cell_in(rng.randi_range(0, rooms.size() - 1))
+		if ic != NO_CELL:
+			ground[ic] = _roll_item(tier)
+	# Traps (hidden).
+	for i in range(2 + tier + rng.randi_range(0, 2)):
+		var tc := _free_cell_in(rng.randi_range(0, rooms.size() - 1))
+		if tc != NO_CELL and tc != player and not ground.has(tc):
+			var kinds := ["spike", "hunger", "alarm", "sleep", "warp"]
+			traps[tc] = {"kind": kinds[rng.randi_range(0, kinds.size() - 1)], "seen": false}
+	# Enemies.
+	var pool: Array = meta.pool
+	var count: int = 4 + floor_number + tier
+	for i in range(count):
+		var er: int = rng.randi_range(0, rooms.size() - 1)
+		if er == start_room or er == house_room:
+			continue
+		var ec := _free_cell_in(er)
+		if ec != NO_CELL:
+			_spawn(str(pool[rng.randi_range(0, pool.size() - 1)]), ec, rng.randf() < 0.5)
+	if house_room >= 0:
+		for i in range(5 + tier):
+			var hc := _free_cell_in(house_room)
+			if hc != NO_CELL:
+				_spawn(str(pool[rng.randi_range(0, pool.size() - 1)]), hc, true)
+		for i in range(3):
+			var hi := _free_cell_in(house_room)
+			if hi != NO_CELL:
+				ground[hi] = _roll_item(tier)
+
+func _generate_arena(meta: Dictionary) -> void:
+	size = Vector2i(19, 15)
+	_fill_walls()
+	_add_room(Rect2i(3, 2, 13, 11))
+	# Symmetric pillars give cover against line attacks.
+	for p in [Vector2i(6, 5), Vector2i(12, 5), Vector2i(6, 9), Vector2i(12, 9)]:
+		walls[p] = true
+		room_index.erase(p)
+	player = Vector2i(9, 11)
+	facing = Vector2i.UP
+	var boss := _spawn(str(meta.boss), Vector2i(9, 3), false)
+	boss["boss"] = true
+	note("%s bars the way!" % boss.name)
+
+func _sector_neighbors(i: int, cols: int, rows: int) -> Array[int]:
+	var out: Array[int] = []
+	var x: int = i % cols
+	var y: int = i / cols
+	if x > 0: out.append(i - 1)
+	if x < cols - 1: out.append(i + 1)
+	if y > 0: out.append(i - cols)
+	if y < rows - 1: out.append(i + cols)
+	return out
+
+func _carve_corridor(a: Vector2i, b: Vector2i) -> void:
+	var p := a
+	var horizontal_first: bool = rng.randf() < 0.5
+	_carve(p)
+	while p != b:
+		if (horizontal_first and p.x != b.x) or p.y == b.y:
+			p.x += signi(b.x - p.x)
+		else:
+			p.y += signi(b.y - p.y)
+		_carve(p)
+
+func _random_cell_in(room: int) -> Vector2i:
+	var r: Rect2i = rooms[room]
+	return Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))
+
+func _is_room_interior_safe(c: Vector2i) -> bool:
+	# A solid object must not sit in a doorway: require walls on two sides.
+	var n := 0
+	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if walls.has(c + d):
+			n += 1
+	return n == 2
+
+func _free_cell_in(room: int) -> Vector2i:
+	for attempt in range(24):
+		var c := _random_cell_in(room)
+		if is_blocked(c) or c == player or c == stairs or ground.has(c) or traps.has(c) or enemy_at(c) >= 0:
+			continue
+		return c
+	return NO_CELL
+
+func _roll_item(tier: int) -> Dictionary:
+	var roll: float = rng.randf()
+	if roll < 0.24: return make_item("dew")
+	if roll < 0.44: return make_item("nut")
+	if roll < 0.56: return make_item("book_spark")
+	if roll < 0.66: return make_item("book_chill")
+	if roll < 0.72: return make_item("feather_escape")
+	if roll < 0.80: return {"id": "gil", "amount": 15 + rng.randi_range(0, 20) * (tier + 1)}
+	var claws := ["claw_wood", "claw_iron", "claw_mythril", "claw_ember"]
+	var saddles := ["saddle_leather", "saddle_iron", "saddle_mythril"]
+	var grade: int = clampi(tier + (1 if rng.randf() < 0.3 else 0), 0, 3)
+	var it: Dictionary
+	if rng.randf() < 0.55:
+		it = make_item(claws[grade])
+	else:
+		it = make_item(saddles[mini(grade, 2)])
+	it["plus"] = 1 if rng.randf() < 0.25 else 0
+	it["known"] = false
+	return it
+
+func make_item(id: String) -> Dictionary:
+	var def: Dictionary = ITEM_DEFS[id]
+	var it := {"id": id}
+	if def.cat == "claw" or def.cat == "saddle":
+		it["plus"] = 0
+		it["dur"] = int(def.dur)
+		it["known"] = true
+	return it
+
+func _spawn(kind: String, cell: Vector2i, asleep: bool) -> Dictionary:
+	var def: Dictionary = ENEMY_DEFS[kind]
+	var tier: int = int(dungeon_meta().get("tier", 0))
+	var boss: bool = def.get("boss", false)
+	var scale: float = 1.0 if boss else 1.0 + 0.35 * tier ## ESTIMATE tier scaling
+	var e := {
+		"id": next_enemy_id, "kind": kind, "name": def.name, "art": def.art,
+		"pos": cell, "hp": int(round(def.hp * scale)), "max_hp": int(round(def.hp * scale)),
+		"atk": int(round(def.atk * scale)), "def": int(def["def"]) + (0 if boss else tier / 2),
+		"speed": float(def.speed), "atb": 0.0, "xp": int(round(def.xp * scale)), "gil": int(round(def.gil * scale)),
+		"state": "asleep" if asleep else "wander", "slow": 0, "cooldown": 0, "phase": 0,
+		"boss": boss, "goal": NO_CELL, "facing": Vector2i.DOWN,
+	}
+	next_enemy_id += 1
+	enemies.append(e)
+	return e
+
+# ---------------------------------------------------------------- queries
+func in_bounds(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < size.x and c.y < size.y
+
+func is_wall(c: Vector2i) -> bool:
+	return not in_bounds(c) or walls.has(c)
+
+func is_blocked(c: Vector2i) -> bool:
+	return is_wall(c) or objects.has(c)
+
+func chebyshev(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+func is_step(d: Vector2i) -> bool:
+	return maxi(absi(d.x), absi(d.y)) == 1
+
+## ESTIMATE: diagonal steps and strikes may not cut a wall corner.
+func can_step(from: Vector2i, d: Vector2i) -> bool:
+	if not is_step(d) or is_blocked(from + d):
+		return false
+	if d.x != 0 and d.y != 0:
+		return not is_wall(from + Vector2i(d.x, 0)) and not is_wall(from + Vector2i(0, d.y))
+	return true
+
+func can_reach(from: Vector2i, to: Vector2i) -> bool:
+	var d := to - from
+	if not is_step(d):
+		return false
+	if d.x != 0 and d.y != 0:
+		return not is_wall(from + Vector2i(d.x, 0)) and not is_wall(from + Vector2i(0, d.y))
+	return true
+
+func enemy_at(c: Vector2i) -> int:
 	for i in range(enemies.size()):
-		if int(enemies[i].hp) > 0 and enemies[i].pos == cell:
+		if int(enemies[i].hp) > 0 and enemies[i].pos == c:
 			return i
 	return -1
 
@@ -182,687 +575,1372 @@ func alive_enemy_count() -> int:
 			n += 1
 	return n
 
-func generate_floor() -> void:
-	rng.seed = run_seed + floor_number * 7919
-	walls.clear()
-	room_tags.clear()
-	# Border walls.
-	for y in range(SIZE.y):
-		for x in range(SIZE.x):
-			var p = Vector2i(x, y)
-			if x == 0 or y == 0 or x == SIZE.x - 1 or y == SIZE.y - 1:
-				walls[p] = true
-	# S4 ESTIMATE: fill interior as walls, carve rooms + spine corridor.
-	for y in range(1, SIZE.y - 1):
-		for x in range(1, SIZE.x - 1):
-			walls[Vector2i(x, y)] = true
-	var room_count := mini(20, 6 + floor_number * 2) ## ESTIMATE depth scale
-	var rooms: Array = []
-	for i in range(room_count):
-		var rw := rng.randi_range(2, 3)
-		var rh := rng.randi_range(2, 3)
-		var rx := rng.randi_range(1, SIZE.x - 2 - rw)
-		var ry := rng.randi_range(1, SIZE.y - 2 - rh)
-		# Keep spine row y=3 mostly open for legacy spawn compatibility.
-		if ry <= 3 and ry + rh > 3:
-			ry = 4 if rh + 4 < SIZE.y - 1 else 1
-		var room := Rect2i(rx, ry, rw, rh)
-		rooms.append(room)
-		_carve_room(room)
-	# Guaranteed spine corridor and columns for spawns used by tests.
-	for x in range(1, SIZE.x - 1):
-		walls.erase(Vector2i(x, 3))
-		room_tags[Vector2i(x, 3)] = "corridor"
-	for y in range(1, SIZE.y - 1):
-		walls.erase(Vector2i(2, y))
-		walls.erase(Vector2i(10, y))
-	# Connect room centers to spine.
-	for room in rooms:
-		var center := Vector2i(room.position.x + room.size.x / 2, room.position.y + room.size.y / 2)
-		_carve_line(center, Vector2i(center.x, 3))
-		_carve_line(Vector2i(center.x, 3), Vector2i(2, 3))
-		var exits := _count_open_neighbors(center)
-		if exits >= 3:
-			room_tags[center] = "junction"
-		elif exits == 1:
-			room_tags[center] = "terminator"
-		else:
-			room_tags[center] = "corridor"
-	traps.clear()
-	# Hidden/secret stub (S4.3): mark one carved cell off-spine if available.
-	var secret := Vector2i(8, 7)
-	if not is_wall(secret):
-		room_tags[secret] = "secret"
-	# V1 monster house: a tagged room that ambushes when entered.
-	var house := Vector2i(7, 6)
-	walls.erase(house)
-	room_tags[house] = "house"
-	player = Vector2i(2, 3)
-	follower = Vector2i(1, 3)
-	facing = Vector2i.RIGHT
-	item = Vector2i(4, 3)
-	stairs = Vector2i(10, 8)
-	stove = Vector2i(5, 5)
-	walls.erase(item)
-	walls.erase(stairs)
-	walls.erase(stove)
-	walls.erase(player)
-	walls.erase(follower)
-	room_tags[stairs] = "terminator"
-	room_tags[stove] = "terminator"
-	# V1 traps (ESTIMATE): a few spikes/hunger/alarm on open cells.
-	for tcell in [Vector2i(5, 3), Vector2i(8, 3), Vector2i(6, 4)]:
-		if not is_wall(tcell) and tcell != player and tcell != stairs:
-			var roll := rng.randf()
-			traps[tcell] = "spike" if roll < 0.45 else ("hunger" if roll < 0.8 else "alarm")
-	enemies.clear()
-	enemies.append(_make_enemy(Vector2i(7, 3), "goblin", 1.0, false))
-	walls.erase(enemies[0].pos)
-	# Depth-scaled spawns by dungeon floor (ESTIMATE).
-	if floor_number >= 2:
-		var second := Vector2i(9, 3)
-		if second != player and second != follower and not is_wall(second):
-			enemies.append(_make_enemy(second, "skeleton", 1.5, true))
-	if floor_number >= 3 and dungeon_id >= 2:
-		var bomb_pos := Vector2i(6, 5)
-		walls.erase(bomb_pos)
-		if enemy_at(bomb_pos) < 0:
-			enemies.append(_make_enemy(bomb_pos, "bomb", 0.8, false))
-	if floor_number >= 4:
-		var ton_pos := Vector2i(8, 5)
-		walls.erase(ton_pos)
-		if enemy_at(ton_pos) < 0:
-			enemies.append(_make_enemy(ton_pos, "tonberry", 1.2, true))
-	# Boss on final floor of the dungeon.
-	if floor_number >= max_floors:
-		var meta := dungeon_meta()
-		var boss_pos := Vector2i(10, 5)
-		walls.erase(boss_pos)
-		# Replace living foes with the boss gate.
-		enemies.clear()
-		var boss := _make_enemy(boss_pos, str(meta.boss_kind), 1.15, true)
-		boss.hp = int(meta.boss_hp)
-		boss.state = "boss"
-		enemies.append(boss)
-		note("Boss floor — defeat the warden to clear %s." % meta.name)
-	nut = Vector2i(3, 5)
-	walls.erase(nut)
-	if nut == item or nut == stove or nut == stairs:
-		nut = Vector2i(4, 5)
-		walls.erase(nut)
-	enemy_actions = 0
-	_push_legacy()
+func boss_alive() -> bool:
+	for e in enemies:
+		if e.boss and int(e.hp) > 0:
+			return true
+	return false
 
-func _carve_room(room: Rect2i) -> void:
-	for y in range(room.position.y, room.position.y + room.size.y):
-		for x in range(room.position.x, room.position.x + room.size.x):
-			var p := Vector2i(x, y)
-			if p.x <= 0 or p.y <= 0 or p.x >= SIZE.x - 1 or p.y >= SIZE.y - 1:
-				continue
-			walls.erase(p)
-			room_tags[p] = "corridor"
+func mog_active() -> bool:
+	return mog_hp > 0
 
-func _carve_line(a: Vector2i, b: Vector2i) -> void:
-	var p := a
-	walls.erase(p)
-	while p != b:
-		if p.x != b.x:
-			p.x += 1 if b.x > p.x else -1
-		elif p.y != b.y:
-			p.y += 1 if b.y > p.y else -1
-		if p.x > 0 and p.y > 0 and p.x < SIZE.x - 1 and p.y < SIZE.y - 1:
-			walls.erase(p)
-			if not room_tags.has(p):
-				room_tags[p] = "corridor"
+func room_of(c: Vector2i) -> int:
+	return int(room_index.get(c, -1))
 
-func _count_open_neighbors(cell: Vector2i) -> int:
-	var n := 0
-	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		if not is_wall(cell + d):
-			n += 1
-	return n
+func is_visible(c: Vector2i) -> bool:
+	if status == "town":
+		return true
+	var pr := room_of(player)
+	if pr >= 0 and rooms[pr].grow(1).has_point(c):
+		return true
+	return chebyshev(c, player) <= 2
 
-func note(value: String) -> void:
-	message = value
-	history.push_front(value)
-	if history.size() > 4:
+func attack_power() -> int:
+	var p: int = 3 + level
+	if not claw.is_empty() and int(claw.dur) > 0:
+		p += int(ITEM_DEFS[claw.id].power) + int(claw.plus)
+	return p
+
+func defense_power() -> int:
+	if not saddle.is_empty() and int(saddle.dur) > 0:
+		return int(ITEM_DEFS[saddle.id].power) + int(saddle.plus)
+	return 0
+
+func mog_attack() -> int:
+	return 2 + level ## ESTIMATE
+
+func item_name(it: Dictionary) -> String:
+	if it.is_empty():
+		return "—"
+	if it.id == "gil":
+		return "%d gil" % int(it.amount)
+	var def: Dictionary = ITEM_DEFS[it.id]
+	if def.cat == "book" and not identified.has(it.id):
+		return "??? Book"
+	if def.cat == "claw" or def.cat == "saddle":
+		if not it.get("known", true):
+			return "%s ?" % def.name
+		var plus: int = int(it.plus)
+		return "%s%s (%d/%d)" % [def.name, (" +%d" % plus) if plus > 0 else "", int(it.dur), int(def.dur)]
+	return str(def.name)
+
+func item_desc(it: Dictionary) -> String:
+	if it.is_empty() or it.id == "gil":
+		return ""
+	var def: Dictionary = ITEM_DEFS[it.id]
+	if def.cat == "book" and not identified.has(it.id):
+		return "Unidentified. Read it or show it to a stove."
+	if def.cat == "claw":
+		return "Attack +%d. Wears down with each strike." % (int(def.power) + (int(it.plus) if it.get("known", true) else 0))
+	if def.cat == "saddle":
+		return "Defense +%d. Wears down with each hit taken." % (int(def.power) + (int(it.plus) if it.get("known", true) else 0))
+	return str(def.desc)
+
+func item_cat(it: Dictionary) -> String:
+	if it.is_empty() or it.id == "gil":
+		return ""
+	return str(ITEM_DEFS[it.id].cat)
+
+func sell_price(it: Dictionary) -> int:
+	if it.is_empty() or it.id == "gil":
+		return 0
+	var base: int = int(ITEM_DEFS[it.id].price) / 2
+	if it.has("plus"):
+		base += 25 * int(it.plus)
+	return base
+
+func shop_stock() -> Array:
+	var out: Array = []
+	for row in SHOP_STOCK:
+		if cleared_count() >= int(row[1]):
+			out.append(str(row[0]))
+	return out
+
+func repair_cost(slot: String) -> int:
+	var it: Dictionary = claw if slot == "claw" else saddle
+	if it.is_empty():
+		return 0
+	return maxi(0, int(ITEM_DEFS[it.id].dur) - int(it.dur)) * 2 ## ESTIMATE
+
+func adjacent_object(kind: String) -> bool:
+	for d in STEP_DIRS:
+		if str(objects.get(player + d, "")) == kind:
+			return true
+	return false
+
+func note(text: String) -> void:
+	message = text
+	history.push_front(text)
+	if history.size() > 6:
 		history.pop_back()
 
-func idle(_seconds: float) -> void:
-	pass
+func _emit(ev: Dictionary) -> void:
+	events.append(ev)
 
-func is_wall(p: Vector2i) -> bool:
-	return p.x < 0 or p.y < 0 or p.x >= SIZE.x or p.y >= SIZE.y or walls.has(p)
+# ---------------------------------------------------------------- pathing
+func _flow_from(origin: Vector2i) -> Dictionary:
+	var dist: Dictionary = {origin: 0}
+	var queue: Array[Vector2i] = [origin]
+	var i := 0
+	while i < queue.size():
+		var cur: Vector2i = queue[i]
+		i += 1
+		var nd: int = int(dist[cur]) + 1
+		for d in STEP_DIRS:
+			var nx: Vector2i = cur + d
+			if dist.has(nx) or not can_step(cur, d):
+				continue
+			dist[nx] = nd
+			queue.append(nx)
+	return dist
 
-func enemy_alive() -> bool:
-	return alive_enemy_count() > 0
+func flow() -> Dictionary:
+	if not _flow_valid:
+		_flow = _flow_from(player)
+		_flow_valid = true
+	return _flow
 
-func distance(a: Vector2i, b: Vector2i) -> int:
-	# Manhattan retained for path costs; adjacency uses chebyshev.
-	return absi(a.x - b.x) + absi(a.y - b.y)
+func _occupied(c: Vector2i, ignore_id: int = -1) -> bool:
+	if c == player or (mog_active() and c == follower):
+		return true
+	for e in enemies:
+		if int(e.hp) > 0 and e.pos == c and int(e.id) != ignore_id:
+			return true
+	return false
 
-func chebyshev(a: Vector2i, b: Vector2i) -> int:
-	return maxi(absi(a.x - b.x), absi(a.y - b.y))
-
-func is_step(dir: Vector2i) -> bool:
-	return maxi(absi(dir.x), absi(dir.y)) == 1
-
-func partner_follow_step(previous: Vector2i) -> void:
-	# S5.1 ESTIMATE partner AI.
-	if partner_id == "cid":
-		# Loose follow: only move if farther than 2 tiles (Manhattan).
-		if distance(follower, player) <= 2:
-			return
-		var step := _step_toward(follower, player, [player])
-		if step != follower:
-			follower = step
-		return
-	# mog / shiroma: occupy previous player tile when vacated (classic), else step closer.
-	if previous != player and not is_wall(previous) and enemy_at(previous) < 0:
-		follower = previous
-		return
-	if distance(follower, player) > 1:
-		var step2 := _step_toward(follower, player, [player])
-		if step2 != follower and enemy_at(step2) < 0:
-			follower = step2
-
-func _step_toward(from: Vector2i, to: Vector2i, blocked: Array) -> Vector2i:
+func _step_by_field(from: Vector2i, field: Dictionary, ignore_id: int) -> Vector2i:
 	var best := from
-	var best_d := distance(from, to)
+	var best_d: int = int(field.get(from, 1 << 20))
 	for d in STEP_DIRS:
-		var n: Vector2i = from + d
-		if is_wall(n) or n in blocked:
+		var nx: Vector2i = from + d
+		if not can_step(from, d) or _occupied(nx, ignore_id):
 			continue
-		var dd := distance(n, to)
-		if dd < best_d:
-			best_d = dd
-			best = n
+		var nd: int = int(field.get(nx, 1 << 20))
+		if nd < best_d:
+			best_d = nd
+			best = nx
 	return best
 
-func _all_bosses_cleared() -> bool:
-	for d in DUNGEONS:
-		if not boss_cleared.get(int(d.id), false):
-			return false
-	return true
-
-func _spring_trap(cell: Vector2i) -> void:
-	var kind := str(traps.get(cell, ""))
-	traps.erase(cell)
-	match kind:
-		"spike":
-			hp = maxi(0, hp - 3)
-			note("Spike trap! −3 HP.")
-		"hunger":
-			energy = maxi(0, energy - 15)
-			note("Hunger trap drains you (−15 EN).")
-		"alarm":
-			for i in range(enemies.size()):
-				enemies[i]["atb"] = float(ATB_LIMIT)
-			note("Alarm trap! Enemies surge.")
-		_:
-			note("A trap clicks harmlessly.")
-
-func _trigger_monster_house() -> void:
-	room_tags[player] = "junction"
-	var spawned := 0
-	for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1)]:
-		var p: Vector2i = player + d
-		if is_wall(p) or enemy_at(p) >= 0 or p == follower:
-			continue
-		enemies.append(_make_enemy(p, "goblin", 1.2, false))
-		spawned += 1
-		if spawned >= 3:
+func _line_cells(from: Vector2i, dir: Vector2i, reach: int) -> Array:
+	var out: Array = []
+	var c := from
+	for i in range(reach):
+		if not can_step(c, dir):
 			break
-	note("Monster house! %d foes pour in." % spawned)
+		c += dir
+		out.append(c)
+	return out
 
-func save_game(path: String = SAVE_PATH) -> bool:
-	var payload := {
-		"version": 1,
-		"seed": run_seed,
-		"status": status,
-		"dungeon_id": dungeon_id,
-		"floor": floor_number,
-		"hp": hp,
-		"energy": energy,
-		"bottles": bottles,
-		"money": money,
-		"inventory": inventory.duplicate(),
-		"storage": storage.duplicate(),
-		"claw": claw_durability,
-		"saddle": saddle_durability,
-		"xp": xp,
-		"level": level,
-		"boss_cleared": boss_cleared.duplicate(),
-		"partner": partner_id,
-	}
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(payload, "\t"))
-	f.close()
-	note("Game saved.")
-	return true
+func _aligned_dir(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d := to - from
+	if d == Vector2i.ZERO:
+		return Vector2i.ZERO
+	if d.x == 0 or d.y == 0 or absi(d.x) == absi(d.y):
+		return Vector2i(signi(d.x), signi(d.y))
+	return Vector2i.ZERO
 
-func load_game(path: String = SAVE_PATH) -> bool:
-	if not FileAccess.file_exists(path):
-		note("No save found.")
+# ---------------------------------------------------------------- the action entry point
+func act(action: String, arg: Variant = null) -> bool:
+	events.clear()
+	interaction = ""
+	if status == "defeated" or status == "won":
+		if action == "continue":
+			return _continue_after_result()
 		return false
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
+	if action == "save":
+		return save_game()
+	if action == "load":
+		return load_game()
+	var cost: int = -1
+	match action:
+		"face":
+			if arg is Vector2i and is_step(arg):
+				facing = arg
+			return false
+		"move":
+			if not (arg is Vector2i):
+				return false
+			cost = _do_move(arg)
+		"attack":
+			cost = _do_attack()
+		"wait":
+			cost = _do_wait()
+		"stairs":
+			return _do_stairs()
+		"use":
+			cost = _do_use(int(arg))
+		"equip":
+			cost = _do_equip(int(arg))
+		"drop":
+			cost = _do_drop(int(arg))
+		"forge":
+			cost = _do_forge(arg)
+		"identify":
+			return _do_identify(int(arg))
+		"store":
+			return _do_store(int(arg))
+		"take":
+			return _do_take(int(arg))
+		"buy":
+			return _do_buy(str(arg))
+		"sell":
+			return _do_sell(int(arg))
+		"repair":
+			return _do_repair(str(arg))
+		"rest":
+			return _do_rest()
+		"enter":
+			if status != "town" or not adjacent_object("gate_%d" % int(arg)):
+				note("Stand at the gate first.")
+				return false
+			return enter_dungeon(int(arg))
+		_:
+			return false
+	if cost < 0:
 		return false
-	var data = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(data) != TYPE_DICTIONARY:
-		note("Save corrupt.")
-		return false
-	run_seed = int(data.get("seed", 42))
-	status = str(data.get("status", "town"))
-	dungeon_id = int(data.get("dungeon_id", 0))
-	floor_number = int(data.get("floor", 1))
-	hp = int(data.get("hp", MAX_HP))
-	energy = int(data.get("energy", 100))
-	bottles = int(data.get("bottles", 1))
-	money = int(data.get("money", 50))
-	inventory = data.get("inventory", [])
-	storage = data.get("storage", [])
-	claw_durability = int(data.get("claw", CLAW_MAX))
-	saddle_durability = int(data.get("saddle", SADDLE_MAX))
-	xp = int(data.get("xp", 0))
-	level = int(data.get("level", 1))
-	boss_cleared = data.get("boss_cleared", {})
-	partner_id = str(data.get("partner", "mog"))
-	if status == "playing" and dungeon_id >= 1:
-		max_floors = int(dungeon_meta().floors)
-		generate_floor()
-	else:
-		go_town()
-	note("Save loaded.")
-	return true
-
-func act(action: String, direction: Vector2i = Vector2i.ZERO) -> bool:
-	# Town hub actions (V1).
 	if status == "town":
-		if action == "enter_1":
-			return enter_dungeon(1)
-		if action == "enter_2":
-			return enter_dungeon(2)
-		if action == "enter_3":
-			return enter_dungeon(3)
-		if action == "store_item" or action == "take_item":
-			# Fall through to shared handlers below by temporarily allowing.
-			pass
-		elif action == "save":
-			return save_game()
-		elif action == "load":
-			return load_game()
-		elif action not in ["store_item", "take_item", "cycle_partner"]:
-			note("In town: press 1–3 to enter a dungeon.")
-			return false
-	if status != "playing" and status != "town":
-		return false
-	if status == "town" and action not in ["store_item", "take_item", "cycle_partner", "enter_1", "enter_2", "enter_3", "save", "load"]:
-		return false
-	_pull_legacy()
-	if action == "face":
-		if is_step(direction):
-			facing = direction
-		_push_legacy()
-		return false
-	var previous = player
-	if action == "move":
-		if not is_step(direction):
-			_push_legacy()
-			return false
-		facing = direction
-		var target = player + direction
-		if is_wall(target):
-			note("Stone blocks the way. No action spent.")
-			_push_legacy()
-			return false
-		var bump := enemy_at(target)
-		if bump >= 0:
-			facing = direction
-			_push_legacy()
-			return act("attack")
-		if target == follower:
-			follower = previous
-		player = target
-		if item == player:
-			bottles += 1
-			inventory.append("dew")
-			item = Vector2i(-1, -1)
-			note("Dew bottle collected. Press H to heal.")
-		elif nut == player:
-			inventory.append("nut")
-			energy = mini(100, energy + 20) ## ESTIMATE nut hunger restore
-			nut = Vector2i(-1, -1)
-			note("Nut gathered. Hunger eases (+20 EN).")
-		elif stove == player:
-			note("Stove here. Press F to forge.")
-		elif room_tags.get(player, "") == "secret":
-			secrets_known[player] = true
-			if inventory.size() < INV_CAP:
-				inventory.append("???")
-				note("Secret cache: unidentified item (???). Stand on stove to ID.")
-			else:
-				note("Secret room noted on your map.")
-		elif room_tags.get(player, "") == "house":
-			_trigger_monster_house()
-		elif traps.has(player):
-			_spring_trap(player)
-		else:
-			note("You step; the hollow stirs.")
-	elif action == "attack":
-		var hit := enemy_at(player + facing)
-		if hit >= 0 and claw_durability > 0:
-			var dmg := PLAYER_DAMAGE
-			enemies[hit]["hp"] = maxi(0, int(enemies[hit]["hp"]) - dmg)
-			claw_durability = maxi(0, claw_durability - 1)
-			if int(enemies[hit]["hp"]) <= 0:
-				enemies[hit]["atb"] = 0.0
-				enemies[hit]["state"] = "dead"
-				money += 5 ## ESTIMATE
-				xp += 8 ## ESTIMATE
-				var leveled := false
-				while xp >= level * 20:
-					xp -= level * 20
-					level += 1
-					hp = mini(MAX_HP, hp + 2)
-					leveled = true
-				note(("Level up! Now Lv%d." % level) if leveled else "Foe falls. The path clears.")
-			else:
-				note("Lantern strike: %d damage." % dmg)
-		elif claw_durability <= 0:
-			note("Claws are broken. Visit a stove or find gear.")
-			_push_legacy()
-			return false
-		else:
-			note("Your strike meets empty air.")
-	elif action == "heal":
-		if (bottles <= 0 and inventory.count("dew") + inventory.count("nut") == 0) or hp == MAX_HP:
-			note("No healing needed." if hp == MAX_HP else "No dew or nuts left.")
-			_push_legacy()
-			return false
-		if bottles > 0:
-			bottles -= 1
-			if inventory.has("dew"):
-				inventory.erase("dew")
-		elif inventory.has("dew"):
-			inventory.erase("dew")
-		elif inventory.has("nut"):
-			inventory.erase("nut")
-		var restored = mini(HEAL, MAX_HP - hp)
-		hp += restored
-		note("Dew restores %d HP." % restored)
-	elif action == "forge":
-		# S3.4 ESTIMATE stove recipe: claw_mat restores claw durability.
-		if player != stove:
-			note("Stand on the stove to forge.")
-			_push_legacy()
-			return false
-		if inventory.has("???"):
-			inventory.erase("???")
-			inventory.append("claw_mat")
-			note("Identified: claw material!")
-		elif inventory.has("claw_mat"):
-			inventory.erase("claw_mat")
-			claw_durability = CLAW_MAX
-			note("Forged claws restored to full. ESTIMATE recipe.")
-		else:
-			# Allow forging a dew into temporary repair ESTIMATE.
-			if bottles <= 0 and not inventory.has("dew"):
-				note("Need a claw material, ???, or dew to forge.")
-				_push_legacy()
-				return false
-			if inventory.has("dew"):
-				inventory.erase("dew")
-			elif bottles > 0:
-				bottles -= 1
-			claw_durability = mini(CLAW_MAX, claw_durability + 8)
-			note("Stove repairs claws (+8). ESTIMATE recipe.")
-	elif action == "stairs":
-		if player != stairs:
-			note("Stand on the glowing stairs to descend.")
-			_push_legacy()
-			return false
-		if floor_number >= max_floors:
-			if enemy_alive():
-				note("Defeat the boss before the exit opens.")
-				_push_legacy()
-				return false
-			var cleared_name := str(dungeon_meta().name)
-			var cleared_id := dungeon_id
-			boss_cleared[cleared_id] = true
-			money += 25 ## ESTIMATE clear reward
-			go_town()
-			if _all_bosses_cleared():
-				status = "won"
-				note("All three dungeons cleared — V1 loop complete.")
-			else:
-				note("%s cleared! Back in Pip's Rest." % cleared_name)
-		else:
-			floor_number += 1
-			generate_floor()
-			note("Floor %d/%d. Gear and hunger carry onward." % [floor_number, max_floors])
-		_push_legacy()
+		# Town is safe: no hunger, no ATB. Mog still tags along.
+		_mog_follow()
 		return true
-	elif action == "wait":
-		note("You wait deliberately. The enemy gains progress.")
-	elif action == "book_spark":
-		if not inventory.has("book_spark"):
-			note("No spark book.")
-			_push_legacy()
-			return false
-		inventory.erase("book_spark")
-		for i in range(enemies.size()):
-			if int(enemies[i]["hp"]) > 0 and chebyshev(enemies[i]["pos"], player) <= 2:
-				enemies[i]["hp"] = maxi(0, int(enemies[i]["hp"]) - 8)
-		note("Spark book scorches nearby foes! ESTIMATE.")
-	elif action == "book_chill":
-		if not inventory.has("book_chill"):
-			note("No chill book.")
-			_push_legacy()
-			return false
-		inventory.erase("book_chill")
-		for i in range(enemies.size()):
-			if int(enemies[i]["hp"]) > 0:
-				enemies[i]["atb"] = 0.0
-				enemies[i]["speed"] = maxf(0.5, float(enemies[i]["speed"]) * 0.5)
-		note("Chill book slows the pack. ESTIMATE.")
-	elif action == "feather_escape":
-		if not inventory.has("feather_escape"):
-			note("No escape feather.")
-			_push_legacy()
-			return false
-		inventory.erase("feather_escape")
-		go_town()
-		note("Escape feather whisks you to Pip's Rest.")
-		_push_legacy()
-		return true
-	elif action == "cycle_partner":
-		# V1: one partner role. Debug cycle kept but always returns to mog unless forced.
-		note("V1 uses one partner (Mog). Roster expands in v2.")
-		partner_id = "mog"
-		_push_legacy()
-		return false
-	elif action == "store_item":
-		if inventory.is_empty():
-			note("Nothing to store.")
-			_push_legacy()
-			return false
-		var moved: String = str(inventory.pop_back())
-		storage.append(moved)
-		note("Stored %s in the town chest." % moved)
-		_push_legacy()
-		return false
-	elif action == "take_item":
-		if storage.is_empty():
-			note("Chest is empty.")
-			_push_legacy()
-			return false
-		if inventory.size() >= INV_CAP:
-			note("Inventory full.")
-			_push_legacy()
-			return false
-		inventory.append(str(storage.pop_back()))
-		note("Took %s from the chest." % inventory[inventory.size() - 1])
-		_push_legacy()
-		return false
-	elif action == "save":
-		var ok_s := save_game()
-		_push_legacy()
-		return ok_s
-	elif action == "load":
-		var ok_l := load_game()
-		_push_legacy()
-		return ok_l
-	else:
-		_push_legacy()
-		return false
+	if status != "playing":
+		return true ## e.g. escape feather already moved us to town
+	_end_turn(cost)
+	return true
+
+func _end_turn(cost: int) -> void:
 	turns += 1
-	energy = maxi(0, energy - 1)
-	if energy == 0:
-		hp = maxi(0, hp - 1)
-	partner_follow_step(previous)
-	# Occasional claw material drop ESTIMATE when defeating via attack already handled.
-	if turns == 5 and inventory.size() < INV_CAP and not inventory.has("claw_mat"):
-		inventory.append("claw_mat")
-	advance_enemies(float(COSTS.get(action, 25)))
-	if saddle_durability > 0 and hp < MAX_HP:
-		pass # placeholder for damage reduction hook
+	total_turns += 1
+	_flow_valid = false
+	_mog_turn()
+	_tick_survival()
+	if hp > 0:
+		advance_enemies(float(cost))
+	if hp > 0 and turns % SPAWN_PERIOD == 0 and not is_boss_floor():
+		_spawn_reinforcement()
+	_reveal_around_player()
 	if hp <= 0:
 		_on_defeat()
-	_push_legacy()
+
+func _tick_survival() -> void:
+	if total_turns % HUNGER_PERIOD == 0:
+		energy = maxi(0, energy - 1)
+	if energy <= 0:
+		_hurt_player(1, "hunger")
+		if total_turns % 5 == 0:
+			note("You are starving!")
+	elif hp < max_hp and total_turns % REGEN_PERIOD == 0:
+		hp += 1
+	if poison > 0:
+		poison -= 1
+		_hurt_player(1, "poison")
+
+func _hurt_player(amount: int, source: String) -> void:
+	if amount <= 0:
+		return
+	hp = maxi(0, hp - amount)
+	_emit({"type": "hurt", "target": "player", "amount": amount, "source": source})
+
+# ---------------------------------------------------------------- player actions
+func _do_move(dir: Vector2i) -> int:
+	if not is_step(dir):
+		return -1
+	facing = dir
+	var target := player + dir
+	var bump := enemy_at(target)
+	if bump >= 0 and can_reach(player, target):
+		return _do_attack()
+	if objects.has(target) and not is_wall(target):
+		interaction = str(objects[target])
+		_describe_interaction(interaction)
+		return -1
+	if not can_step(player, dir):
+		note("Blocked.")
+		return -1
+	if mog_active() and target == follower:
+		follower = player ## swap places; Mog never blocks a corridor
+	player = target
+	_emit({"type": "step"})
+	_on_enter_cell()
+	return int(COSTS.move)
+
+func _describe_interaction(kind: String) -> void:
+	match kind:
+		"chest": note("Storage chest.")
+		"stove": note("Stove: forge two claws or two saddles, or identify.")
+		"bed": note("A soft nest. Rest to recover and save.")
+		"shop": note("Pip's shop.")
+		"fountain": note("The fountain murmurs.")
+		"gate_1", "gate_2", "gate_3":
+			var id := int(kind.substr(5))
+			var meta := dungeon_meta(id)
+			if gate_unlocked(id):
+				note("%s — %d floors.%s" % [meta.name, int(meta.floors), " (cleared)" if boss_cleared.has(id) else ""])
+			else:
+				note("Sealed. Clear %s first." % dungeon_meta(id - 1).name)
+
+func _on_enter_cell() -> void:
+	if status != "playing":
+		return
+	if ground.has(player):
+		var it: Dictionary = ground[player]
+		if it.id == "gil":
+			money += int(it.amount)
+			ground.erase(player)
+			note("Picked up %d gil." % int(it.amount))
+			_emit({"type": "pickup"})
+		elif inventory.size() < INV_CAP:
+			inventory.append(it)
+			ground.erase(player)
+			note("Picked up %s." % item_name(it))
+			_emit({"type": "pickup"})
+		else:
+			note("Bag full — %s stays on the floor." % item_name(it))
+	if traps.has(player):
+		_spring_trap(player)
+	if status == "playing" and player == stairs:
+		note("Stairs. Descend when ready.")
+	var r := room_of(player)
+	if r >= 0:
+		if r == house_room and not house_triggered:
+			house_triggered = true
+			note("It's a monster house!")
+			_emit({"type": "house"})
+		for e in enemies:
+			if int(e.hp) > 0 and str(e.state) == "asleep" and room_of(e.pos) == r:
+				if r == house_room or crng.randf() < 0.7: ## ESTIMATE wake odds
+					e.state = "chase"
+
+func _spring_trap(cell: Vector2i) -> void:
+	var kind := str(traps[cell].kind)
+	traps.erase(cell)
+	_emit({"type": "trap", "kind": kind, "cell": cell})
+	match kind:
+		"spike":
+			var dmg: int = 3 + int(dungeon_meta().tier) * 2
+			_hurt_player(dmg, "trap")
+			note("Spike trap! %d damage." % dmg)
+		"hunger":
+			energy = maxi(0, energy - 15)
+			note("A hunger trap saps your energy.")
+		"alarm":
+			for e in enemies:
+				if int(e.hp) > 0:
+					e.state = "chase"
+					e.atb = maxf(float(e.atb), float(ATB_LIMIT) * 0.5)
+			note("Alarm trap! Everything on the floor is awake.")
+		"sleep":
+			note("Sleep trap! You doze off…")
+			for i in range(3):
+				if hp > 0:
+					advance_enemies(float(COSTS.wait))
+		"warp":
+			var dest := _runtime_free_cell(-1)
+			if dest != NO_CELL:
+				player = dest
+				_place_follower()
+				_flow_valid = false
+			note("Warp trap! You are flung across the floor.")
+
+func _nearest_adjacent_enemy() -> int:
+	var front := enemy_at(player + facing)
+	if front >= 0 and can_reach(player, player + facing):
+		return front
+	for d in STEP_DIRS:
+		var i := enemy_at(player + d)
+		if i >= 0 and can_reach(player, player + d):
+			facing = d
+			return i
+	return -1
+
+func _do_attack() -> int:
+	if status != "playing":
+		return -1
+	var hit := _nearest_adjacent_enemy()
+	if hit < 0:
+		note("You strike at empty air.")
+		_emit({"type": "swing"})
+		return int(COSTS.attack)
+	var e: Dictionary = enemies[hit]
+	var crit: bool = crng.randi_range(1, CRIT_DENOM) == 1
+	var dmg: int = maxi(1, attack_power() - int(e["def"]) + crng.randi_range(-1, 1))
+	if crit:
+		dmg = int(ceil(dmg * 1.5))
+	if not claw.is_empty() and int(claw.dur) > 0:
+		claw.dur = int(claw.dur) - 1
+		if int(claw.dur) == 0:
+			note("Your %s breaks!" % ITEM_DEFS[claw.id].name)
+			_emit({"type": "break", "slot": "claw"})
+	_damage_enemy(e, dmg, crit, "player")
+	return int(COSTS.attack)
+
+func _damage_enemy(e: Dictionary, dmg: int, crit: bool, source: String) -> void:
+	e.hp = maxi(0, int(e.hp) - dmg)
+	if str(e.state) == "asleep" or str(e.state) == "wander":
+		e.state = "chase"
+	_emit({"type": "hit", "id": int(e.id), "cell": e.pos, "amount": dmg, "crit": crit, "source": source})
+	if int(e.hp) > 0:
+		if source == "player":
+			note("%s%d damage to %s." % ["Critical! " if crit else "", dmg, e.name])
+		return
+	_on_enemy_death(e)
+
+func _on_enemy_death(e: Dictionary) -> void:
+	e.atb = 0.0
+	e.state = "dead"
+	kills += 1
+	for i in range(telegraphs.size() - 1, -1, -1):
+		if int(telegraphs[i].owner) == int(e.id):
+			telegraphs.remove_at(i)
+	money += int(e.gil)
+	_emit({"type": "death", "id": int(e.id), "cell": e.pos, "boss": e.boss})
+	note("%s is defeated." % e.name)
+	_gain_xp(int(e.xp))
+	if e.boss:
+		for other in enemies:
+			if int(other.hp) > 0:
+				other.hp = 0
+				other.state = "dead"
+				_emit({"type": "death", "id": int(other.id), "cell": other.pos, "boss": false})
+		telegraphs.clear()
+		stairs = Vector2i(9, 2)
+		var reward := make_item(["claw_iron", "claw_mythril", "claw_ember"][dungeon_id - 1])
+		reward["plus"] = 1
+		ground[Vector2i(9, 4)] = reward
+		note("%s falls! The way out opens." % e.name)
+	elif not e.boss and crng.randf() < 0.12 and not ground.has(e.pos) and e.pos != stairs: ## ESTIMATE drop rate
+		ground[e.pos] = make_item("dew" if crng.randf() < 0.5 else "nut")
+
+func _gain_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_to_next(level):
+		xp -= xp_to_next(level)
+		level += 1
+		var old := max_hp
+		max_hp = _max_hp_for(level)
+		hp = mini(max_hp, hp + (max_hp - old) + 4)
+		_refresh_mog(false)
+		mog_hp = mini(mog_max_hp, mog_hp + 4)
+		note("Level up! Now level %d." % level)
+		_emit({"type": "levelup", "level": level})
+
+func _do_wait() -> int:
+	if status != "playing":
+		return -1
+	var found := 0
+	for d in STEP_DIRS:
+		var c: Vector2i = player + d
+		if traps.has(c) and not traps[c].seen:
+			traps[c].seen = true
+			found += 1
+	note("You search… a hidden trap!" if found > 0 else "You wait.")
+	return int(COSTS.wait)
+
+func _do_stairs() -> bool:
+	if status != "playing":
+		return false
+	if player != stairs:
+		note("There are no stairs here.")
+		return false
+	if is_boss_floor():
+		if boss_alive():
+			note("The way is sealed while the guardian lives.")
+			return false
+		var meta := dungeon_meta()
+		var first: bool = not boss_cleared.has(dungeon_id)
+		boss_cleared[dungeon_id] = true
+		var reward: int = int(meta.reward) if first else int(meta.reward) / 4
+		money += reward
+		var cleared_name: String = str(meta.name)
+		go_town()
+		if first and cleared_count() >= DUNGEONS.size():
+			status = "won"
+			note("All three guardians have fallen. Pip's Rest is safe.")
+			_emit({"type": "victory"})
+		else:
+			note("%s cleared! +%d gil." % [cleared_name, reward])
+		if autosave:
+			save_game()
+		return true
+	floor_number += 1
+	generate_floor()
+	note("Floor %d of %d." % [floor_number, max_floors])
+	_emit({"type": "stairs"})
+	if autosave:
+		save_game()
 	return true
 
-func _on_defeat() -> void:
-	# S3.5 ESTIMATE death penalty: lose inventory, half money, keep status lost for tests.
-	status = "lost"
-	inventory.clear()
-	bottles = 0
-	money = int(money / 2.0)
-	claw_durability = 0
-	note("Ejected from the dungeon. Inventory lost; half money remains. Press R to retry.")
+func _valid_index(arr: Array, i: int) -> bool:
+	return i >= 0 and i < arr.size()
 
-func advance_enemies(base_amount: float) -> void:
-	if not enemy_alive():
-		for i in range(enemies.size()):
-			enemies[i].atb = 0.0
-		return
-	for i in range(enemies.size()):
-		if int(enemies[i]["hp"]) <= 0:
-			enemies[i]["atb"] = 0.0
-			continue
-		var amount: float = base_amount * float(enemies[i]["speed"])
-		if enemies[i]["charges"] and chebyshev(enemies[i]["pos"], player) > 2:
-			enemies[i]["state"] = "charge"
-			enemies[i]["charge"] = float(enemies[i]["charge"]) + amount
-			if float(enemies[i]["charge"]) >= float(CHARGE_LIMIT) and hp > 0:
-				enemies[i]["charge"] = 0.0
-				enemies[i]["state"] = "attack"
-				enemy_actions += 1
-				var dmg := ENEMY_DAMAGE
-				if saddle_durability > 0:
-					saddle_durability = maxi(0, saddle_durability - 1)
-				else:
-					dmg += 1 ## ESTIMATE: broken saddle
-				hp = maxi(0, hp - dmg)
-				note("Charged blast hits for %d!" % dmg)
-			continue
-		enemies[i]["state"] = "chase"
-		enemies[i]["atb"] = float(enemies[i]["atb"]) + amount
-		while float(enemies[i]["atb"]) >= float(ATB_LIMIT) and hp > 0 and int(enemies[i]["hp"]) > 0:
-			enemies[i]["atb"] = float(enemies[i]["atb"]) - float(ATB_LIMIT)
-			enemy_actions += 1
-			if chebyshev(enemies[i]["pos"], player) <= 1:
-				enemies[i]["state"] = "attack"
-				var dmg2 := ENEMY_DAMAGE
-				if saddle_durability > 0:
-					saddle_durability = maxi(0, saddle_durability - 1)
-				hp = maxi(0, hp - dmg2)
-				note("Foe lashes out: %d damage." % dmg2)
-			else:
-				enemies[i]["state"] = "chase"
-				# Do not block the player cell — BFS must reach it to recover the first step.
-				var blocked: Array = [follower]
-				for j in range(enemies.size()):
-					if j != i and int(enemies[j]["hp"]) > 0:
-						blocked.append(enemies[j]["pos"])
-				var nxt := next_enemy_step_from(enemies[i]["pos"], blocked)
-				if nxt != enemies[i]["pos"]:
-					enemies[i]["pos"] = nxt
-	_push_legacy()
-
-func advance_enemy(amount: int) -> void:
-	# Legacy name used by older call sites.
-	advance_enemies(float(amount))
-
-func next_enemy_step() -> Vector2i:
-	_pull_legacy()
-	var e := primary_enemy()
-	if e.is_empty():
-		return enemy
-	return next_enemy_step_from(e.pos, [follower])
-
-func next_enemy_step_from(start: Vector2i, blocked: Array) -> Vector2i:
-	var queue: Array[Vector2i] = [start]
-	var parents: Dictionary = {start: start}
-	var i = 0
-	while i < queue.size():
-		var current = queue[i]
-		i += 1
-		if current == player:
-			var step = current
-			while parents[step] != start:
-				step = parents[step]
-			return step
-		for d in STEP_DIRS:
-			var next: Vector2i = current + d
-			if is_wall(next) or next in blocked or parents.has(next):
-				continue
-			# Soft-block other living enemies.
-			var other := false
+func _do_use(i: int) -> int:
+	if not _valid_index(inventory, i):
+		return -1
+	var it: Dictionary = inventory[i]
+	var cat := item_cat(it)
+	if cat == "claw" or cat == "saddle":
+		return _do_equip(i)
+	if status == "town" and cat != "food":
+		note("No need for that in town.")
+		return -1
+	match str(it.id):
+		"dew":
+			if hp >= max_hp and poison <= 0:
+				note("You are already healthy.")
+				return -1
+			var heal: int = maxi(12, int(max_hp * 0.4)) ## ESTIMATE
+			hp = mini(max_hp, hp + heal)
+			poison = 0
+			note("Dew restores %d HP." % heal)
+			_emit({"type": "heal", "amount": heal})
+		"nut":
+			if energy >= MAX_ENERGY:
+				note("You are not hungry.")
+				return -1
+			energy = mini(MAX_ENERGY, energy + 40) ## ESTIMATE
+			note("Crunch. Energy restored.")
+			_emit({"type": "eat"})
+		"book_spark":
+			identified[it.id] = true
+			var dmg: int = 8 + level * 2 ## ESTIMATE
+			var hits := 0
+			for e in enemies.duplicate():
+				if int(e.hp) > 0 and chebyshev(e.pos, player) <= 3:
+					_damage_enemy(e, dmg, false, "book")
+					hits += 1
+			note("Spark Book! %d foe(s) scorched." % hits)
+			_emit({"type": "book", "kind": "spark"})
+		"book_chill":
+			identified[it.id] = true
+			var slowed := 0
 			for e in enemies:
-				if int(e.hp) > 0 and e.pos == next and e.pos != start:
-					other = true
-					break
-			if other:
-				continue
-			parents[next] = current
-			queue.append(next)
-	return start
+				if int(e.hp) > 0 and chebyshev(e.pos, player) <= 4:
+					e.slow = 8 ## ESTIMATE enemy actions
+					e.atb = 0.0
+					if str(e.state) == "asleep":
+						e.state = "chase"
+					slowed += 1
+			note("Chill Book! %d foe(s) slowed." % slowed)
+			_emit({"type": "book", "kind": "chill"})
+		"feather_escape":
+			inventory.remove_at(i)
+			go_town()
+			note("The feather carries you home to Pip's Rest.")
+			_emit({"type": "escape"})
+			return 0
+		_:
+			return -1
+	inventory.remove_at(i)
+	return int(COSTS.item)
 
-func snapshot() -> Dictionary:
-	_push_legacy()
+func _do_equip(i: int) -> int:
+	if not _valid_index(inventory, i):
+		return -1
+	var it: Dictionary = inventory[i]
+	var cat := item_cat(it)
+	if cat != "claw" and cat != "saddle":
+		note("That cannot be equipped.")
+		return -1
+	it["known"] = true
+	var old: Dictionary = claw if cat == "claw" else saddle
+	inventory.remove_at(i)
+	if not old.is_empty():
+		inventory.insert(i, old)
+	if cat == "claw":
+		claw = it
+	else:
+		saddle = it
+	note("Equipped %s." % item_name(it))
+	_emit({"type": "equip"})
+	return int(COSTS.equip)
+
+func _do_drop(i: int) -> int:
+	if not _valid_index(inventory, i):
+		return -1
+	if status != "playing":
+		note("Use the chest to put things away in town.")
+		return -1
+	if ground.has(player) or player == stairs:
+		note("No room to drop that here.")
+		return -1
+	var it: Dictionary = inventory[i]
+	inventory.remove_at(i)
+	ground[player] = it
+	note("Dropped %s." % item_name(it))
+	return int(COSTS.equip)
+
+## Forge: arg = [index_a, index_b] of two bag items in the same slot family,
+## or ["claw"|"saddle", index] to fuse a bag item into the equipped one.
+## ESTIMATE recipe: keep the stronger base, plus = a + b + 1, durability refilled.
+func _do_forge(arg: Variant) -> int:
+	if not adjacent_object("stove"):
+		note("You need a stove to forge.")
+		return -1
+	if not (arg is Array) or arg.size() != 2:
+		return -1
+	var a: Dictionary
+	var b: Dictionary
+	var into_slot := ""
+	if arg[0] is String:
+		into_slot = str(arg[0])
+		a = claw if into_slot == "claw" else saddle
+		if not _valid_index(inventory, int(arg[1])) or a.is_empty():
+			return -1
+		b = inventory[int(arg[1])]
+	else:
+		if int(arg[0]) == int(arg[1]) or not _valid_index(inventory, int(arg[0])) or not _valid_index(inventory, int(arg[1])):
+			return -1
+		a = inventory[int(arg[0])]
+		b = inventory[int(arg[1])]
+	var cat := item_cat(a)
+	if (cat != "claw" and cat != "saddle") or item_cat(b) != cat:
+		note("Forge two claws together, or two saddles.")
+		return -1
+	var base_id: String = str(a.id) if int(ITEM_DEFS[a.id].power) >= int(ITEM_DEFS[b.id].power) else str(b.id)
+	var result := make_item(base_id)
+	result["plus"] = mini(9, int(a.plus) + int(b.plus) + 1)
+	if into_slot.is_empty():
+		var hi: int = maxi(int(arg[0]), int(arg[1]))
+		var lo: int = mini(int(arg[0]), int(arg[1]))
+		inventory.remove_at(hi)
+		inventory[lo] = result
+	else:
+		inventory.remove_at(int(arg[1]))
+		if into_slot == "claw":
+			claw = result
+		else:
+			saddle = result
+	note("Forged %s." % item_name(result))
+	_emit({"type": "forge"})
+	return int(COSTS.forge)
+
+func _do_identify(i: int) -> bool:
+	if not adjacent_object("stove") or not _valid_index(inventory, i):
+		return false
+	var it: Dictionary = inventory[i]
+	if item_cat(it) == "book":
+		identified[it.id] = true
+	elif it.has("known"):
+		it["known"] = true
+	note("Identified: %s." % item_name(it))
+	return true
+
+func _do_store(i: int) -> bool:
+	if status != "town" or not adjacent_object("chest") or not _valid_index(inventory, i):
+		return false
+	if storage.size() >= STORAGE_CAP:
+		note("The chest is full.")
+		return false
+	var it: Dictionary = inventory[i]
+	inventory.remove_at(i)
+	storage.append(it)
+	note("Stored %s." % item_name(it))
+	return true
+
+func _do_take(i: int) -> bool:
+	if status != "town" or not adjacent_object("chest") or not _valid_index(storage, i):
+		return false
+	if inventory.size() >= INV_CAP:
+		note("Your bag is full.")
+		return false
+	var it: Dictionary = storage[i]
+	storage.remove_at(i)
+	inventory.append(it)
+	note("Took %s." % item_name(it))
+	return true
+
+func _do_buy(id: String) -> bool:
+	if status != "town" or not adjacent_object("shop") or not shop_stock().has(id):
+		return false
+	var price: int = int(ITEM_DEFS[id].price)
+	if money < price:
+		note("Not enough gil.")
+		return false
+	if inventory.size() >= INV_CAP:
+		note("Your bag is full.")
+		return false
+	money -= price
+	var it := make_item(id)
+	if item_cat(it) == "book":
+		identified[id] = true
+	inventory.append(it)
+	note("Bought %s." % item_name(it))
+	return true
+
+func _do_sell(i: int) -> bool:
+	if status != "town" or not adjacent_object("shop") or not _valid_index(inventory, i):
+		return false
+	var it: Dictionary = inventory[i]
+	var price := sell_price(it)
+	inventory.remove_at(i)
+	money += price
+	note("Sold for %d gil." % price)
+	return true
+
+func _do_repair(slot: String) -> bool:
+	if status != "town" or not adjacent_object("shop") or (slot != "claw" and slot != "saddle"):
+		return false
+	var cost := repair_cost(slot)
+	if cost <= 0:
+		note("Nothing to repair.")
+		return false
+	if money < cost:
+		note("Repair costs %d gil." % cost)
+		return false
+	money -= cost
+	if slot == "claw":
+		claw.dur = int(ITEM_DEFS[claw.id].dur)
+	else:
+		saddle.dur = int(ITEM_DEFS[saddle.id].dur)
+	note("Repaired for %d gil." % cost)
+	return true
+
+func _do_rest() -> bool:
+	if status != "town" or not adjacent_object("bed"):
+		return false
+	hp = max_hp
+	energy = MAX_ENERGY
+	poison = 0
+	_refresh_mog(true)
+	var ok := save_game()
+	note("Rested and saved." if ok else "Rested. (Save failed: %s)" % last_save_error)
+	_emit({"type": "rest"})
+	return true
+
+# ---------------------------------------------------------------- partner
+func _place_follower() -> void:
+	follower = player
+	for d in STEP_DIRS:
+		var c: Vector2i = player + d
+		if can_step(player, d) and enemy_at(c) < 0:
+			follower = c
+			return
+
+func _mog_follow() -> void:
+	if not mog_active() or chebyshev(follower, player) <= 1:
+		return
+	var nx := _step_by_field(follower, flow_now(), -2)
+	if nx != player:
+		follower = nx
+
+func flow_now() -> Dictionary:
+	_flow_valid = false
+	return flow()
+
+func _mog_turn() -> void:
+	if not mog_active():
+		return
+	# Attack an adjacent foe (prefer the one the player is facing).
+	var target := -1
+	var front := enemy_at(player + facing)
+	if front >= 0 and can_reach(follower, enemies[front].pos):
+		target = front
+	else:
+		for d in STEP_DIRS:
+			var i := enemy_at(follower + d)
+			if i >= 0 and can_reach(follower, follower + d):
+				target = i
+				break
+	if target >= 0:
+		var e: Dictionary = enemies[target]
+		var dmg: int = maxi(1, mog_attack() - int(e["def"]) + crng.randi_range(-1, 1))
+		_emit({"type": "mog_attack", "cell": e.pos})
+		_damage_enemy(e, dmg, false, "mog")
+		return
+	if chebyshev(follower, player) > 1:
+		var nx := _step_by_field(follower, flow(), -2)
+		if nx != player:
+			follower = nx
+
+func _hurt_mog(amount: int) -> void:
+	mog_hp = maxi(0, mog_hp - amount)
+	_emit({"type": "hurt", "target": "mog", "amount": amount, "source": "enemy"})
+	if mog_hp <= 0:
+		note("Mog faints! He will recover on the next floor.")
+		_emit({"type": "mog_down"})
+
+# ---------------------------------------------------------------- enemies
+func advance_enemies(base_amount: float) -> void:
+	for e in enemies.duplicate():
+		if hp <= 0:
+			return
+		if int(e.hp) <= 0 or str(e.state) == "asleep":
+			continue
+		if str(e.state) == "wander" and (room_of(e.pos) == room_of(player) and room_of(player) >= 0 or chebyshev(e.pos, player) <= 3):
+			e.state = "chase"
+		var speed: float = float(e.speed)
+		if int(e.slow) > 0:
+			speed *= 0.5
+		if e.boss and int(e.phase) >= 9:
+			speed *= 1.3 ## enrage
+		e.atb = float(e.atb) + base_amount * speed
+		while float(e.atb) >= float(ATB_LIMIT) and hp > 0 and int(e.hp) > 0:
+			e.atb = float(e.atb) - float(ATB_LIMIT)
+			enemy_actions += 1
+			if int(e.slow) > 0:
+				e.slow = int(e.slow) - 1
+			if int(e.cooldown) > 0:
+				e.cooldown = int(e.cooldown) - 1
+			_enemy_act(e)
+
+func _owner_telegraph(e: Dictionary) -> int:
+	for i in range(telegraphs.size()):
+		if int(telegraphs[i].owner) == int(e.id):
+			return i
+	return -1
+
+func _telegraph(e: Dictionary, cells: Array, timer: int, dmg: int, kind: String) -> void:
+	telegraphs.append({"owner": int(e.id), "cells": cells, "timer": timer, "dmg": dmg, "kind": kind})
+	_emit({"type": "telegraph", "id": int(e.id), "kind": kind})
+
+func _resolve_telegraph(e: Dictionary, t: Dictionary) -> void:
+	var kind := str(t.kind)
+	_emit({"type": "blast", "cells": t.cells, "kind": kind})
+	var cells: Array = t.cells
+	if kind == "rush":
+		# Move to the last free cell of the line.
+		for i in range(cells.size() - 1, -1, -1):
+			if not _occupied(cells[i], int(e.id)):
+				e.pos = cells[i]
+				break
+	if player in cells:
+		_strike_player(e, int(t.dmg), true)
+		if kind == "breath":
+			poison = maxi(poison, 8)
+			note("Bad breath! You are poisoned.")
+	if mog_active() and follower in cells:
+		_hurt_mog(maxi(1, int(t.dmg) / 2))
+	if kind == "explode":
+		for other in enemies.duplicate():
+			if int(other.hp) > 0 and int(other.id) != int(e.id) and other.pos in cells:
+				_damage_enemy(other, int(t.dmg), false, "blast")
+		e.hp = 0
+		e.state = "dead"
+		_emit({"type": "death", "id": int(e.id), "cell": e.pos, "boss": false})
+
+func _strike_player(e: Dictionary, raw: int, unavoidable: bool = false) -> void:
+	if not unavoidable and crng.randi_range(1, ENEMY_MISS_DENOM) == 1:
+		note("%s misses." % e.name)
+		_emit({"type": "miss", "id": int(e.id)})
+		return
+	var dmg: int = maxi(1, raw - defense_power() + crng.randi_range(-1, 1))
+	if not saddle.is_empty() and int(saddle.dur) > 0:
+		saddle.dur = int(saddle.dur) - 1
+		if int(saddle.dur) == 0:
+			note("Your %s breaks!" % ITEM_DEFS[saddle.id].name)
+			_emit({"type": "break", "slot": "saddle"})
+	_hurt_player(dmg, "enemy")
+	_emit({"type": "enemy_attack", "id": int(e.id)})
+	note("%s hits you for %d." % [e.name, dmg])
+
+func _enemy_act(e: Dictionary) -> void:
+	var ti := _owner_telegraph(e)
+	if ti >= 0:
+		var t: Dictionary = telegraphs[ti]
+		t.timer = int(t.timer) - 1
+		if int(t.timer) <= 0:
+			telegraphs.remove_at(ti)
+			_resolve_telegraph(e, t)
+		return ## winding up: no other action
+	if str(e.state) == "wander":
+		_enemy_wander(e)
+		return
+	var d: int = chebyshev(e.pos, player)
+	var adjacent: bool = d == 1 and can_reach(e.pos, player)
+	match str(e.kind):
+		"skeleton":
+			var dir := _aligned_dir(e.pos, player)
+			if not adjacent and dir != Vector2i.ZERO and d <= 4 and int(e.cooldown) <= 0:
+				var line := _line_cells(e.pos, dir, 4)
+				if player in line:
+					e.cooldown = 3
+					_telegraph(e, line, 1, int(e.atk) + 1, "line")
+					return
+		"bomb":
+			if int(e.hp) * 2 <= int(e.max_hp):
+				_telegraph(e, _area(e.pos, 1), 2, int(e.atk) * 3, "explode")
+				note("The Bomb swells — get clear!")
+				return
+		"malboro":
+			if d <= 2 and int(e.cooldown) <= 0:
+				e.cooldown = 5
+				_telegraph(e, _area(e.pos, 2), 1, int(e.atk), "breath")
+				return
+		"warden":
+			if int(e.phase) == 0 and int(e.hp) * 2 <= int(e.max_hp):
+				e.phase = 1
+				_summon(e, "goblin", 2)
+				note("The Warden howls for help!")
+				return
+			if adjacent and int(e.cooldown) <= 0:
+				e.cooldown = 3
+				_telegraph(e, _area(e.pos, 1), 1, int(e.atk) * 2, "whirl")
+				note("The Warden winds up a whirling cleave!")
+				return
+		"sentinel":
+			if int(e.phase) == 0 and int(e.hp) * 3 <= int(e.max_hp) * 2:
+				e.phase = 1
+				_summon(e, "bomb", 1)
+				return
+			if int(e.phase) == 1 and int(e.hp) * 3 <= int(e.max_hp):
+				e.phase = 2
+				_summon(e, "bomb", 2)
+				return
+			var sdir := _aligned_dir(e.pos, player)
+			if sdir != Vector2i.ZERO and int(e.cooldown) <= 0 and d >= 2:
+				var lance := _line_cells(e.pos, sdir, 10)
+				if player in lance:
+					e.cooldown = 2
+					_telegraph(e, lance, 1, int(e.atk) * 2, "line")
+					note("The Sentinel levels a crystal lance!")
+					return
+		"behemoth":
+			if int(e.phase) < 9 and int(e.hp) * 10 <= int(e.max_hp) * 3:
+				e.phase = 9
+				note("The Behemoth is enraged!")
+			if int(e.cooldown) <= 0:
+				var bdir := _aligned_dir(e.pos, player)
+				if bdir != Vector2i.ZERO and d >= 2 and d <= 6:
+					var path := _line_cells(e.pos, bdir, d)
+					if player in path:
+						e.cooldown = 3
+						_telegraph(e, path, 1, int(e.atk) * 2, "rush")
+						note("The Behemoth lowers its horns!")
+						return
+				e.cooldown = 4
+				_telegraph(e, _area(player, 1), 2, int(e.atk) * 2 + 2, "meteor")
+				note("The air burns — meteor incoming!")
+				return
+	if adjacent:
+		e.facing = player - e.pos
+		_strike_player(e, int(e.atk))
+		return
+	if mog_active() and chebyshev(e.pos, follower) == 1 and can_reach(e.pos, follower) and d > 2:
+		_emit({"type": "enemy_attack", "id": int(e.id)})
+		_hurt_mog(maxi(1, int(e.atk) - 1 + crng.randi_range(-1, 1)))
+		return
+	var nx := _step_by_field(e.pos, flow(), int(e.id))
+	if nx != e.pos:
+		e.facing = nx - e.pos
+		e.pos = nx
+
+func _enemy_wander(e: Dictionary) -> void:
+	if rooms.is_empty():
+		return
+	if e.goal == NO_CELL or e.pos == e.goal or crng.randf() < 0.05:
+		e.goal = rooms[crng.randi_range(0, rooms.size() - 1)].get_center()
+	var best: Vector2i = e.pos
+	var best_d: int = chebyshev(e.pos, e.goal)
+	for d in STEP_DIRS:
+		var nx: Vector2i = e.pos + d
+		if can_step(e.pos, d) and not _occupied(nx, int(e.id)) and chebyshev(nx, e.goal) < best_d:
+			best_d = chebyshev(nx, e.goal)
+			best = nx
+	if best == e.pos:
+		e.goal = NO_CELL
+	else:
+		e.facing = best - e.pos
+		e.pos = best
+
+func _area(center: Vector2i, radius: int) -> Array:
+	var out: Array = []
+	for y in range(center.y - radius, center.y + radius + 1):
+		for x in range(center.x - radius, center.x + radius + 1):
+			var c := Vector2i(x, y)
+			if not is_wall(c):
+				out.append(c)
+	return out
+
+func _summon(e: Dictionary, kind: String, count: int) -> void:
+	var made := 0
+	for radius in [1, 2]:
+		for c in _area(e.pos, radius):
+			if made >= count:
+				return
+			if not is_blocked(c) and not _occupied(c):
+				var s := _spawn(kind, c, false)
+				s.state = "chase"
+				s.xp = 0
+				s.gil = 0
+				made += 1
+				_emit({"type": "summon", "cell": c})
+
+## Runtime placement uses the combat RNG so it survives save/load.
+func _runtime_free_cell(avoid_room: int) -> Vector2i:
+	for attempt in range(12):
+		var r: int = crng.randi_range(0, rooms.size() - 1)
+		if r == avoid_room:
+			continue
+		var rect: Rect2i = rooms[r]
+		var c := Vector2i(crng.randi_range(rect.position.x, rect.end.x - 1), crng.randi_range(rect.position.y, rect.end.y - 1))
+		if is_blocked(c) or _occupied(c) or c == stairs or traps.has(c):
+			continue
+		return c
+	return NO_CELL
+
+func _spawn_reinforcement() -> void:
+	if alive_enemy_count() >= 10 or rooms.size() < 2:
+		return
+	var pool: Array = dungeon_meta().pool
+	var c := _runtime_free_cell(room_of(player))
+	if c != NO_CELL:
+		_spawn(str(pool[crng.randi_range(0, pool.size() - 1)]), c, false)
+
+# ---------------------------------------------------------------- fog / results
+func _reveal_around_player() -> void:
+	if status != "playing":
+		return
+	var r := room_of(player)
+	if r >= 0:
+		var rect: Rect2i = rooms[r].grow(1)
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				seen[Vector2i(x, y)] = true
+	for y in range(player.y - 2, player.y + 3):
+		for x in range(player.x - 2, player.x + 3):
+			if in_bounds(Vector2i(x, y)):
+				seen[Vector2i(x, y)] = true
+
+func _on_defeat() -> void:
+	# ESTIMATE penalty: the bag and half the gil are lost; equipped gear, level and
+	# cleared dungeons are kept.
+	status = "defeated"
+	deaths += 1
+	inventory.clear()
+	money = money / 2
+	telegraphs.clear()
+	note("You collapse… Mog drags you home. The bag and half your gil are lost.")
+	_emit({"type": "defeat"})
+
+func _continue_after_result() -> bool:
+	if status == "defeated":
+		hp = max_hp
+		energy = MAX_ENERGY
+		poison = 0
+		_refresh_mog(true)
+		go_town()
+		note("You wake in Pip's Rest. Equipped gear and experience remain.")
+		return true
+	if status == "won":
+		status = "town"
+		note("Pip's Rest is at peace. The dungeons remain open.")
+		if autosave:
+			save_game()
+		return true
+	return false
+
+# ---------------------------------------------------------------- persistence
+static func _cell_key(c: Vector2i) -> String:
+	return "%d,%d" % [c.x, c.y]
+
+static func _key_cell(k: String) -> Vector2i:
+	var parts := k.split(",")
+	return Vector2i(int(parts[0]), int(parts[1]))
+
+static func _norm_item(raw: Variant) -> Dictionary:
+	if typeof(raw) != TYPE_DICTIONARY or not raw.has("id"):
+		return {}
+	var id := str(raw.id)
+	if id == "gil":
+		return {"id": "gil", "amount": int(raw.get("amount", 0))}
+	if not ITEM_DEFS.has(id):
+		return {}
+	var it := {"id": id}
+	var cat := str(ITEM_DEFS[id].cat)
+	if cat == "claw" or cat == "saddle":
+		it["plus"] = clampi(int(raw.get("plus", 0)), 0, 9)
+		it["dur"] = clampi(int(raw.get("dur", ITEM_DEFS[id].dur)), 0, int(ITEM_DEFS[id].dur))
+		it["known"] = bool(raw.get("known", true))
+	return it
+
+static func _norm_items(raw: Variant, cap: int) -> Array:
+	var out: Array = []
+	if typeof(raw) == TYPE_ARRAY:
+		for r in raw:
+			var it := _norm_item(r)
+			if not it.is_empty() and out.size() < cap:
+				out.append(it)
+	return out
+
+func to_save_data() -> Dictionary:
 	var enemy_list: Array = []
 	for e in enemies:
-		enemy_list.append({
-			"pos": [e.pos.x, e.pos.y],
-			"hp": int(e.hp),
-			"atb": int(e.atb),
-			"speed": e.speed,
-			"state": e.state,
-			"kind": e.kind,
-			"charge": int(e.charge),
-		})
+		if int(e.hp) <= 0:
+			continue
+		var copy: Dictionary = e.duplicate()
+		copy.pos = [e.pos.x, e.pos.y]
+		copy.goal = [e.goal.x, e.goal.y]
+		copy.facing = [e.facing.x, e.facing.y]
+		enemy_list.append(copy)
+	var ground_out := {}
+	for c in ground:
+		ground_out[_cell_key(c)] = ground[c]
+	var traps_out := {}
+	for c in traps:
+		traps_out[_cell_key(c)] = traps[c]
+	var seen_out: Array = []
+	for c in seen:
+		seen_out.append(_cell_key(c))
+	var tele_out: Array = []
+	for t in telegraphs:
+		var cells: Array = []
+		for c in t.cells:
+			cells.append([c.x, c.y])
+		tele_out.append({"owner": t.owner, "cells": cells, "timer": t.timer, "dmg": t.dmg, "kind": t.kind})
+	var cleared: Array = []
+	for k in boss_cleared:
+		cleared.append(int(k))
+	cleared.sort()
+	var objects_out := {}
+	for c in objects:
+		objects_out[_cell_key(c)] = objects[c]
 	return {
-		"seed": run_seed, "floor": floor_number, "max_floors": max_floors,
-		"hp": hp, "energy": energy, "bottles": bottles,
-		"player": [player.x, player.y], "follower": [follower.x, follower.y],
-		"enemy": [enemy.x, enemy.y], "enemy_hp": enemy_hp, "atb": enemy_atb,
-		"enemy_actions": enemy_actions, "turns": turns, "status": status,
-		"enemies": enemy_list, "partner": partner_id,
-		"claw": claw_durability, "saddle": saddle_durability,
-		"money": money, "inventory": inventory.duplicate(),
-		"theme": theme_id(), "xp": xp, "level": level,
-		"nut": [nut.x, nut.y],
+		"seed": run_seed, "status": status, "dungeon_id": dungeon_id, "floor": floor_number,
+		"deaths": deaths, "kills": kills, "total_turns": total_turns, "turns": turns,
+		"hp": hp, "max_hp": max_hp, "level": level, "xp": xp, "energy": energy, "money": money, "poison": poison,
+		"claw": claw, "saddle": saddle, "inventory": inventory, "storage": storage,
+		"identified": identified.keys(), "boss_cleared": cleared,
+		"mog_hp": mog_hp, "player": [player.x, player.y], "follower": [follower.x, follower.y],
+		"facing": [facing.x, facing.y], "stairs": [stairs.x, stairs.y],
+		"enemies": enemy_list, "next_enemy_id": next_enemy_id, "ground": ground_out, "traps": traps_out,
+		"objects": objects_out, "seen": seen_out, "telegraphs": tele_out,
+		"house_room": house_room, "house_triggered": house_triggered,
+		"crng_state": str(crng.state), "wall_hash": wall_hash(), "enemy_actions": enemy_actions,
 	}
 
+func wall_hash() -> int:
+	var keys: Array = walls.keys()
+	keys.sort()
+	return hash(keys)
+
+func save_game(path: String = "") -> bool:
+	var target: String = save_path if path.is_empty() else path
+	last_save_error = ""
+	var body := JSON.stringify(to_save_data())
+	var header := JSON.stringify({"format": SAVE_FORMAT, "version": SAVE_VERSION, "sha256": body.sha256_text()})
+	# Keep the previous good save as a backup, then write.
+	if FileAccess.file_exists(target):
+		var old := FileAccess.get_file_as_string(target)
+		var bak := FileAccess.open(target + ".bak", FileAccess.WRITE)
+		if bak != null:
+			bak.store_string(old)
+			bak.close()
+	var f := FileAccess.open(target, FileAccess.WRITE)
+	if f == null:
+		last_save_error = "cannot open save file"
+		return false
+	f.store_string(header + "\n" + body)
+	f.close()
+	return true
+
+static func has_save(path: String = SAVE_PATH) -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(LEGACY_SAVE_PATH)
+
+## Quiet JSON parse: bad input returns null without logging an engine error.
+static func _parse_json(text: String) -> Variant:
+	var parser := JSON.new()
+	if parser.parse(text) != OK:
+		return null
+	return parser.data
+
+## Returns {ok, data, error}. Never mutates state.
+static func read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "error": "missing"}
+	var text := FileAccess.get_file_as_string(path)
+	var nl := text.find("\n")
+	if nl > 0:
+		var header = _parse_json(text.substr(0, nl))
+		if typeof(header) == TYPE_DICTIONARY and str(header.get("format", "")) == SAVE_FORMAT:
+			var body := text.substr(nl + 1)
+			if int(header.get("version", 0)) > SAVE_VERSION:
+				return {"ok": false, "error": "newer version"}
+			if body.sha256_text() != str(header.get("sha256", "")):
+				return {"ok": false, "error": "checksum mismatch"}
+			var data = _parse_json(body)
+			if typeof(data) != TYPE_DICTIONARY:
+				return {"ok": false, "error": "unreadable body"}
+			return {"ok": true, "data": data, "version": int(header.version)}
+	# Legacy v1: a single pretty-printed JSON object with "version": 1.
+	var legacy = _parse_json(text)
+	if typeof(legacy) == TYPE_DICTIONARY and int(legacy.get("version", 0)) == 1:
+		return {"ok": true, "data": legacy, "version": 1}
+	return {"ok": false, "error": "corrupt"}
+
+func load_game(path: String = "") -> bool:
+	var target: String = save_path if path.is_empty() else path
+	var res := read_save(target)
+	if not res.ok:
+		var first_error: String = str(res.error)
+		res = read_save(target + ".bak")
+		if res.ok:
+			note("Save was damaged (%s); restored the backup." % first_error)
+		elif target == SAVE_PATH:
+			res = read_save(LEGACY_SAVE_PATH)
+	if not res.ok:
+		last_save_error = str(res.error)
+		note("No usable save (%s)." % res.error)
+		return false
+	if int(res.version) == 1:
+		_apply_v1(res.data)
+	else:
+		if not _apply_v2(res.data):
+			last_save_error = "invalid contents"
+			note("Save contents invalid; starting from town.")
+			return false
+	events.clear()
+	_emit({"type": "floor"})
+	return true
+
+static func _vec(raw: Variant, fallback: Vector2i) -> Vector2i:
+	if typeof(raw) == TYPE_ARRAY and raw.size() == 2:
+		return Vector2i(int(raw[0]), int(raw[1]))
+	return fallback
+
+func _apply_common(d: Dictionary) -> void:
+	run_seed = int(d.get("seed", 42))
+	deaths = int(d.get("deaths", 0))
+	kills = int(d.get("kills", 0))
+	total_turns = int(d.get("total_turns", 0))
+	level = clampi(int(d.get("level", 1)), 1, 99)
+	xp = maxi(0, int(d.get("xp", 0)))
+	max_hp = _max_hp_for(level)
+	hp = clampi(int(d.get("hp", max_hp)), 1, max_hp)
+	energy = clampi(int(d.get("energy", MAX_ENERGY)), 0, MAX_ENERGY)
+	money = maxi(0, int(d.get("money", 0)))
+	boss_cleared = {}
+	var bc = d.get("boss_cleared", [])
+	if typeof(bc) == TYPE_ARRAY:
+		for k in bc:
+			boss_cleared[int(k)] = true
+	elif typeof(bc) == TYPE_DICTIONARY: ## v1 stored {"1": true}
+		for k in bc:
+			if bc[k]:
+				boss_cleared[int(str(k))] = true
+	_refresh_mog(true)
+
+func _apply_v1(d: Dictionary) -> void:
+	# Migration: v1 had string items and bare durability counters. Dungeon
+	# progress in a v1 save cannot be rebuilt, so the player resumes in town.
+	crng.seed = hash([int(d.get("seed", 42)), "combat"])
+	_apply_common(d)
+	hp = max_hp
+	claw = make_item("claw_wood")
+	claw.dur = clampi(int(d.get("claw", 20)) * 30 / 20, 0, 30)
+	saddle = make_item("saddle_leather")
+	saddle.dur = clampi(int(d.get("saddle", 20)) * 30 / 20, 0, 30)
+	identified = {}
+	inventory = _migrate_v1_items(d.get("inventory", []), INV_CAP)
+	storage = _migrate_v1_items(d.get("storage", []), STORAGE_CAP)
+	go_town()
+	note("Old save converted. Welcome back to Pip's Rest.")
+
+func _migrate_v1_items(raw: Variant, cap: int) -> Array:
+	var out: Array = []
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for r in raw:
+		var id := str(r)
+		if id == "claw_mat":
+			money += 20
+		elif id == "???":
+			if out.size() < cap:
+				out.append(make_item("book_spark"))
+		elif ITEM_DEFS.has(id) and out.size() < cap:
+			out.append(make_item(id))
+	return out
+
+func _apply_v2(d: Dictionary) -> bool:
+	_apply_common(d)
+	crng.seed = hash([run_seed, "combat"])
+	if d.has("crng_state"):
+		crng.state = int(str(d.crng_state))
+	poison = maxi(0, int(d.get("poison", 0)))
+	claw = _norm_item(d.get("claw", {}))
+	saddle = _norm_item(d.get("saddle", {}))
+	inventory = _norm_items(d.get("inventory", []), INV_CAP)
+	storage = _norm_items(d.get("storage", []), STORAGE_CAP)
+	identified = {}
+	for k in d.get("identified", []):
+		identified[str(k)] = true
+	var saved_status := str(d.get("status", "town"))
+	var did := int(d.get("dungeon_id", 0))
+	if saved_status != "playing" or dungeon_meta(did).is_empty():
+		go_town()
+		if saved_status == "won":
+			status = "won"
+		mog_hp = clampi(int(d.get("mog_hp", mog_max_hp)), 0, mog_max_hp)
+		return true
+	# Rebuild the floor deterministically from the seed, then restore its contents.
+	dungeon_id = did
+	max_floors = int(dungeon_meta().floors)
+	floor_number = clampi(int(d.get("floor", 1)), 1, max_floors)
+	status = "playing"
+	generate_floor()
+	if int(d.get("wall_hash", 0)) != wall_hash():
+		# Layout rules changed since this save: keep the character, restart the floor.
+		note("The dungeon has shifted; this floor was rebuilt.")
+		return true
+	turns = int(d.get("turns", 0))
+	enemy_actions = int(d.get("enemy_actions", 0))
+	player = _vec(d.get("player"), player)
+	follower = _vec(d.get("follower"), follower)
+	facing = _vec(d.get("facing"), Vector2i.DOWN)
+	stairs = _vec(d.get("stairs"), stairs)
+	if is_blocked(player):
+		generate_floor()
+		return true
+	mog_hp = clampi(int(d.get("mog_hp", mog_max_hp)), 0, mog_max_hp)
+	next_enemy_id = int(d.get("next_enemy_id", 1))
+	house_room = int(d.get("house_room", -1))
+	house_triggered = bool(d.get("house_triggered", false))
+	enemies.clear()
+	for raw in d.get("enemies", []):
+		if typeof(raw) != TYPE_DICTIONARY or not ENEMY_DEFS.has(str(raw.get("kind", ""))):
+			continue
+		var e: Dictionary = raw.duplicate()
+		for key in ["id", "hp", "max_hp", "atk", "def", "xp", "gil", "slow", "cooldown", "phase"]:
+			e[key] = int(e.get(key, 0))
+		e.pos = _vec(raw.get("pos"), NO_CELL)
+		e.goal = _vec(raw.get("goal"), NO_CELL)
+		e.facing = _vec(raw.get("facing"), Vector2i.DOWN)
+		e.atb = float(e.get("atb", 0.0))
+		e.speed = float(e.get("speed", 1.0))
+		e.boss = bool(e.get("boss", false))
+		if not is_blocked(e.pos):
+			enemies.append(e)
+	ground.clear()
+	var g = d.get("ground", {})
+	for k in g:
+		var it := _norm_item(g[k])
+		if not it.is_empty():
+			ground[_key_cell(str(k))] = it
+	traps.clear()
+	var tr = d.get("traps", {})
+	for k in tr:
+		traps[_key_cell(str(k))] = {"kind": str(tr[k].get("kind", "spike")), "seen": bool(tr[k].get("seen", false))}
+	objects.clear()
+	var ob = d.get("objects", {})
+	for k in ob:
+		objects[_key_cell(str(k))] = str(ob[k])
+	seen.clear()
+	for k in d.get("seen", []):
+		seen[_key_cell(str(k))] = true
+	telegraphs.clear()
+	for t in d.get("telegraphs", []):
+		var cells: Array = []
+		for c in t.get("cells", []):
+			cells.append(_vec(c, NO_CELL))
+		telegraphs.append({"owner": int(t.get("owner", -1)), "cells": cells, "timer": int(t.get("timer", 1)), "dmg": int(t.get("dmg", 1)), "kind": str(t.get("kind", "line"))})
+	_flow_valid = false
+	return true
+
+# ---------------------------------------------------------------- reporting
+func snapshot() -> Dictionary:
+	var d := to_save_data()
+	d["message"] = message
+	return d
+
 func hud_text() -> String:
-	_push_legacy()
-	var charge_mark := ""
-	var e := primary_enemy()
-	if not e.is_empty() and str(e.state) == "charge":
-		charge_mark = "*"
-	return "FLOOR %d / %d   HP %d / %d   ENERGY %d   DEW %d   ATB %d / %d%s" % [
-		floor_number, max_floors, hp, MAX_HP, energy, bottles, enemy_atb, ATB_LIMIT, charge_mark]
+	if status == "town" or status == "won":
+		return "Pip's Rest   Lv%d  HP %d/%d  EN %d  %d gil  Cleared %d/3" % [level, hp, max_hp, energy, money, cleared_count()]
+	return "%s %dF/%d   Lv%d  HP %d/%d  EN %d  %d gil" % [dungeon_meta().name, floor_number, max_floors, level, hp, max_hp, energy, money]
