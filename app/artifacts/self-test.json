@@ -1,6 +1,6 @@
 {
   "checked_scene": true,
-  "count": 135,
+  "count": 137,
   "engine": "4.7.2-stable (official)",
   "failed": [],
   "note": "Assertions on production transition functions. All numeric rules are ESTIMATE; no original-game fidelity claim.",
@@ -506,6 +506,14 @@
     },
     {
       "details": {
+        "hp": 200,
+        "telegraphs": 1
+      },
+      "name": "fresh_telegraph_survives_surplus_atb",
+      "passed": true
+    },
+    {
+      "details": {
         "boss": "(9, 7)"
       },
       "name": "behemoth_rush_moves_boss_and_can_be_sidestepped",
@@ -594,6 +602,11 @@
     {
       "details": null,
       "name": "corrupt_save_falls_back_to_backup",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "damaged_primary_never_replaces_backup",
       "passed": true
     },
     {

@@ -608,6 +608,15 @@ func _boss_tests() -> void:
 	boss.atb = 100.0
 	s.act("wait")
 	check("sentinel_summons_bombs", s.alive_enemy_count() >= 2)
+	# Surplus ATB must not let a fresh telegraph resolve within the same player action.
+	var s2 = _boss_floor(2)
+	var boss2: Dictionary = s2.enemies[0]
+	s2.player = Vector2i(boss2.pos.x, boss2.pos.y + 5)
+	s2.max_hp = 200
+	s2.hp = 200
+	boss2.atb = 200.0
+	s2.act("wait")
+	check("fresh_telegraph_survives_surplus_atb", s2.telegraphs.size() == 1 and s2.hp == 200, {"hp": s2.hp, "telegraphs": s2.telegraphs.size()})
 	s = _boss_floor(3)
 	boss = s.enemies[0]
 	s.player = Vector2i(boss.pos.x, boss.pos.y + 4)
@@ -731,6 +740,14 @@ func _save_tests() -> void:
 	check("tampered_save_fails_checksum", not Simulation.read_save(path).ok and str(Simulation.read_save(path).error) == "checksum mismatch")
 	t = fresh(3)
 	check("corrupt_save_falls_back_to_backup", t.load_game(path) and t.money == 111)
+	# Saving after a recovery must not rotate the damaged primary over the good backup.
+	var damaged := FileAccess.get_file_as_string(path)
+	t.save_game(path)
+	var kept: Dictionary = Simulation.read_save(path + ".bak")
+	check("damaged_primary_never_replaces_backup", kept.ok and int(kept.data.get("money", -1)) == 111 and Simulation.read_save(path).ok)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(damaged)
+	f.close()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak"))
 	t = fresh(3)
 	var before: Dictionary = t.snapshot()

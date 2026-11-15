@@ -1380,7 +1380,12 @@ func advance_enemies(base_amount: float) -> void:
 				e.slow = int(e.slow) - 1
 			if int(e.cooldown) > 0:
 				e.cooldown = int(e.cooldown) - 1
+			var was_winding: bool = _owner_telegraph(e) >= 0
 			_enemy_act(e)
+			# A telegraph started during this player action must stay visible for
+			# at least one more player action; surplus ATB carries over.
+			if not was_winding and _owner_telegraph(e) >= 0:
+				break
 
 func _owner_telegraph(e: Dictionary) -> int:
 	for i in range(telegraphs.size()):
@@ -1718,7 +1723,9 @@ func save_game(path: String = "") -> bool:
 	var body := JSON.stringify(to_save_data())
 	var header := JSON.stringify({"format": SAVE_FORMAT, "version": SAVE_VERSION, "sha256": body.sha256_text()})
 	# Keep the previous good save as a backup, then write.
-	if FileAccess.file_exists(target):
+	# Only a primary that still validates is rotated, so a damaged primary can
+	# never overwrite the good backup it was recovered from.
+	if FileAccess.file_exists(target) and read_save(target).ok:
 		var old := FileAccess.get_file_as_string(target)
 		var bak := FileAccess.open(target + ".bak", FileAccess.WRITE)
 		if bak != null:
