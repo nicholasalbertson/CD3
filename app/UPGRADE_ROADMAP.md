@@ -1,3 +1,5 @@
+> **Superseded in part.** Current status lives in `STATUS.md`; this file describes the earlier prototype and is kept for history.
+
 # CD3 upgrade roadmap (iterated plan)
 
 Living execution plan derived from the Essential Upgrade Inventory and the

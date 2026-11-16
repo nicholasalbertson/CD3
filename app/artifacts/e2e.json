@@ -1,6 +1,9 @@
 {
   "engine": "4.7.2-stable (official)",
+  "mean_actions": 2217.83333333333,
+  "mean_deaths": 0.0,
   "note": "Scripted player using only Simulation.act(). Proves the rules allow completion; it is not a human playtest.",
+  "profile": "careful",
   "runs": [
     {
       "actions": 2099,
@@ -32,8 +35,15 @@
         "enter dungeon 3 at Lv7 with 628 gil",
         "cleared D3 at Lv11, 2002 total actions"
       ],
+      "low_hp_pct": 24,
       "money": 2634,
       "seed": 1,
+      "used": {
+        "book_chill": 8,
+        "book_spark": 7,
+        "dew": 13,
+        "nut": 13
+      },
       "won": true
     },
     {
@@ -66,8 +76,15 @@
         "enter dungeon 3 at Lv7 with 277 gil",
         "cleared D3 at Lv10, 1804 total actions"
       ],
+      "low_hp_pct": 14,
       "money": 1625,
       "seed": 2,
+      "used": {
+        "book_chill": 4,
+        "book_spark": 7,
+        "dew": 15,
+        "nut": 10
+      },
       "won": true
     },
     {
@@ -100,8 +117,15 @@
         "enter dungeon 3 at Lv7 with 273 gil",
         "cleared D3 at Lv10, 1453 total actions"
       ],
+      "low_hp_pct": 8,
       "money": 1764,
       "seed": 3,
+      "used": {
+        "book_chill": 2,
+        "book_spark": 6,
+        "dew": 15,
+        "nut": 9
+      },
       "won": true
     },
     {
@@ -134,8 +158,14 @@
         "enter dungeon 3 at Lv6 with 91 gil",
         "cleared D3 at Lv10, 1773 total actions"
       ],
+      "low_hp_pct": 36,
       "money": 1652,
       "seed": 4,
+      "used": {
+        "book_spark": 4,
+        "dew": 9,
+        "nut": 11
+      },
       "won": true
     },
     {
@@ -168,8 +198,15 @@
         "enter dungeon 3 at Lv7 with 200 gil",
         "cleared D3 at Lv11, 2287 total actions"
       ],
+      "low_hp_pct": 26,
       "money": 2212,
       "seed": 5,
+      "used": {
+        "book_chill": 5,
+        "book_spark": 9,
+        "dew": 17,
+        "nut": 14
+      },
       "won": true
     },
     {
@@ -204,8 +241,16 @@
         "enter dungeon 3 at Lv11 with 1634 gil",
         "cleared D3 at Lv13, 3343 total actions"
       ],
+      "low_hp_pct": 8,
       "money": 3836,
       "seed": 6,
+      "used": {
+        "book_chill": 11,
+        "book_spark": 6,
+        "dew": 20,
+        "feather_escape": 1,
+        "nut": 23
+      },
       "won": true
     }
   ],

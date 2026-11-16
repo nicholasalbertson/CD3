@@ -134,6 +134,7 @@ func build_floor(sim) -> void:
 	floor_mesh.material_override = tile_material
 	scenery.add_child(floor_mesh)
 	build_cave_walls(sim)
+	build_rock_caps(sim)
 	for cell in sim.objects:
 		_build_prop(sim, cell, str(sim.objects[cell]))
 	batch_static_scenery()
@@ -220,6 +221,47 @@ func build_cave_walls(sim) -> void:
 	wall_mesh.material_override = wall_material
 	scenery.add_child(wall_mesh)
 
+## Solid rock that is not next to walkable space gets a flat cap at wall height,
+## and the cap continues past the map edge, so the camera never shows empty void.
+const CAP_MARGIN := 12
+var cap_mesh: MeshInstance3D
+var cap_cells: int = 0
+
+func build_rock_caps(sim) -> void:
+	var key := "%s|cap" % theme_key
+	if not stone_cache.has(key):
+		var mat: StandardMaterial3D = stone_material(sim, true).duplicate()
+		mat.vertex_color_use_as_albedo = true
+		stone_cache[key] = mat
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half: float = TILE * 0.5 + 0.003
+	var top: float = WALL_HEIGHT - 0.02
+	cap_cells = 0
+	for y in range(-CAP_MARGIN, sim.size.y + CAP_MARGIN):
+		for x in range(-CAP_MARGIN, sim.size.x + CAP_MARGIN):
+			var cell := Vector2i(x, y)
+			if sim.in_bounds(cell) and (not sim.is_wall(cell) or _wall_shown(sim, cell)):
+				continue
+			# Fade with distance from the playable area so the edge reads as depth.
+			var out: int = maxi(maxi(-x, x - sim.size.x + 1), maxi(-y, y - sim.size.y + 1))
+			var shade: float = clampf(0.62 - 0.04 * maxi(0, out), 0.14, 0.62)
+			var p := Vector3(x * TILE, top, y * TILE)
+			var quad: Array = []
+			for corner in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				quad.append([p + Vector3(corner.x * half, 0, corner.y * half), Vector2((corner.x + 1) * 0.5, (corner.y + 1) * 0.5)])
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(quad[idx][1])
+				st.set_color(Color(shade, shade, shade))
+				st.add_vertex(quad[idx][0])
+			cap_cells += 1
+	cap_mesh = MeshInstance3D.new()
+	cap_mesh.name = "RockCaps"
+	cap_mesh.mesh = st.commit()
+	cap_mesh.material_override = stone_cache[key]
+	scenery.add_child(cap_mesh)
+
 func _build_prop(sim, cell: Vector2i, kind: String) -> void:
 	var root := Node3D.new()
 	root.name = "Prop_%s_%d_%d" % [kind, cell.x, cell.y]
@@ -267,7 +309,7 @@ func _update_camera_mode() -> void:
 	var size_px: Vector2 = vp.get_visible_rect().size
 	var portrait: bool = size_px.y > size_px.x * 1.05
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
-	camera.fov = 36.0 if portrait else 42.0
+	camera.fov = 28.0 if portrait else 42.0 ## portrait: ~9 tiles across, same tile size as landscape
 
 # ---------------------------------------------------------------- foes
 func _slot_for(e: Dictionary) -> Dictionary:

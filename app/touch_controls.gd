@@ -113,10 +113,21 @@ func _process(delta: float) -> void:
 func layout(ui_size: Vector2, insets: Vector4) -> void:
 	size = ui_size
 	var margin := 18.0
-	pad.position = Vector2(insets.x + margin, ui_size.y - insets.w - margin - pad.size.y)
-	cluster.position = Vector2(ui_size.x - insets.z - margin - cluster.size.x, ui_size.y - insets.w - margin - cluster.size.y)
+	# Landscape phones are short: shrink the pad so it leaves the playfield visible
+	# (buttons stay above the 44pt touch minimum at the 560-unit layout).
+	var s: float = 0.8 if ui_size.x > ui_size.y else 1.0
+	pad.scale = Vector2.ONE * s
+	cluster.scale = Vector2.ONE * s
+	pad.position = Vector2(insets.x + margin, ui_size.y - insets.w - margin - pad.size.y * s)
+	cluster.position = Vector2(ui_size.x - insets.z - margin - cluster.size.x * s, ui_size.y - insets.w - margin - cluster.size.y * s)
 	utils.position = Vector2(ui_size.x - insets.z - margin - utils.size.x, insets.y + margin)
 
 ## Rect (in this control's space) that the minimap and log should stay clear of.
 func bottom_reserved() -> float:
-	return pad.size.y + 36.0
+	return pad.size.y * pad.scale.y + 36.0
+
+func pad_rect() -> Rect2:
+	return Rect2(pad.position, pad.size * pad.scale)
+
+func cluster_rect() -> Rect2:
+	return Rect2(cluster.position, cluster.size * cluster.scale)

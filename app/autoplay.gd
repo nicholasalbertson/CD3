@@ -10,6 +10,17 @@ var actions: int = 0
 var visited_rooms: Dictionary = {}
 var floor_key: String = ""
 var stuck: int = 0
+## "careful" plays well: dodges every warned attack, shops, forges, reads books.
+## "naive" is the balance yardstick for a casual player: it ignores warnings,
+## never forges, repairs, reads books or escapes, and only buys Dew Bottles.
+var profile: String = "careful"
+var used: Dictionary = {} ## item id -> times used
+var low_hp_pct: int = 100 ## lowest HP percentage seen in a dungeon
+
+func _use(sim, i: int) -> bool:
+	var id: String = str(sim.inventory[i].id)
+	used[id] = int(used.get(id, 0)) + 1
+	return sim.act("use", i)
 
 func _say(text: String) -> void:
 	log.append(text)
@@ -111,7 +122,7 @@ func _town(sim) -> bool:
 			return sim.act("rest")
 		return _go(sim, _near(sim, "bed"))
 	# 2. Forge spare gear into what is equipped.
-	for i in range(sim.inventory.size()):
+	for i in range(sim.inventory.size() if profile == "careful" else 0):
 		var cat: String = sim.item_cat(sim.inventory[i])
 		if cat == "claw" or cat == "saddle":
 			if sim.adjacent_object("stove"):
@@ -141,6 +152,12 @@ func _shopping_list(sim, target: int) -> Array:
 	var budget: int = sim.money
 	var stock: Array = sim.shop_stock()
 	if sim.inventory.size() >= sim.INV_CAP - 2:
+		return out
+	if profile == "naive":
+		for n in range(maxi(0, 3 - _count(sim, "dew"))):
+			if budget >= int(sim.ITEM_DEFS["dew"].price):
+				out.append("dew")
+				budget -= int(sim.ITEM_DEFS["dew"].price)
 		return out
 	for slot in ["claw", "saddle"]:
 		var cost: int = sim.repair_cost(slot)
@@ -184,7 +201,9 @@ func _dungeon(sim) -> bool:
 	if room >= 0:
 		visited_rooms[room] = true
 	# 1. Step out of telegraphed attacks.
-	var danger := _danger_cells(sim)
+	low_hp_pct = mini(low_hp_pct, sim.hp * 100 / maxi(1, sim.max_hp))
+	var naive: bool = profile == "naive"
+	var danger := {} if naive else _danger_cells(sim)
 	if danger.has(sim.player):
 		var best := Vector2i.ZERO
 		var best_score := -999
@@ -204,14 +223,14 @@ func _dungeon(sim) -> bool:
 	# 2. Survival.
 	var dew := _find(sim, "dew")
 	if dew >= 0 and (sim.hp * 100 <= sim.max_hp * 45 or (sim.poison > 0 and sim.hp * 2 <= sim.max_hp)):
-		return sim.act("use", dew)
-	var feather := _find(sim, "feather_escape")
+		return _use(sim, dew)
+	var feather := -1 if naive else _find(sim, "feather_escape")
 	if dew < 0 and feather >= 0 and sim.hp * 100 <= sim.max_hp * 30 and not _boss_nearly_dead(sim):
 		_say("escape D%d F%d at HP %d" % [sim.dungeon_id, sim.floor_number, sim.hp])
-		return sim.act("use", feather)
+		return _use(sim, feather)
 	var nut := _find(sim, "nut")
 	if nut >= 0 and sim.energy <= 25:
-		return sim.act("use", nut)
+		return _use(sim, nut)
 	if _equip_upgrades(sim):
 		return true
 	# 3. Fight.
@@ -227,27 +246,27 @@ func _dungeon(sim) -> bool:
 		if dist == 1 and sim.can_reach(sim.player, e.pos):
 			if adjacent < 0 or e.boss or int(e.hp) < int(sim.enemies[adjacent].hp):
 				adjacent = i
-	var spark := _find(sim, "book_spark")
+	var spark := -1 if naive else _find(sim, "book_spark")
 	if spark >= 0 and (near >= 3 or (sim.is_boss_floor() and near >= 1 and sim.boss_alive())):
-		return sim.act("use", spark)
-	var chill := _find(sim, "book_chill")
+		return _use(sim, spark)
+	var chill := -1 if naive else _find(sim, "book_chill")
 	if chill >= 0 and sim.identified.has("book_chill") and (near >= 3 or (sim.is_boss_floor() and near >= 1 and sim.boss_alive())):
 		var already := true
 		for e in sim.enemies:
 			if int(e.hp) > 0 and e.boss and int(e.slow) <= 0:
 				already = false
 		if not already or near >= 3:
-			return sim.act("use", chill)
+			return _use(sim, chill)
 	if adjacent >= 0:
 		var target: Vector2i = sim.enemies[adjacent].pos
 		if danger.has(sim.player):
 			return sim.act("attack")
 		return sim.act("move", target - sim.player)
 	# Unidentified books are worth reading when something is close.
-	if near >= 1:
+	if near >= 1 and not naive:
 		for i in range(sim.inventory.size()):
 			if sim.item_cat(sim.inventory[i]) == "book" and not sim.identified.has(sim.inventory[i].id):
-				return sim.act("use", i)
+				return _use(sim, i)
 	# Let chasers come to us rather than walking into a telegraph.
 	if near >= 1 and sim.is_boss_floor():
 		for e in sim.enemies:

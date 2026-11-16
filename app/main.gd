@@ -13,6 +13,7 @@ const UI_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
 const VERSION := "0.2.0-v1core"
 const MOVE_REPEAT := 0.11
 
+const PORTRAIT_UI_WIDTH := 560.0
 var sim = Simulation.new()
 var art
 var render_surface
@@ -265,7 +266,14 @@ func layout() -> void:
 	var view: Vector2 = get_viewport_rect().size
 	render_surface.resize_surface(view)
 	var portrait: bool = view.y > view.x * 1.05
-	ui_zoom = view.x / 720.0 if portrait else maxf(1.0, view.y / 720.0)
+	# Portrait uses a 560-unit-wide layout: the touch pad and action cluster just
+	# fit, and text is ~30% larger on a phone than the old 720-unit layout.
+	if portrait:
+		ui_zoom = view.x / PORTRAIT_UI_WIDTH
+	elif touch_ui_wanted():
+		ui_zoom = view.y / PORTRAIT_UI_WIDTH ## phone landscape: same text size as portrait
+	else:
+		ui_zoom = maxf(1.0, view.y / 720.0)
 	ui_size = view / ui_zoom
 	ui.scale = Vector2.ONE * ui_zoom
 	ui.size = ui_size
@@ -282,6 +290,7 @@ func layout() -> void:
 			insets = Vector4.ZERO ## desktop window managers report screen-space areas
 	hud_canvas.size = ui_size
 	hud.position = Vector2(insets.x + 20, insets.y + 10)
+	hud.add_theme_font_size_override("font_size", 22 if ui_size.x < 640.0 else 26) ## clear of MAP/MENU
 	fps_label.position = Vector2(insets.x + 20, insets.y + 132)
 	banner.position = Vector2(0, ui_size.y * 0.24)
 	banner.size = Vector2(ui_size.x, 80)
@@ -291,8 +300,18 @@ func layout() -> void:
 	var log_bottom: float = ui_size.y - insets.w - 16 - (touch_controls.bottom_reserved() if touch else 0.0)
 	log_label.size = Vector2(minf(ui_size.x - 40 - insets.x - insets.z, 760), 96)
 	log_label.position = Vector2(insets.x + 20, log_bottom - 96)
+	if touch and not portrait:
+		# Landscape phone: the log sits along the bottom edge between pad and buttons.
+		var left: float = touch_controls.pad_rect().end.x + 16
+		var right: float = touch_controls.cluster_rect().position.x - 16
+		log_label.size = Vector2(maxf(120.0, right - left), 96)
+		log_label.position = Vector2(left, ui_size.y - insets.w - 12 - 96)
 	var menu_w: float = minf(ui_size.x - 40, 640)
 	var menu_h: float = minf(ui_size.y - insets.y - insets.w - 60, 620)
+	# A wrapping label with no minimum width reports a huge minimum height and
+	# stretches the panel off-screen; pin its width to the panel's inner width.
+	menu_desc.custom_minimum_size = Vector2(menu_w - 46, 48)
+	menu_panel.reset_size()
 	menu_panel.size = Vector2(menu_w, menu_h)
 	menu_panel.position = Vector2((ui_size.x - menu_w) * 0.5, insets.y + (ui_size.y - insets.y - insets.w - menu_h) * 0.5)
 	if is_instance_valid(art):
@@ -340,6 +359,16 @@ func open_menu(title: String, entries: Array, back: Callable = Callable(), desc:
 	if first != null and not DisplayServer.is_touchscreen_available():
 		first.grab_focus.call_deferred()
 	layout()
+	_settle_menu()
+
+## Container minimum sizes settle a frame after the entries are swapped; lay the
+## panel out again then so it can never stay stretched past the screen.
+func _settle_menu() -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if menu_open and is_instance_valid(menu_panel):
+		layout()
 
 func close_menu() -> void:
 	menu_open = false
@@ -729,16 +758,21 @@ func draw_hud(canvas: Control) -> void:
 		canvas.draw_rect(Rect2(Vector2.ZERO, ui_size), Color(0.02, 0.02, 0.08, 0.55))
 		return
 	var x: float = insets.x + 20
-	var y: float = insets.y + 48
+	var narrow: bool = ui_size.x < 640.0
+	# Narrow (portrait phone): everything stacks in the left column, clear of the
+	# MAP/MENU buttons and minimap on the right.
+	var y: float = insets.y + (84 if narrow and touch_controls.visible else 48)
 	var hp_ratio: float = float(sim.hp) / maxf(1.0, sim.max_hp)
 	_bar(canvas, Rect2(x, y, 250, 24), hp_ratio, Color("d94a3a") if hp_ratio < 0.3 else Color("3fae5a"), "HP %d/%d" % [sim.hp, sim.max_hp])
 	_bar(canvas, Rect2(x, y + 34, 250, 24), sim.energy / 100.0, Color("c9952a") if sim.energy > 20 else Color("d94a3a"), "Energy %d" % sim.energy)
 	var info := "Lv%d  %d gil%s" % [sim.level, sim.money, "  POISON" if sim.poison > 0 else ""]
-	canvas.draw_string_outline(UI_FONT, Vector2(x + 266, y + 19), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
-	canvas.draw_string(UI_FONT, Vector2(x + 266, y + 19), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f4f0ee"))
+	var info_at := Vector2(x, y + 84) if narrow else Vector2(x + 266, y + 19)
+	var gear_at := Vector2(x, y + 110) if narrow else Vector2(x + 266, y + 53)
+	canvas.draw_string_outline(UI_FONT, info_at, info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
+	canvas.draw_string(UI_FONT, info_at, info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f4f0ee"))
 	var gear := "Mog %d/%d" % [sim.mog_hp, sim.mog_max_hp] if sim.mog_active() else "Mog resting"
-	canvas.draw_string_outline(UI_FONT, Vector2(x + 266, y + 53), gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
-	canvas.draw_string(UI_FONT, Vector2(x + 266, y + 53), gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("cfe8ff"))
+	canvas.draw_string_outline(UI_FONT, gear_at, gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
+	canvas.draw_string(UI_FONT, gear_at, gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("cfe8ff"))
 	# Boss bar, or the foe you are facing.
 	var focus_enemy: Dictionary = {}
 	for e in sim.enemies:
@@ -749,9 +783,9 @@ func draw_hud(canvas: Control) -> void:
 		if fi >= 0:
 			focus_enemy = sim.enemies[fi]
 	if not focus_enemy.is_empty():
-		var w: float = minf(520.0, ui_size.x - 60.0)
-		var by: float = insets.y + 132 if ui_size.x < 1000 else insets.y + 14
-		var rect := Rect2((ui_size.x - w) * 0.5, by, w, 24)
+		var w: float = 310.0 if narrow else minf(520.0, ui_size.x - 60.0)
+		var by: float = y + 124 if narrow else (insets.y + 132 if ui_size.x < 1000 else insets.y + 14)
+		var rect := Rect2(x if narrow else maxf((ui_size.x - w) * 0.5, x + 380.0), by, w, 24)
 		var tag: String = str(focus_enemy.name)
 		if int(focus_enemy.slow) > 0:
 			tag += "  (slowed)"

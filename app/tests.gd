@@ -864,10 +864,14 @@ func _host_tests(host: Node) -> void:
 	check("defeat_opens_result_screen", host.sim.status == "defeated" and host.menu_open and host.menu_title.text == "You fell…")
 	host.menu_list.get_child(0).pressed.emit()
 	check("result_screen_returns_to_town", host.sim.status == "town" and not host.menu_open)
-	host.touch_controls.layout(Vector2(720, 1558), Vector4(0, 47, 0, 34))
+	host.touch_controls.layout(Vector2(560, 1212), Vector4(0, 47, 0, 34))
 	var pad: Control = host.touch_controls.pad
 	var cluster: Control = host.touch_controls.cluster
-	check("portrait_touch_layout_inside_safe_area", pad.position.x >= 0 and pad.position.y + pad.size.y <= 1558 - 34 and cluster.position.x + cluster.size.x <= 720 and not Rect2(pad.position, pad.size).intersects(Rect2(cluster.position, cluster.size)))
-	host.touch_controls.layout(Vector2(1558, 720), Vector4(47, 0, 47, 21))
-	check("landscape_touch_layout_inside_safe_area", pad.position.x >= 47 and cluster.position.x + cluster.size.x <= 1558 - 47 and pad.position.y >= 0 and not Rect2(pad.position, pad.size).intersects(Rect2(cluster.position, cluster.size)))
+	check("portrait_touch_layout_inside_safe_area", pad.position.x >= 0 and pad.position.y + pad.size.y <= 1212 - 34 and cluster.position.x + cluster.size.x <= 560 and not Rect2(pad.position, pad.size).intersects(Rect2(cluster.position, cluster.size)))
+	host.touch_controls.layout(Vector2(1212, 560), Vector4(47, 0, 47, 21))
+	check("landscape_touch_layout_inside_safe_area", host.touch_controls.pad_rect().position.x >= 47 and host.touch_controls.cluster_rect().end.x <= 1212 - 47 and host.touch_controls.pad_rect().position.y >= 0 and host.touch_controls.pad_rect().end.y <= 560 - 21 and not host.touch_controls.pad_rect().intersects(host.touch_controls.cluster_rect()))
+	check("landscape_touch_buttons_meet_44pt_minimum", 92.0 * host.touch_controls.pad.scale.x * (390.0 / 560.0) >= 44.0)
+	host.open_title()
+	check("title_menu_fits_on_screen", host.menu_panel.get_combined_minimum_size().y <= host.ui_size.y and host.menu_panel.size.y <= host.ui_size.y, {"min": host.menu_panel.get_combined_minimum_size(), "panel": host.menu_panel.size, "ui": host.ui_size})
+	check("rock_caps_fill_the_void", host.art.cap_cells > 0 and is_instance_valid(host.art.cap_mesh))
 	host.layout()

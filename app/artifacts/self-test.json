@@ -1,6 +1,6 @@
 {
   "checked_scene": true,
-  "count": 137,
+  "count": 140,
   "engine": "4.7.2-stable (official)",
   "failed": [],
   "note": "Assertions on production transition functions. All numeric rules are ESTIMATE; no original-game fidelity claim.",
@@ -726,6 +726,25 @@
     {
       "details": null,
       "name": "landscape_touch_layout_inside_safe_area",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "landscape_touch_buttons_meet_44pt_minimum",
+      "passed": true
+    },
+    {
+      "details": {
+        "min": "(630.0, 138.0)",
+        "panel": "(640.0, 620.0)",
+        "ui": "(720.0, 720.0)"
+      },
+      "name": "title_menu_fits_on_screen",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "rock_caps_fill_the_void",
       "passed": true
     }
   ],
