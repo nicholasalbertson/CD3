@@ -1,3 +1,5 @@
+> **Superseded in part.** Current status lives in `STATUS.md`; this file describes the earlier prototype and is kept for history.
+
 # Chocobo's Dungeon 2 — V1 Rebuild Brief (repo copy)
 
 **Status:** Approved scope (Nic, 2026-11-06). Private build only.  

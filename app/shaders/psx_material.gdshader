@@ -22,6 +22,9 @@ uniform vec3 key_color = vec3(0.72, 0.77, 0.86);
 uniform vec3 light_direction = vec3(-0.45, 0.8, 0.35);
 uniform vec3 point_light_positions[5];
 uniform int point_light_count : hint_range(0, 5) = 0;
+// Defaults reproduce the original fixed torch falloff; the world view widens it for the hero's lantern.
+uniform float point_light_radius = 4.6;
+uniform float point_light_strength = 0.9;
 uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_strength = 0.0;
 uniform float fog_start = 21.0;
@@ -62,9 +65,9 @@ void vertex() {
 		if (i >= point_light_count) { break; }
 		vec3 to_light = point_light_positions[i] - world_position;
 		float distance_to_light = length(to_light);
-		float attenuation = max(0.0, 1.0 - distance_to_light / 4.6);
+		float attenuation = max(0.0, 1.0 - distance_to_light / point_light_radius);
 		float lambert = max(0.15, dot(normal_world, to_light / max(distance_to_light, 0.001)));
-		illumination += vec3(1.0, 0.56, 0.23) * attenuation * attenuation * lambert * 0.9;
+		illumination += vec3(1.0, 0.56, 0.23) * attenuation * attenuation * lambert * point_light_strength;
 	}
 	vertex_illumination = vertex_lit ? illumination : vec3(1.0);
 }

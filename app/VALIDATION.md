@@ -1,3 +1,5 @@
+> **Superseded in part.** Current status lives in `STATUS.md`; this file describes the earlier prototype and is kept for history.
+
 # Validation — reference visual pass, 2026-11-07
 
 ## Executed checks

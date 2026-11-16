@@ -1,0 +1,18 @@
+{
+  "draw_calls": 67.0,
+  "dungeon": 3,
+  "engine": "4.7.2-stable (official)",
+  "floor": 2,
+  "image": "phone-landscape.png",
+  "internal_resolution": [
+    519,
+    240
+  ],
+  "output_resolution": [
+    844,
+    390
+  ],
+  "seed": 42,
+  "state": "combat",
+  "touch": true
+}

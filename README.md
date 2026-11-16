@@ -1,22 +1,18 @@
-# CD3 — Chocobo's Dungeon 2 presentation prototype
+# CD3 — Chocobo's Dungeon 2 rebuild (private)
 
-The current tested project is **app/project.godot**. It now uses the supplied transparent Chocobo, Mog and goblin artwork, brown cave texture crops, continuous cave walls, a compact white status HUD and the blue Mog panel shown in the reference photos. The playable loop is the **V1 rebuild slice**: Pip's Rest town hub plus three dungeons (see `app/V1_REBUILD.md`). Numbers remain ESTIMATE.
+Godot 4.7.2 project under `app/`. The V1 core is a complete loop: Pip's Rest town, three dungeons (Lantern Hollow, Crystal Depths, Ember Sanctuary), three bosses, equipment, hunger, saves, touch controls. **Current status, evidence and known defects: [`app/STATUS.md`](app/STATUS.md).** All gameplay numbers are ESTIMATE. Private build only: the bundled art is unlicensed reference art and must not be distributed.
 
-![Current dungeon presentation](app/artifacts/prototype.png)
+![Dungeon, desktop](app/artifacts/prototype.png)
 
 ## Play and verify
 
-Use Godot **4.7.2**. Open `app/project.godot`, or:
-
 ```sh
-sh app/run.sh
-sh app/build.sh --tests-only
-sh app/build.sh             # Also captures a preview and checks actual GPU shader output; needs a display
+sh app/run.sh                  # play
+sh app/build.sh --tests-only   # import, self-test, playthrough smoke
+sh app/release.sh              # Web + Linux builds into dist/ with a checksum manifest
 ```
 
-`GODOT_BIN=/absolute/path/to/godot` selects an executable. No npm/Python installation or asset download is needed.
-
-Default launch opens **Pip's Rest** (town). `1`/`2`/`3` enter Lantern Hollow / Crystal Depths / Ember Sanctuary; `K`/`L` save/load locally; `B`/`V`/`U` spark book / chill book / escape feather; `F` forge on a stove; `[`/`]` town chest. In dungeons: WASD/QE/ZC move, Space strike, H heal, `.` wait, G/Enter stairs, Esc pause, Tab help, M map. Touch overlay uses DOWN for stairs (or enter dungeon 1 from town). Opening UI and idling do not advance enemy ATB.
+`GODOT_BIN=/absolute/path/to/godot` selects an executable. Controls: arrows/WASD + QEZC move, Space attack, `.` wait, Enter use/stairs, I bag, M map, Esc menu; gamepad and touch are supported (see `app/STATUS.md`).
 
 ## Reference integration
 

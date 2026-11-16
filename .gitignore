@@ -7,3 +7,5 @@ node_modules/
 .runtime/
 __pycache__/
 .tools/
+
+dist/
