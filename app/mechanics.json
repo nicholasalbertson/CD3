@@ -20,8 +20,8 @@
       "goblin": 1.8,
       "mog": 1.55
     },
-    "display_level": 1,
-    "note": "Presentation dimensions and camera choices are estimated from visual references. Lv1 is a display placeholder, not recovered progression. Gameplay numeric values are unchanged.",
+    "display_level": null,
+    "note": "Presentation dimensions and camera choices are estimated from visual references. HUD no longer shows a fake level (UPGRADE_ROADMAP S1.1). Gameplay numeric values remain estimates.",
     "type": "ESTIMATE",
     "software_render_avg_fps": {
       "value": 60.0,
@@ -130,10 +130,10 @@
       "group": "prototype",
       "id": "floors",
       "name": "floors",
-      "reason": "Small first playable balance; no recovered formula.",
+      "reason": "S5 depth expansion; still unmeasured vs original.",
       "source": "estimated",
       "unit": "floors",
-      "value": 3
+      "value": 5
     },
     {
       "confidence": "prototype choice, unmeasured",
@@ -326,6 +326,13 @@
   },
   "verified_rules": [
     "Software rendering sustains 60 FPS when capped on the measured llvmpipe path",
-    "Billboards use 4-direction idle/walk animation driven by facing and movement"
-  ]
+    "Billboards use 4-direction idle/walk animation driven by facing and movement",
+    "Self-test covers 8-dir, multi-enemy, forge, V1 town/traps/boss/books/save, room connectivity (ESTIMATE rules)"
+  ],
+  "roadmap": {
+    "s0_s6": "implemented",
+    "v1_godot_loop": "implemented_estimate",
+    "l0_measurement_lab": "blocked_no_disc_in_environment",
+    "confidence": "G0_G1_ESTIMATE"
+  }
 }

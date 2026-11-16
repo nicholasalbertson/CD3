@@ -1,17 +1,18 @@
-# CD3 — Chocobo's Dungeon 2 presentation prototype
+# CD3 — private dungeon RPG development
 
-The current tested project is **app/project.godot**. It now uses the supplied transparent Chocobo, Mog and goblin artwork, brown cave texture crops, continuous cave walls, a compact white status HUD and the blue Mog panel shown in the reference photos. The simulation remains the same three-floor prototype.
+Current version: **0.3.0-depth**, continuing merged PR #9. Active Godot project: `app/project.godot`.
 
-![Current dungeon presentation](app/artifacts/prototype.png)
+The game has a three-dungeon ATB loop, town, save/backup/migration, expanded equipment and consumables, paid training/tempering, original town dialogue, companion orders and a guided first floor. The inherited reference-art release gate remains open.
 
-## Play and verify
-
-Use Godot **4.7.2**. Open `app/project.godot`, or:
+- [Current status](app/STATUS.md)
+- [Mechanics and data](app/MECHANICS.md)
+- [Validation and limitations](app/VALIDATION.md)
+- [Remaining work](app/UPGRADE_ROADMAP.md)
 
 ```sh
 sh app/run.sh
 sh app/build.sh --tests-only
-sh app/build.sh             # Also captures a preview and checks actual GPU shader output; needs a display
+sh app/release.sh --all-platforms
 ```
 
 `GODOT_BIN=/absolute/path/to/godot` selects an executable. No npm/Python installation or asset download is needed.
@@ -38,3 +39,4 @@ The character PNGs and cave crops are copied unchanged from `CD3-cursor-cd2-pres
 The root **app/** project is the current build. Historical `artifacts/` and `attachments/` content is preserved; the old `artifacts/app/` prototype is not the current game. The source images in older concept folders remain references.
 
 All numeric gameplay values remain estimates. `Lv1` is a display placeholder until progression exists. The supplied images provide one pose per active character, not directional animation sheets. The original-or-better fidelity and hardware 60+ FPS targets remain unverified. This host uses Mesa llvmpipe software rendering; current reports are local execution evidence, not GitHub CI results.
+CI targets Godot 4.7.2 and matching export templates. A local 4.6.3 compatibility run is recorded separately. Actual iPhone testing, replacement art/animation, screenshot baselines and native platform acceptance remain unfinished. No public release is implied.

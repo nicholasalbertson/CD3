@@ -11,6 +11,8 @@ var anim_moving: Dictionary = {"Chocobo": false, "Mog": false, "Goblin": false}
 var wall_cells_covered: int = 0
 var wall_segments: int = 0
 var cave_width: float = 0.0
+var extra_foes: Array = [] ## Node3D billboards for enemies[1..]
+var extra_foe_targets: Array = [] ## Vector3
 
 func setup(sim) -> void:
 	super.setup(sim)
@@ -96,12 +98,100 @@ func make_moogle() -> Node3D:
 func make_goblin() -> Node3D:
 	return make_character("Goblin", "res://assets/enemies/goblins/goblin.png", 1.8, 0.9, "goblin")
 
-func stone_material(_base: Color, wall: bool) -> StandardMaterial3D:
-	var key = "%d|%s" % [current_floor, wall]
+func _retarget_billboard(key: String, path: String, stem: String, height: float) -> void:
+	## Swap an existing billboard to another authentic primary (S1.3). No new formulas.
+	if not artwork.has(key) or not ResourceLoader.exists(path):
+		return
+	var folder := path.get_base_dir()
+	anim_sets[key] = _load_anim_set(folder, stem)
+	var idle: Dictionary = anim_sets[key]["idle"]
+	var texture: Texture2D = idle["south"] if idle.has("south") else load(path)
+	var quad := artwork[key].mesh as QuadMesh
+	if quad:
+		quad.size = Vector2(height * texture.get_width() / maxf(1.0, texture.get_height()), height)
+		quad.center_offset = Vector3(0, height * 0.5 + 0.025, 0)
+	artwork[key].material_override.set_shader_parameter("albedo_texture", texture)
+
+func _apply_floor_roster(sim) -> void:
+	# S5 partner art + enemy kinds from sim (ESTIMATE presentation).
+	match str(sim.partner_id):
+		"cid":
+			_retarget_billboard("Mog", "res://assets/characters/cid/cid.png", "cid", 1.7)
+		"shiroma":
+			if ResourceLoader.exists("res://assets/characters/shiroma/shiroma.png"):
+				_retarget_billboard("Mog", "res://assets/characters/shiroma/shiroma.png", "shiroma", 1.6)
+			else:
+				_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+		_:
+			_retarget_billboard("Mog", "res://assets/characters/mog/mog.png", "mog", 1.55)
+	var pe: Dictionary = sim.primary_enemy() if sim.has_method("primary_enemy") else {}
+	var kind := str(pe.get("kind", "goblin"))
+	_apply_enemy_billboard("Goblin", kind)
+	_ensure_extra_foes(sim)
+
+func _enemy_art(kind: String) -> Array:
+	## [path, stem, height]
+	match kind:
+		"skeleton":
+			return ["res://assets/enemies/skeletons/skeleton.png", "skeleton", 1.85]
+		"bomb":
+			return ["res://assets/enemies/bombs/bomb.png", "bomb", 1.6]
+		"tonberry":
+			return ["res://assets/enemies/tonberries/tonberry.png", "tonberry", 1.55]
+		"malboro":
+			return ["res://assets/enemies/malboros/malboro.png", "malboro", 2.0]
+		"behemoth":
+			if ResourceLoader.exists("res://assets/enemies/behemoths/behemoth.png"):
+				return ["res://assets/enemies/behemoths/behemoth.png", "behemoth", 2.2]
+			return ["res://assets/enemies/behemoths/king_behemoth_ingame_sprite.png", "king_behemoth_ingame_sprite", 2.2]
+		_:
+			return ["res://assets/enemies/goblins/goblin.png", "goblin", 1.8]
+
+func _apply_enemy_billboard(key: String, kind: String) -> void:
+	var art: Array = _enemy_art(kind)
+	if ResourceLoader.exists(art[0]):
+		_retarget_billboard(key, art[0], art[1], art[2])
+
+func _ensure_extra_foes(sim) -> void:
+	while extra_foes.size() < maxi(0, sim.enemies.size() - 1):
+		var idx := extra_foes.size() + 1
+		var node: Node3D = make_character("Foe%d" % idx, "res://assets/enemies/goblins/goblin.png", 1.7, 0.8, "goblin")
+		actors.add_child(node)
+		extra_foes.append(node)
+		extra_foe_targets.append(node.position)
+		anim_facing["Foe%d" % idx] = Vector2i(0, 1)
+		anim_moving["Foe%d" % idx] = false
+	for i in range(extra_foes.size()):
+		var alive: bool = i + 1 < sim.enemies.size() and int(sim.enemies[i + 1].hp) > 0
+		extra_foes[i].visible = alive
+		if alive:
+			_apply_enemy_billboard("Foe%d" % (i + 1), str(sim.enemies[i + 1].kind))
+
+func _float_damage(pos: Vector3, amount: int, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = "-%d" % amount
+	label.font_size = 48
+	label.modulate = color
+	label.outline_modulate = Color(0.05, 0.02, 0.02, 0.9)
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = pos
+	label.pixel_size = 0.012
+	add_child(label)
+	effects.append({"node": label, "velocity": Vector3(0.15, 1.8, 0.05), "life": 0.7})
+
+func stone_material(sim, wall: bool) -> StandardMaterial3D:
+	var theme := "mysterious_dungeon"
+	if sim != null and sim.has_method("theme_id"):
+		theme = sim.theme_id()
+	var key = "%s|%d|%s" % [theme, current_floor, wall]
 	if stone_cache.has(key):
 		return stone_cache[key]
+	var path := "res://assets/tiles/%s/%s.png" % [theme, "wall" if wall else "floor"]
+	if not ResourceLoader.exists(path):
+		path = "res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor")
 	var mat = StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/tiles/mysterious_dungeon/%s.png" % ("wall" if wall else "floor"))
+	mat.albedo_texture = load(path)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	stone_cache[key] = mat
 	return mat
@@ -118,10 +208,10 @@ func build_floor(sim) -> void:
 	lights.clear()
 	motes.clear()
 	scenery = Node3D.new()
-	scenery.name = "BrownCave"
+	scenery.name = "ThemedCave"
 	add_child(scenery)
-	tile_material = stone_material(Color.WHITE, false)
-	wall_material = stone_material(Color.WHITE, true)
+	tile_material = stone_material(sim, false)
+	wall_material = stone_material(sim, true)
 	var plane = PlaneMesh.new()
 	plane.size = Vector2.ONE * (TILE + 0.006)
 	var tiles = MultiMesh.new()
@@ -140,6 +230,12 @@ func build_floor(sim) -> void:
 			tiles.set_instance_transform(y * sim.SIZE.x + x, Transform3D(Basis.IDENTITY, pos))
 	build_cave_walls(sim)
 	make_portal(world_position(sim.stairs))
+	if "stove" in sim and not sim.is_wall(sim.stove):
+		var stove_root := Node3D.new()
+		stove_root.name = "Stove"
+		stove_root.position = world_position(sim.stove)
+		scenery.add_child(stove_root)
+		block(stove_root, Vector3(0, 0.2, 0), Vector3(0.55, 0.4, 0.55), wall_material, 0.02)
 	bottle = make_bottle()
 	scenery.add_child(bottle)
 	bottle.position = world_position(sim.item)
@@ -231,11 +327,20 @@ func sync(sim, instant: bool = false) -> void:
 	var prev_hero := hero_target
 	var prev_mog := companion_target
 	var prev_gob := goblin_target
+	var enemy_lost: int = maxi(0, last_enemy_hp - sim.enemy_hp)
+	var hero_lost: int = maxi(0, last_hp - sim.hp)
 	super.sync(sim, instant)
 	if instant or rebuilt:
 		focus = camera_focus(hero_target)
 		camera.position = focus + CAMERA_OFFSET
 		camera.look_at(focus)
+		_apply_floor_roster(sim)
+	# S1.2: numeric popups on top of existing burst particles from visual_world.sync
+	if not instant:
+		if enemy_lost > 0:
+			_float_damage(goblin.position + Vector3(0, 1.7, 0), enemy_lost, Color("ffe1a1"))
+		if hero_lost > 0:
+			_float_damage(hero.position + Vector3(0, 1.55, 0), hero_lost, Color("f59977"))
 	anim_facing["Chocobo"] = sim.facing
 	anim_moving["Chocobo"] = hero_target.distance_to(prev_hero) > 0.01
 	if companion_target.distance_to(prev_mog) > 0.01:
@@ -254,6 +359,28 @@ func sync(sim, instant: bool = false) -> void:
 		else:
 			anim_facing["Goblin"].x = 0
 		anim_moving["Goblin"] = true
+	# Extra foes follow sim.enemies[1..]
+	for i in range(extra_foes.size()):
+		if i + 1 >= sim.enemies.size():
+			extra_foes[i].visible = false
+			continue
+		var er: Dictionary = sim.enemies[i + 1]
+		var alive2: bool = int(er.hp) > 0
+		extra_foes[i].visible = alive2
+		if not alive2:
+			continue
+		var tgt: Vector3 = world_position(er.pos)
+		if extra_foe_targets.size() <= i:
+			extra_foe_targets.append(tgt)
+		var prev_t: Vector3 = extra_foe_targets[i]
+		extra_foe_targets[i] = tgt
+		if instant or rebuilt:
+			extra_foes[i].position = tgt
+		var key2 := "Foe%d" % (i + 1)
+		if tgt.distance_to(prev_t) > 0.01:
+			var fd: Vector3 = tgt - prev_t
+			anim_facing[key2] = Vector2i(signi(fd.x), signi(fd.z))
+			anim_moving[key2] = true
 
 func set_retro_options(resolution: Vector2, jitter: float = 0.35, affine: float = 0.65) -> void:
 	super.set_retro_options(resolution, jitter, affine)
@@ -293,6 +420,11 @@ func _process(delta: float) -> void:
 	hero.position = hero.position.lerp(hero_target, 1.0 - exp(-delta * 13.0))
 	companion.position = companion.position.lerp(companion_target, 1.0 - exp(-delta * 10.0))
 	goblin.position = goblin.position.lerp(goblin_target, 1.0 - exp(-delta * 11.0))
+	for i in range(extra_foes.size()):
+		if i < extra_foe_targets.size() and extra_foes[i].visible:
+			extra_foes[i].position = extra_foes[i].position.lerp(extra_foe_targets[i], 1.0 - exp(-delta * 11.0))
+			if extra_foes[i].position.distance_to(extra_foe_targets[i]) < 0.04:
+				anim_moving["Foe%d" % (i + 1)] = false
 	if hero.position.distance_to(hero_target) < 0.04:
 		anim_moving["Chocobo"] = false
 	if companion.position.distance_to(companion_target) < 0.04:
@@ -302,12 +434,17 @@ func _process(delta: float) -> void:
 	_apply_dir_frame("Chocobo", delta)
 	_apply_dir_frame("Mog", delta)
 	_apply_dir_frame("Goblin", delta)
+	for i in range(extra_foes.size()):
+		_apply_dir_frame("Foe%d" % (i + 1), delta)
 	strike = maxf(0.0, strike - delta * 4.0)
 	squash = maxf(0.0, squash - delta * 5.0)
 	artwork.Chocobo.position.y = absf(sin(clock * 12.0)) * 0.09 * moving
 	artwork.Chocobo.scale = Vector3(1.0 + squash * 0.10, 1.0 - squash * 0.08, 1.0)
+	# Strike lunge toward camera plane while hit flash scales the foe (S1.2).
+	artwork.Chocobo.position.z = -strike * 0.22
 	artwork.Mog.position.y = absf(sin(clock * 2.8)) * 0.015
 	artwork.Goblin.position.y = absf(sin(clock * 2.0)) * 0.01
+	artwork.Goblin.scale = Vector3.ONE * (1.0 + strike * 0.12)
 	var wanted_focus = camera_focus(hero.position)
 	focus = focus.lerp(wanted_focus, 1.0 - exp(-delta * 4.0))
 	camera.position = focus + CAMERA_OFFSET

@@ -25,7 +25,7 @@ run_check() {
         cat "artifacts/$check_name.log" >&2
         return 1
     fi
-    if grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:' "artifacts/$check_name.log"; then
+    if grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|ObjectDB instances leaked' "artifacts/$check_name.log"; then
         return 1
     fi
     printf 'PASS %s\n' "$check_name"
@@ -34,8 +34,22 @@ run_check() {
 run_check import "$godot_bin" --headless --path "$app_dir" --editor --import
 run_check self-test "$godot_bin" --headless --path "$app_dir" -- --self-test "$app_dir/artifacts/self-test.json"
 test -s artifacts/self-test.json
-run_check render-regressions "$godot_bin" --headless --path "$app_dir" --script res://render_regressions.gd
-run_check smoke "$godot_bin" --headless --path "$app_dir" --quit-after 10
+# A fast end-to-end acceptance smoke (full-loop win on several seeds) within the
+# 60s per-check budget. Run the full 20-seed sweep manually with:
+#   godot --headless --path app --script res://e2e_playthrough.gd -- --seeds 20
+run_check e2e "$godot_bin" --headless --path "$app_dir" --script res://e2e_playthrough.gd -- --seeds 6 --out "$app_dir/artifacts/e2e.json"
+test -s artifacts/e2e.json
+# Exercise the normal shutdown path so AudioServer can release queued streams.
+run_check smoke "$godot_bin" --headless --path "$app_dir" -- --town --benchmark 0.2 "$app_dir/artifacts/smoke-benchmark.json"
+
+# NOTE: render_regressions.gd and shader_verification.gd are retired from the
+# default build. They exercise the prototype rendering chain
+# (reference_world.gd / visual_world.gd) and the old single-enemy simulation
+# schema (sim.enemy_hp), both of which the V1 core replaced with world_view.gd
+# and a multi-enemy simulation. Rendering of the V1 core is covered by the
+# host-scene checks in tests.gd (world_view_built_for_floor,
+# hud_outside_low_resolution_world). The legacy scripts remain in the tree for
+# reference until the reference_world chain is removed.
 
 if [ "${1:-}" != --tests-only ]; then
     if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
@@ -44,6 +58,5 @@ if [ "${1:-}" != --tests-only ]; then
     fi
     run_check screenshot "$godot_bin" --path "$app_dir" --rendering-method gl_compatibility --audio-driver Dummy -- --seed 42 --screenshot "$app_dir/artifacts/prototype.png"
     test -s artifacts/prototype.png
-    run_check shader-verification "$godot_bin" --path "$app_dir" --resolution 640x480 --rendering-method gl_compatibility --audio-driver Dummy --script res://shader_verification.gd
 fi
 printf 'BUILD PASS\n'

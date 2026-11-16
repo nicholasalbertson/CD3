@@ -1,43 +1,27 @@
-# Chocobo Dungeon prototype mechanics
+# CD3 mechanics — 0.3 depth pass
 
-This is a Godot prototype with authored cave geometry and supplied character artwork/texture crops from the Cursor presentation archive and Update.zip. These presentation changes do not change simulation rules. Source inventory records 15 ISO9660 entries, including boot executable SLUS_008.14;1. Disc and PS-X EXE headers were inspected read-only, and ALLBIN was scanned for conventional texture containers; no gameplay formulas were recovered. Reference images and parallel prototypes do not establish original numeric mechanics.
+The authoritative runtime is `simulation.gd`. Its action-driven ATB model is inspired by the supplied manual summary; numerical values and all new behaviour are authored ESTIMATEs, not measurements of the original game.
 
-## Documented rule
-Source: ../supplied-material/mechanics-reference.md, supplied summary of Square's original manual printed page 12. Enemy ATB stops during idle; player movement, attacks and item use advance it; a full bar gives the enemy an action. Relative speed matters in the documented game, but its formula is unknown. This slice uses one enemy speed.
+## Data
 
-## Estimated values and rules
-Every number below is an unmeasured prototype estimate, not an original-game value. They are enumerated with source labels in mechanics.json.
+`data/balance.json` contains the dungeon roster, enemy statistics, action costs, item definitions/prices, weighted consumable loot, stock unlocks, training/tempering costs, progression and town dialogue. `game_data.gd` validates its schema and references on startup. Geometry, several combat formulas, trap values and presentation timings remain in code.
 
-| Parameter | Estimate |
-| --- | --- |
-| Grid / floors | 13 × 11, three floors |
-| Random interior wall chance | 0.18; keep a connected route |
-| Starting HP / Energy / bottles | 20 / 100 / 1 |
-| Dew healing / player damage | 10 / 6 HP |
-| Goblin HP / damage | 12 / 3 HP |
-| ATB threshold | 100 |
-| Move / attack / heal / deliberate wait | +25 / +40 / +50 / +25 |
-| Energy cost | 1 per accepted action; at zero, lose 1 HP per action |
+## Actions and combat
 
-Idle, facing, blocked movement, failed healing and invalid stair use cost nothing. An empty strike is an action. Bumping an enemy strikes instead of entering its cell. Enemy ATB retains overflow at threshold; death clears its bar. One full bar gives a cardinal pathfinding step, or an attack when adjacent. No continuously advancing combat timer exists.
+Eight-way movement and attacks cannot cut wall corners. Enemy ATB advances only on accepted dungeon actions; town services, menus and companion order selection are safe. Telegraphs remain visible for another player action. Goblin warns before its club attack; Tonberry warns for two enemy actions before a knife strike. Bomb explodes when weakened, Skeleton uses lines, Malboro breath poisons. Cinder Wisp burns and Crystal Mite blinds. Boss phases and the original three-dungeon ending remain.
 
-Production order: player effect, follower, energy depletion, enemy progress/action, defeat. The follower takes the last vacated cell, or swaps when entered; the enemy cannot enter occupied cells. All these choices, including pathfinding tie order, are estimates.
+Poison and burn deal damage over actions. Blindness can make physical attacks miss. Ward reduces enemy damage; Haste grants foes less ATB; Regen heals over actions. Slumber pauses regular foes, damage wakes them, and bosses resist it. Gale pushes foes and cancels their current telegraph. The HUD shows remaining durations. All status rules are original balance decisions.
 
-Moving over the dew bottle collects it. H consumes one bottle and heals up to 10 HP, capped at 20. Full-health use is rejected. E on stairs preserves run HP, Energy, bottles, seed and total turns; positions, enemy and item reset. Transition itself is free. Exit floor three to win; zero HP ends the run. R resets this seed; N increments it. Layout is seedable with a reserved connected route.
+## Gil and equipment
 
-## Validation
-Gameplay and tests both call simulation.gd::act. The tests assert real positions, HP, counts, terminal states and scheduler thresholds, including idle, overflow, collision, healing, pickup, following, same-seed replay, generation connectivity across 150 floors, floor persistence and victory. The HUD test checks the same formatter used by the visible HUD.
+Twelve consumables and ten equipment definitions are available. Room loot and enemy drops include the new supplies. Stock unlocks after guardian clears; Ember gear is sold after two clears and Astral after three. Training permanently improves vitality (five ranks) and Mog attack (three). Paid tempering adds +1 to equipped gear and repairs it, capped at +9. Repairs, supplies, purchases and training debit real in-game wallet state; no real-money transactions exist.
 
-Build: sh build.sh (Godot import, gameplay/renderer tests, smoke, screenshot and GPU shader checks).
-Self-test: sh run.sh --headless -- --self-test artifacts/self-test.json.
-Screenshot: sh run.sh -- --screenshot artifacts/prototype.png, using the installed ARM Godot. Rendering needs a graphics display; headless Godot alone cannot produce a rendered frame.
+## Town, Mog and onboarding
 
-The supplied screenshots are useful qualitative visual references. Test success demonstrates this prototype's rules, not original-game fidelity. Exact timing, speeds, original formulas, map generation, companion semantics and transition behavior remain unknown. Equipment, town, story, gameplay feather abilities and identification are outside this slice. Rendering and presentation animation never advance enemy ATB.
+Pip, Brinn and Luma are solid town interactables with two-line conversations at each of four story stages. Move beside one and use/touch it to talk. Mog offers Assist, Guard and Hold orders in Pause. Guard follows and mitigates enemy damage when adjacent; Hold defends its current tile; swapping places still lets the player pass.
 
-The classic HUD reads actual floor, HP and Energy values. `Lv1` is an estimated display placeholder until an XP/level system exists. Character world sizes and camera values are presentation estimates, recorded separately in mechanics.json. Opening the blue Mog controls panel or map is a free UI action.
+The optional first-floor guide reacts to dungeon movement, a landed attack and item use. Town walking does not complete it. Pause toggles the guide. Additional partners and a full quest system remain outside this pass.
 
-## Presentation performance and directional animation
-- Default low-resolution hybrid target height is **ESTIMATE** `240` (`main.gd` `render_height`) for soft-GL performance; F1 / `--render-height` can raise detail.
-- Play caps at **60 FPS** via `Engine.max_fps`. Soft-GL (llvmpipe) capped FPS is **VERIFIED** at **60.0**; uncapped `--benchmark` headroom is **VERIFIED** separately in `artifacts/fps_benchmark.json`.
-- Directional billboards: N/S/E/W idle + 4-frame walk for Chocobo/Mog/Goblin in `reference_world.gd`, with smooth position lerp already present. Walk/facing frames are geometric derivatives of authentic base PNGs (see `assets/ASSETS_PROVENANCE.md`). Attack/hit/down sheets remain out of scope.
-- Rendering and presentation animation never advance enemy ATB.
+## Saves
+
+The `cd3-save` v2 checksum/backup and v1 migration remain. Optional fields persist training, commands, tutorial and NPC conversation flags, and effects. Old saves default these fields safely. Town resumes validate and restore party positions, including Mog's Hold position. New NPC cells can make an old saved cell invalid; that actor is moved to a safe town position instead.

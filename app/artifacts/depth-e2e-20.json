@@ -1,0 +1,947 @@
+{
+  "engine": "4.6.3-stable (official)",
+  "mean_actions": 2830.45,
+  "mean_deaths": 0.7,
+  "note": "Scripted player using only Simulation.act(). Proves the rules allow completion; it is not a human playtest.",
+  "profile": "careful",
+  "runs": [
+    {
+      "actions": 2640,
+      "cleared": {
+        "1": {
+          "actions": 488,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 2021,
+          "deaths": 1,
+          "level": 9
+        },
+        "3": {
+          "actions": 2640,
+          "deaths": 1,
+          "level": 11
+        }
+      },
+      "deaths": 1,
+      "kills": 154,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 468 total actions",
+        "enter dungeon 2 at Lv4 with 362 gil",
+        "escape D2 F4 at HP 11",
+        "enter dungeon 2 at Lv7 with 816 gil",
+        "escape D2 F1 at HP 13",
+        "enter dungeon 2 at Lv7 with 851 gil",
+        "escape D2 F1 at HP 15",
+        "enter dungeon 2 at Lv7 with 886 gil",
+        "enter dungeon 2 at Lv8 with 144 gil",
+        "cleared D2 at Lv9, 1895 total actions",
+        "enter dungeon 3 at Lv9 with 855 gil",
+        "cleared D3 at Lv11, 2479 total actions"
+      ],
+      "low_hp_pct": 2,
+      "money": 2345,
+      "seed": 1,
+      "used": {
+        "book_sleep": 1,
+        "book_spark": 6,
+        "dew": 20,
+        "feather_escape": 3,
+        "nut": 13
+      },
+      "won": true
+    },
+    {
+      "actions": 1725,
+      "cleared": {
+        "1": {
+          "actions": 745,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 1108,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 1725,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 87,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "escape D1 F4 at HP 10",
+        "enter dungeon 1 at Lv3 with 16 gil",
+        "cleared D1 at Lv5, 686 total actions",
+        "enter dungeon 2 at Lv5 with 13 gil",
+        "cleared D2 at Lv7, 1006 total actions",
+        "enter dungeon 3 at Lv7 with 115 gil",
+        "cleared D3 at Lv10, 1583 total actions"
+      ],
+      "low_hp_pct": 14,
+      "money": 1516,
+      "seed": 2,
+      "used": {
+        "book_sleep": 1,
+        "book_spark": 4,
+        "dew": 23,
+        "feather_escape": 1,
+        "nut": 3
+      },
+      "won": true
+    },
+    {
+      "actions": 2052,
+      "cleared": {
+        "1": {
+          "actions": 333,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 836,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2052,
+          "deaths": 0,
+          "level": 11
+        }
+      },
+      "deaths": 0,
+      "kills": 105,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 313 total actions",
+        "enter dungeon 2 at Lv4 with 0 gil",
+        "cleared D2 at Lv7, 772 total actions",
+        "enter dungeon 3 at Lv7 with 259 gil",
+        "escape D3 F5 at HP 18",
+        "enter dungeon 3 at Lv10 with 1133 gil",
+        "cleared D3 at Lv11, 1909 total actions"
+      ],
+      "low_hp_pct": 25,
+      "money": 2301,
+      "seed": 3,
+      "used": {
+        "book_chill": 2,
+        "book_sleep": 1,
+        "book_spark": 1,
+        "book_wind": 1,
+        "dew": 18,
+        "feather_escape": 1,
+        "nut": 7
+      },
+      "won": true
+    },
+    {
+      "actions": 2117,
+      "cleared": {
+        "1": {
+          "actions": 377,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 944,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2117,
+          "deaths": 0,
+          "level": 11
+        }
+      },
+      "deaths": 0,
+      "kills": 110,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 357 total actions",
+        "enter dungeon 2 at Lv5 with 239 gil",
+        "cleared D2 at Lv7, 887 total actions",
+        "enter dungeon 3 at Lv7 with 305 gil",
+        "escape D3 F6 at HP 17",
+        "enter dungeon 3 at Lv9 with 924 gil",
+        "cleared D3 at Lv11, 1974 total actions"
+      ],
+      "low_hp_pct": 23,
+      "money": 2302,
+      "seed": 4,
+      "used": {
+        "book_chill": 3,
+        "book_sleep": 1,
+        "book_spark": 7,
+        "dew": 16,
+        "feather_escape": 1,
+        "nut": 7
+      },
+      "won": true
+    },
+    {
+      "actions": 4464,
+      "cleared": {
+        "1": {
+          "actions": 397,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1209,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 4464,
+          "deaths": 1,
+          "level": 15
+        }
+      },
+      "deaths": 1,
+      "kills": 232,
+      "level": 15,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 377 total actions",
+        "enter dungeon 2 at Lv4 with 8 gil",
+        "cleared D2 at Lv7, 1149 total actions",
+        "enter dungeon 3 at Lv7 with 319 gil",
+        "escape D3 F5 at HP 14",
+        "enter dungeon 3 at Lv10 with 1401 gil",
+        "escape D3 F6 at HP 1",
+        "enter dungeon 3 at Lv12 with 2168 gil",
+        "escape D3 F5 at HP 25",
+        "enter dungeon 3 at Lv13 with 3037 gil",
+        "enter dungeon 3 at Lv14 with 1317 gil",
+        "cleared D3 at Lv15, 4248 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 3002,
+      "seed": 5,
+      "used": {
+        "book_chill": 4,
+        "book_sleep": 1,
+        "book_spark": 7,
+        "book_wind": 1,
+        "dew": 23,
+        "feather_escape": 3,
+        "nut": 18
+      },
+      "won": true
+    },
+    {
+      "actions": 3266,
+      "cleared": {
+        "1": {
+          "actions": 603,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1080,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3266,
+          "deaths": 2,
+          "level": 13
+        }
+      },
+      "deaths": 2,
+      "kills": 161,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 583 total actions",
+        "enter dungeon 2 at Lv4 with 23 gil",
+        "cleared D2 at Lv7, 1014 total actions",
+        "enter dungeon 3 at Lv7 with 330 gil",
+        "enter dungeon 3 at Lv8 with 36 gil",
+        "enter dungeon 3 at Lv11 with 200 gil",
+        "cleared D3 at Lv13, 3107 total actions"
+      ],
+      "low_hp_pct": 14,
+      "money": 1603,
+      "seed": 6,
+      "used": {
+        "book_chill": 5,
+        "book_sleep": 1,
+        "book_spark": 7,
+        "book_wind": 1,
+        "dew": 24,
+        "nut": 17
+      },
+      "won": true
+    },
+    {
+      "actions": 1698,
+      "cleared": {
+        "1": {
+          "actions": 462,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1128,
+          "deaths": 0,
+          "level": 8
+        },
+        "3": {
+          "actions": 1698,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 93,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 442 total actions",
+        "enter dungeon 2 at Lv4 with 38 gil",
+        "cleared D2 at Lv8, 1064 total actions",
+        "enter dungeon 3 at Lv8 with 392 gil",
+        "cleared D3 at Lv10, 1591 total actions"
+      ],
+      "low_hp_pct": 25,
+      "money": 1612,
+      "seed": 7,
+      "used": {
+        "book_chill": 4,
+        "book_sleep": 1,
+        "book_spark": 4,
+        "dew": 8,
+        "nut": 7
+      },
+      "won": true
+    },
+    {
+      "actions": 3625,
+      "cleared": {
+        "1": {
+          "actions": 576,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1362,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3625,
+          "deaths": 2,
+          "level": 13
+        }
+      },
+      "deaths": 2,
+      "kills": 169,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 556 total actions",
+        "enter dungeon 2 at Lv4 with 23 gil",
+        "cleared D2 at Lv7, 1303 total actions",
+        "enter dungeon 3 at Lv7 with 810 gil",
+        "enter dungeon 3 at Lv9 with 5 gil",
+        "enter dungeon 3 at Lv12 with 356 gil",
+        "cleared D3 at Lv13, 3479 total actions"
+      ],
+      "low_hp_pct": 11,
+      "money": 2059,
+      "seed": 8,
+      "used": {
+        "book_chill": 4,
+        "book_sleep": 1,
+        "book_spark": 7,
+        "book_wind": 1,
+        "dew": 23,
+        "nut": 23
+      },
+      "won": true
+    },
+    {
+      "actions": 2409,
+      "cleared": {
+        "1": {
+          "actions": 569,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1089,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2409,
+          "deaths": 1,
+          "level": 11
+        }
+      },
+      "deaths": 1,
+      "kills": 119,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 549 total actions",
+        "enter dungeon 2 at Lv4 with 307 gil",
+        "cleared D2 at Lv7, 1034 total actions",
+        "enter dungeon 3 at Lv7 with 424 gil",
+        "enter dungeon 3 at Lv8 with 4 gil",
+        "cleared D3 at Lv11, 2289 total actions"
+      ],
+      "low_hp_pct": 17,
+      "money": 1682,
+      "seed": 9,
+      "used": {
+        "book_chill": 2,
+        "book_sleep": 1,
+        "book_spark": 3,
+        "book_wind": 1,
+        "dew": 18,
+        "nut": 13
+      },
+      "won": true
+    },
+    {
+      "actions": 1378,
+      "cleared": {
+        "1": {
+          "actions": 415,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 899,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 1378,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 73,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 395 total actions",
+        "enter dungeon 2 at Lv4 with 59 gil",
+        "cleared D2 at Lv7, 835 total actions",
+        "enter dungeon 3 at Lv7 with 201 gil",
+        "cleared D3 at Lv10, 1275 total actions"
+      ],
+      "low_hp_pct": 20,
+      "money": 1541,
+      "seed": 10,
+      "used": {
+        "book_sleep": 1,
+        "book_spark": 1,
+        "book_wind": 1,
+        "dew": 11,
+        "nut": 6
+      },
+      "won": true
+    },
+    {
+      "actions": 2265,
+      "cleared": {
+        "1": {
+          "actions": 505,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 1662,
+          "deaths": 0,
+          "level": 9
+        },
+        "3": {
+          "actions": 2265,
+          "deaths": 0,
+          "level": 11
+        }
+      },
+      "deaths": 0,
+      "kills": 125,
+      "level": 11,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 485 total actions",
+        "enter dungeon 2 at Lv5 with 240 gil",
+        "escape D2 F5 at HP 13",
+        "enter dungeon 2 at Lv7 with 578 gil",
+        "cleared D2 at Lv9, 1567 total actions",
+        "enter dungeon 3 at Lv9 with 768 gil",
+        "cleared D3 at Lv11, 2132 total actions"
+      ],
+      "low_hp_pct": 14,
+      "money": 2068,
+      "seed": 11,
+      "used": {
+        "book_chill": 3,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "book_wind": 1,
+        "dew": 22,
+        "feather_escape": 1,
+        "nut": 10
+      },
+      "won": true
+    },
+    {
+      "actions": 3444,
+      "cleared": {
+        "1": {
+          "actions": 371,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1021,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3444,
+          "deaths": 1,
+          "level": 14
+        }
+      },
+      "deaths": 1,
+      "kills": 210,
+      "level": 14,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 351 total actions",
+        "enter dungeon 2 at Lv4 with 45 gil",
+        "cleared D2 at Lv7, 958 total actions",
+        "enter dungeon 3 at Lv7 with 756 gil",
+        "escape D3 F4 at HP 19",
+        "enter dungeon 3 at Lv10 with 1721 gil",
+        "escape D3 F6 at HP 17",
+        "enter dungeon 3 at Lv12 with 2507 gil",
+        "enter dungeon 3 at Lv12 with 1078 gil",
+        "cleared D3 at Lv14, 3256 total actions"
+      ],
+      "low_hp_pct": 12,
+      "money": 2831,
+      "seed": 12,
+      "used": {
+        "book_chill": 5,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "book_wind": 1,
+        "dew": 24,
+        "feather_escape": 2,
+        "nut": 15
+      },
+      "won": true
+    },
+    {
+      "actions": 3442,
+      "cleared": {
+        "1": {
+          "actions": 392,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1131,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3442,
+          "deaths": 2,
+          "level": 13
+        }
+      },
+      "deaths": 2,
+      "kills": 173,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 372 total actions",
+        "enter dungeon 2 at Lv4 with 195 gil",
+        "cleared D2 at Lv7, 1073 total actions",
+        "enter dungeon 3 at Lv7 with 932 gil",
+        "enter dungeon 3 at Lv8 with 7 gil",
+        "escape D3 F4 at HP 19",
+        "enter dungeon 3 at Lv10 with 594 gil",
+        "enter dungeon 3 at Lv12 with 309 gil",
+        "cleared D3 at Lv13, 3262 total actions"
+      ],
+      "low_hp_pct": 15,
+      "money": 1731,
+      "seed": 13,
+      "used": {
+        "book_chill": 3,
+        "book_sleep": 1,
+        "book_spark": 10,
+        "book_wind": 1,
+        "dew": 17,
+        "feather_escape": 1,
+        "nut": 16
+      },
+      "won": true
+    },
+    {
+      "actions": 1760,
+      "cleared": {
+        "1": {
+          "actions": 567,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1203,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 1760,
+          "deaths": 0,
+          "level": 10
+        }
+      },
+      "deaths": 0,
+      "kills": 100,
+      "level": 10,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 547 total actions",
+        "enter dungeon 2 at Lv4 with 201 gil",
+        "cleared D2 at Lv7, 1142 total actions",
+        "enter dungeon 3 at Lv7 with 994 gil",
+        "cleared D3 at Lv10, 1664 total actions"
+      ],
+      "low_hp_pct": 20,
+      "money": 2309,
+      "seed": 14,
+      "used": {
+        "book_chill": 2,
+        "book_sleep": 1,
+        "book_spark": 4,
+        "book_wind": 1,
+        "dew": 10,
+        "nut": 7
+      },
+      "won": true
+    },
+    {
+      "actions": 5127,
+      "cleared": {
+        "1": {
+          "actions": 407,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1675,
+          "deaths": 0,
+          "level": 8
+        },
+        "3": {
+          "actions": 5127,
+          "deaths": 1,
+          "level": 15
+        }
+      },
+      "deaths": 1,
+      "kills": 252,
+      "level": 15,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 387 total actions",
+        "enter dungeon 2 at Lv4 with 28 gil",
+        "escape D2 F5 at HP 12",
+        "enter dungeon 2 at Lv6 with 126 gil",
+        "cleared D2 at Lv8, 1573 total actions",
+        "enter dungeon 3 at Lv8 with 779 gil",
+        "escape D3 F4 at HP 18",
+        "enter dungeon 3 at Lv9 with 859 gil",
+        "escape D3 F4 at HP 20",
+        "enter dungeon 3 at Lv11 with 1401 gil",
+        "escape D3 F4 at HP 19",
+        "enter dungeon 3 at Lv12 with 2067 gil",
+        "escape D3 F4 at HP 22",
+        "enter dungeon 3 at Lv13 with 2562 gil",
+        "escape D3 F1 at HP 21",
+        "enter dungeon 3 at Lv13 with 2719 gil",
+        "escape D3 F3 at HP 24",
+        "enter dungeon 3 at Lv13 with 3175 gil",
+        "enter dungeon 3 at Lv14 with 1067 gil",
+        "cleared D3 at Lv15, 4817 total actions"
+      ],
+      "low_hp_pct": 3,
+      "money": 2689,
+      "seed": 15,
+      "used": {
+        "book_chill": 5,
+        "book_sleep": 1,
+        "book_spark": 2,
+        "book_wind": 1,
+        "dew": 27,
+        "feather_escape": 7,
+        "nut": 16
+      },
+      "won": true
+    },
+    {
+      "actions": 3334,
+      "cleared": {
+        "1": {
+          "actions": 605,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 1632,
+          "deaths": 0,
+          "level": 8
+        },
+        "3": {
+          "actions": 3334,
+          "deaths": 1,
+          "level": 12
+        }
+      },
+      "deaths": 1,
+      "kills": 166,
+      "level": 12,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 585 total actions",
+        "enter dungeon 2 at Lv5 with 425 gil",
+        "escape D2 F5 at HP 7",
+        "enter dungeon 2 at Lv7 with 476 gil",
+        "cleared D2 at Lv8, 1538 total actions",
+        "enter dungeon 3 at Lv8 with 971 gil",
+        "escape D3 F3 at HP 19",
+        "enter dungeon 3 at Lv9 with 1370 gil",
+        "enter dungeon 3 at Lv10 with 464 gil",
+        "cleared D3 at Lv12, 3152 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2348,
+      "seed": 16,
+      "used": {
+        "book_chill": 4,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "book_wind": 1,
+        "dew": 31,
+        "feather_escape": 2,
+        "nut": 13
+      },
+      "won": true
+    },
+    {
+      "actions": 2777,
+      "cleared": {
+        "1": {
+          "actions": 598,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 1267,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2777,
+          "deaths": 0,
+          "level": 12
+        }
+      },
+      "deaths": 0,
+      "kills": 144,
+      "level": 12,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 578 total actions",
+        "enter dungeon 2 at Lv5 with 81 gil",
+        "cleared D2 at Lv7, 1205 total actions",
+        "enter dungeon 3 at Lv7 with 551 gil",
+        "escape D3 F6 at HP 17",
+        "enter dungeon 3 at Lv11 with 1408 gil",
+        "cleared D3 at Lv12, 2632 total actions"
+      ],
+      "low_hp_pct": 13,
+      "money": 2908,
+      "seed": 17,
+      "used": {
+        "book_chill": 3,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "dew": 27,
+        "feather_escape": 1,
+        "nut": 11
+      },
+      "won": true
+    },
+    {
+      "actions": 3124,
+      "cleared": {
+        "1": {
+          "actions": 478,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1108,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 3124,
+          "deaths": 1,
+          "level": 13
+        }
+      },
+      "deaths": 1,
+      "kills": 147,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 458 total actions",
+        "enter dungeon 2 at Lv4 with 22 gil",
+        "cleared D2 at Lv7, 1047 total actions",
+        "enter dungeon 3 at Lv7 with 714 gil",
+        "escape D3 F4 at HP 5",
+        "enter dungeon 3 at Lv9 with 1203 gil",
+        "enter dungeon 3 at Lv11 with 677 gil",
+        "cleared D3 at Lv13, 2961 total actions"
+      ],
+      "low_hp_pct": 7,
+      "money": 2394,
+      "seed": 18,
+      "used": {
+        "book_chill": 6,
+        "book_sleep": 1,
+        "book_spark": 4,
+        "book_wind": 1,
+        "dew": 23,
+        "feather_escape": 1,
+        "nut": 15
+      },
+      "won": true
+    },
+    {
+      "actions": 3040,
+      "cleared": {
+        "1": {
+          "actions": 462,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1420,
+          "deaths": 0,
+          "level": 8
+        },
+        "3": {
+          "actions": 3040,
+          "deaths": 1,
+          "level": 12
+        }
+      },
+      "deaths": 1,
+      "kills": 165,
+      "level": 12,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv4, 442 total actions",
+        "enter dungeon 2 at Lv4 with 48 gil",
+        "escape D2 F5 at HP 11",
+        "enter dungeon 2 at Lv6 with 116 gil",
+        "cleared D2 at Lv8, 1321 total actions",
+        "enter dungeon 3 at Lv8 with 271 gil",
+        "escape D3 F4 at HP 20",
+        "enter dungeon 3 at Lv10 with 846 gil",
+        "enter dungeon 3 at Lv11 with 297 gil",
+        "cleared D3 at Lv12, 2843 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 1755,
+      "seed": 19,
+      "used": {
+        "book_chill": 3,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "book_wind": 1,
+        "dew": 21,
+        "feather_escape": 2,
+        "nut": 12
+      },
+      "won": true
+    },
+    {
+      "actions": 2922,
+      "cleared": {
+        "1": {
+          "actions": 446,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 978,
+          "deaths": 0,
+          "level": 7
+        },
+        "3": {
+          "actions": 2922,
+          "deaths": 0,
+          "level": 13
+        }
+      },
+      "deaths": 0,
+      "kills": 189,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 0 gil",
+        "cleared D1 at Lv5, 426 total actions",
+        "enter dungeon 2 at Lv5 with 145 gil",
+        "cleared D2 at Lv7, 916 total actions",
+        "enter dungeon 3 at Lv7 with 371 gil",
+        "escape D3 F5 at HP 20",
+        "enter dungeon 3 at Lv10 with 1303 gil",
+        "escape D3 F4 at HP 22",
+        "enter dungeon 3 at Lv12 with 2040 gil",
+        "cleared D3 at Lv13, 2750 total actions"
+      ],
+      "low_hp_pct": 25,
+      "money": 3702,
+      "seed": 20,
+      "used": {
+        "book_chill": 1,
+        "book_sleep": 1,
+        "book_spark": 5,
+        "book_wind": 1,
+        "dew": 20,
+        "feather_escape": 2,
+        "nut": 12
+      },
+      "won": true
+    }
+  ],
+  "seeds": 20,
+  "wins": 20
+}

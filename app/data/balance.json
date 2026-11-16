@@ -1,0 +1,700 @@
+{
+  "schema": 1,
+  "confidence": "ESTIMATE — original authored rules, not measured original-game values",
+  "rules": {
+    "atb_limit": 100,
+    "inventory_cap": 16,
+    "storage_cap": 32,
+    "max_energy": 100,
+    "hunger_period": 3,
+    "regen_period": 7,
+    "spawn_period": 45,
+    "crit_denom": 16,
+    "enemy_miss_denom": 10
+  },
+  "progression": {
+    "base_hp": 24,
+    "hp_per_level": 5,
+    "xp_linear": 12,
+    "xp_quadratic": 4
+  },
+  "costs": {
+    "move": 60,
+    "attack": 80,
+    "item": 80,
+    "wait": 60,
+    "equip": 40,
+    "forge": 80,
+    "stairs": 0
+  },
+  "dungeons": [
+    {
+      "id": 1,
+      "name": "Lantern Hollow",
+      "theme": "mysterious_dungeon",
+      "floors": 4,
+      "size": [
+        30,
+        20
+      ],
+      "boss": "warden",
+      "pool": [
+        "goblin",
+        "goblin",
+        "skeleton"
+      ],
+      "tier": 0,
+      "reward": 150
+    },
+    {
+      "id": 2,
+      "name": "Crystal Depths",
+      "theme": "crystal_depths",
+      "floors": 5,
+      "size": [
+        34,
+        22
+      ],
+      "boss": "sentinel",
+      "pool": [
+        "goblin",
+        "skeleton",
+        "skeleton",
+        "bomb",
+        "crystal_mite"
+      ],
+      "tier": 1,
+      "reward": 300
+    },
+    {
+      "id": 3,
+      "name": "Ember Sanctuary",
+      "theme": "ember_sanctuary",
+      "floors": 6,
+      "size": [
+        38,
+        24
+      ],
+      "boss": "behemoth",
+      "pool": [
+        "skeleton",
+        "bomb",
+        "bomb",
+        "tonberry",
+        "malboro",
+        "cinder_wisp",
+        "crystal_mite"
+      ],
+      "tier": 2,
+      "reward": 600
+    }
+  ],
+  "enemies": {
+    "goblin": {
+      "name": "Goblin",
+      "hp": 12,
+      "atk": 5,
+      "def": 0,
+      "speed": 1.0,
+      "xp": 6,
+      "gil": 6,
+      "art": "goblin"
+    },
+    "skeleton": {
+      "name": "Skeleton",
+      "hp": 16,
+      "atk": 6,
+      "def": 1,
+      "speed": 0.9,
+      "xp": 10,
+      "gil": 9,
+      "art": "skeleton"
+    },
+    "bomb": {
+      "name": "Bomb",
+      "hp": 14,
+      "atk": 5,
+      "def": 0,
+      "speed": 1.1,
+      "xp": 11,
+      "gil": 8,
+      "art": "bomb"
+    },
+    "tonberry": {
+      "name": "Tonberry",
+      "hp": 32,
+      "atk": 13,
+      "def": 2,
+      "speed": 0.55,
+      "xp": 28,
+      "gil": 30,
+      "art": "tonberry"
+    },
+    "malboro": {
+      "name": "Malboro",
+      "hp": 28,
+      "atk": 8,
+      "def": 1,
+      "speed": 0.8,
+      "xp": 20,
+      "gil": 18,
+      "art": "malboro"
+    },
+    "warden": {
+      "name": "Hollow Warden",
+      "hp": 90,
+      "atk": 8,
+      "def": 1,
+      "speed": 1.0,
+      "xp": 60,
+      "gil": 0,
+      "art": "goblin",
+      "boss": true
+    },
+    "sentinel": {
+      "name": "Crystal Sentinel",
+      "hp": 150,
+      "atk": 11,
+      "def": 2,
+      "speed": 1.05,
+      "xp": 120,
+      "gil": 0,
+      "art": "skeleton",
+      "boss": true
+    },
+    "behemoth": {
+      "name": "Ember Behemoth",
+      "hp": 230,
+      "atk": 14,
+      "def": 3,
+      "speed": 1.0,
+      "xp": 250,
+      "gil": 0,
+      "art": "behemoth",
+      "boss": true
+    },
+    "cinder_wisp": {
+      "name": "Cinder Wisp",
+      "hp": 20,
+      "atk": 6,
+      "def": 0,
+      "speed": 1.05,
+      "xp": 16,
+      "gil": 14,
+      "art": "bomb"
+    },
+    "crystal_mite": {
+      "name": "Crystal Mite",
+      "hp": 21,
+      "atk": 7,
+      "def": 1,
+      "speed": 0.85,
+      "xp": 15,
+      "gil": 14,
+      "art": "skeleton"
+    }
+  },
+  "items": {
+    "dew": {
+      "name": "Dew Bottle",
+      "cat": "food",
+      "price": 30,
+      "desc": "Restores HP."
+    },
+    "nut": {
+      "name": "Gysahl Nut",
+      "cat": "food",
+      "price": 20,
+      "desc": "Restores energy."
+    },
+    "book_spark": {
+      "name": "Spark Book",
+      "cat": "book",
+      "price": 90,
+      "desc": "Scorches every foe within 3 tiles."
+    },
+    "book_chill": {
+      "name": "Chill Book",
+      "cat": "book",
+      "price": 90,
+      "desc": "Slows every foe within 4 tiles."
+    },
+    "feather_escape": {
+      "name": "Escape Feather",
+      "cat": "feather",
+      "price": 60,
+      "desc": "Returns you to Pip's Rest with your bag."
+    },
+    "claw_wood": {
+      "name": "Wood Claw",
+      "cat": "claw",
+      "power": 2,
+      "dur": 30,
+      "price": 40,
+      "desc": "Claw."
+    },
+    "claw_iron": {
+      "name": "Iron Claw",
+      "cat": "claw",
+      "power": 4,
+      "dur": 40,
+      "price": 160,
+      "desc": "Claw."
+    },
+    "claw_mythril": {
+      "name": "Mythril Claw",
+      "cat": "claw",
+      "power": 6,
+      "dur": 50,
+      "price": 380,
+      "desc": "Claw."
+    },
+    "claw_ember": {
+      "name": "Ember Claw",
+      "cat": "claw",
+      "power": 8,
+      "dur": 45,
+      "price": 700,
+      "desc": "Claw."
+    },
+    "saddle_leather": {
+      "name": "Leather Saddle",
+      "cat": "saddle",
+      "power": 1,
+      "dur": 30,
+      "price": 40,
+      "desc": "Saddle."
+    },
+    "saddle_iron": {
+      "name": "Iron Saddle",
+      "cat": "saddle",
+      "power": 3,
+      "dur": 40,
+      "price": 160,
+      "desc": "Saddle."
+    },
+    "saddle_mythril": {
+      "name": "Mythril Saddle",
+      "cat": "saddle",
+      "power": 5,
+      "dur": 50,
+      "price": 380,
+      "desc": "Saddle."
+    },
+    "high_dew": {
+      "name": "High Dew",
+      "cat": "food",
+      "price": 140,
+      "heal_fraction": 0.75,
+      "desc": "Restores 75% of maximum HP."
+    },
+    "remedy": {
+      "name": "Remedy",
+      "cat": "food",
+      "price": 65,
+      "desc": "Cures poison, burn and blindness."
+    },
+    "ward_tonic": {
+      "name": "Ward Tonic",
+      "cat": "food",
+      "price": 100,
+      "duration": 6,
+      "desc": "Reduces enemy damage for six actions."
+    },
+    "swift_tonic": {
+      "name": "Swift Tonic",
+      "cat": "food",
+      "price": 130,
+      "duration": 6,
+      "desc": "Your actions give foes less ATB for six actions."
+    },
+    "regen_draught": {
+      "name": "Regen Draught",
+      "cat": "food",
+      "price": 120,
+      "duration": 8,
+      "desc": "Restores 2 HP on each of eight actions."
+    },
+    "book_sleep": {
+      "name": "Slumber Book",
+      "cat": "book",
+      "price": 130,
+      "duration": 3,
+      "radius": 3,
+      "desc": "Puts nearby regular enemies to sleep; damage wakes them."
+    },
+    "book_wind": {
+      "name": "Gale Book",
+      "cat": "book",
+      "price": 110,
+      "radius": 3,
+      "desc": "Pushes nearby foes away and interrupts warned attacks."
+    },
+    "saddle_ember": {
+      "name": "Ember Saddle",
+      "cat": "saddle",
+      "power": 7,
+      "dur": 60,
+      "price": 720,
+      "desc": "Late-game saddle."
+    },
+    "claw_astral": {
+      "name": "Astral Claw",
+      "cat": "claw",
+      "power": 10,
+      "dur": 65,
+      "price": 1400,
+      "desc": "Reward-tier claw, available after all three guardians."
+    },
+    "saddle_astral": {
+      "name": "Astral Saddle",
+      "cat": "saddle",
+      "power": 9,
+      "dur": 70,
+      "price": 1400,
+      "desc": "Reward-tier saddle, available after all three guardians."
+    }
+  },
+  "shop": [
+    [
+      "dew",
+      0
+    ],
+    [
+      "nut",
+      0
+    ],
+    [
+      "feather_escape",
+      0
+    ],
+    [
+      "book_spark",
+      0
+    ],
+    [
+      "book_chill",
+      0
+    ],
+    [
+      "claw_iron",
+      1
+    ],
+    [
+      "saddle_iron",
+      1
+    ],
+    [
+      "claw_mythril",
+      2
+    ],
+    [
+      "saddle_mythril",
+      2
+    ],
+    [
+      "high_dew",
+      1
+    ],
+    [
+      "remedy",
+      1
+    ],
+    [
+      "ward_tonic",
+      1
+    ],
+    [
+      "swift_tonic",
+      1
+    ],
+    [
+      "regen_draught",
+      1
+    ],
+    [
+      "book_sleep",
+      1
+    ],
+    [
+      "book_wind",
+      1
+    ],
+    [
+      "claw_ember",
+      2
+    ],
+    [
+      "saddle_ember",
+      2
+    ],
+    [
+      "claw_astral",
+      3
+    ],
+    [
+      "saddle_astral",
+      3
+    ]
+  ],
+  "training": {
+    "vitality": {
+      "name": "Vitality training",
+      "max": 5,
+      "base_cost": 300,
+      "step_cost": 250,
+      "bonus": 2
+    },
+    "mog": {
+      "name": "Mog training",
+      "max": 3,
+      "base_cost": 400,
+      "step_cost": 400,
+      "bonus": 1
+    }
+  },
+  "tempering": {
+    "max_plus": 9,
+    "base_cost": 140,
+    "step_cost": 100
+  },
+  "npcs": {
+    "pip": {
+      "name": "Pip",
+      "cell": [
+        6,
+        6
+      ],
+      "color": "b58c55",
+      "lines": [
+        [
+          "Those lanterns once kept the whole valley warm. Now the three guardians are feeding on their light.",
+          "Start at Lantern Hollow. Keep a feather in your bag, and leave anything precious in the chest."
+        ],
+        [
+          "The first lantern is burning again. I have stocked new remedies and books for the deeper passages.",
+          "Brinn can help you turn your spare Gil into strength. You need not carry every treasure below."
+        ],
+        [
+          "Two lanterns are lit. Ember gear is on the shelf now. The last road is the hardest.",
+          "A good kit, a rested partner and a plan are worth more than a heavy purse."
+        ],
+        [
+          "The valley has its light back. Astral gear is yours to earn, and the gates will stay open.",
+          "You brought everyone home. There are still stories beneath those stairs."
+        ]
+      ]
+    },
+    "brinn": {
+      "name": "Brinn",
+      "cell": [
+        14,
+        3
+      ],
+      "color": "759ba6",
+      "lines": [
+        [
+          "I keep the stove hot. Combine spare claws or saddles to strengthen the one you carry.",
+          "Once you bring back a guardian seal, I can train you and Mog. Tempering is available at the stove."
+        ],
+        [
+          "You have your first seal. Pip can arrange vitality and partner training now.",
+          "Paid tempering raises a piece of equipped gear by one, up to +9, and restores its durability."
+        ],
+        [
+          "Mythril is a beginning, not an ending. The Ember equipment should carry you through the sanctuary.",
+          "Save your Gil for training and tempering. They stay with you when an expedition goes wrong."
+        ],
+        [
+          "Even the best equipment can be tempered. Choose a favourite and make it your own.",
+          "I will keep the fire going for your next expedition."
+        ]
+      ]
+    },
+    "luma": {
+      "name": "Luma",
+      "cell": [
+        7,
+        4
+      ],
+      "color": "a593ba",
+      "lines": [
+        [
+          "The Warden, the Sentinel and the Behemoth hold the missing lantern flames. Bring them back in that order.",
+          "A warning on the ground is a promise: leave that tile before your next action."
+        ],
+        [
+          "The Hollow Warden has fallen. Beyond the second gate, crystal lances reach farther than claws.",
+          "Order Mog to guard when you need protection, or hold position to keep him clear of danger."
+        ],
+        [
+          "Only the Ember guardian remains. Its meteors mark the ground before they strike.",
+          "Remedies clear burns and blindness. A slower, careful step can save a journey."
+        ],
+        [
+          "Three flames, three promises kept. Pip's Rest belongs to its people again.",
+          "You can revisit every dungeon. May your next trip be for curiosity, not necessity."
+        ]
+      ]
+    }
+  },
+  "loot": {
+    "consumables": [
+      [
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "feather_escape",
+        "feather_escape",
+        "feather_escape",
+        "feather_escape",
+        "remedy",
+        "remedy",
+        "book_wind"
+      ],
+      [
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "feather_escape",
+        "feather_escape",
+        "feather_escape",
+        "high_dew",
+        "high_dew",
+        "high_dew",
+        "remedy",
+        "remedy",
+        "remedy",
+        "ward_tonic",
+        "ward_tonic",
+        "swift_tonic",
+        "swift_tonic",
+        "regen_draught",
+        "regen_draught",
+        "book_sleep",
+        "book_sleep",
+        "book_wind",
+        "book_wind"
+      ],
+      [
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "dew",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "nut",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_spark",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "book_chill",
+        "feather_escape",
+        "feather_escape",
+        "feather_escape",
+        "high_dew",
+        "high_dew",
+        "high_dew",
+        "high_dew",
+        "high_dew",
+        "remedy",
+        "remedy",
+        "remedy",
+        "remedy",
+        "ward_tonic",
+        "ward_tonic",
+        "ward_tonic",
+        "swift_tonic",
+        "swift_tonic",
+        "swift_tonic",
+        "regen_draught",
+        "regen_draught",
+        "regen_draught",
+        "book_sleep",
+        "book_sleep",
+        "book_sleep",
+        "book_wind",
+        "book_wind",
+        "book_wind"
+      ]
+    ],
+    "consumable_chance": 0.72,
+    "gil_chance": 0.08,
+    "enemy_drop_chance": 0.12,
+    "enemy_consumables": [
+      "dew",
+      "dew",
+      "nut",
+      "nut",
+      "remedy",
+      "high_dew",
+      "ward_tonic",
+      "book_sleep"
+    ]
+  }
+}
