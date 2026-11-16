@@ -8,6 +8,8 @@ const WALL_HEIGHT := 0.95
 const VIEW_OFFSET := Vector3(0.0, 13.6, 11.2) ## higher than the prototype so ~13x8 tiles are readable
 const VOID := Vector2i(-99, -99)
 const BOSS_LOOK := {
+	"cinder_wisp": {"scale": 0.85, "tint": Color(1.3, 0.65, 0.35)},
+	"crystal_mite": {"scale": 0.8, "tint": Color(0.65, 1.3, 1.3)},
 	"warden": {"scale": 1.3, "tint": Color(1.15, 0.8, 0.75)},
 	"sentinel": {"scale": 1.3, "tint": Color(0.8, 0.95, 1.25)},
 	"behemoth": {"scale": 1.25, "tint": Color(1.15, 0.85, 0.7)},
@@ -267,6 +269,19 @@ func _build_prop(sim, cell: Vector2i, kind: String) -> void:
 	root.name = "Prop_%s_%d_%d" % [kind, cell.x, cell.y]
 	root.position = world_position(cell)
 	scenery.add_child(root)
+	if kind.begins_with("npc_"):
+		var id: String = kind.trim_prefix("npc_")
+		var person: Dictionary = sim.DATA.npcs[id]
+		cone(root, Vector3(0, 0.48, 0), 0.28, 0.9, Color(str(person.color)), 0.18)
+		orb(root, Vector3(0, 1.1, 0), Vector3.ONE * 0.22, Color("e4c49b"))
+		var name_label := Label3D.new()
+		name_label.text = str(person.name)
+		name_label.position = Vector3(0, 1.65, 0)
+		name_label.font_size = 36
+		name_label.pixel_size = 0.009
+		name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		root.add_child(name_label)
+		return
 	match kind:
 		"stove":
 			block(root, Vector3(0, 0.3, 0), Vector3(0.95, 0.6, 0.95), material(Color("5b4a44")), 0.05)
@@ -365,6 +380,7 @@ func _marker_signature(sim) -> int:
 	for t in sim.telegraphs:
 		parts.append(t.cells)
 		parts.append(t.timer)
+		parts.append(t.kind)
 	return hash(parts)
 
 func _rebuild_markers(sim) -> void:
@@ -402,7 +418,7 @@ func _rebuild_markers(sim) -> void:
 			var trap := Node3D.new()
 			trap.position = world_position(c)
 			markers.add_child(trap)
-			block(trap, Vector3(0, 0.03, 0), Vector3(0.8, 0.04, 0.8), material(Color("7a2a2a"), 0.6, 0.0, 0.3), 0.01)
+			block(trap, Vector3(0, 0.03, 0), Vector3(0.8, 0.04, 0.8), material(effect_color(str(sim.traps[c].kind)), 0.6, 0.0, 0.3), 0.01)
 	var drawn: Dictionary = {}
 	for t in sim.telegraphs:
 		for c in t.cells:
@@ -412,7 +428,7 @@ func _rebuild_markers(sim) -> void:
 			var warn := Node3D.new()
 			warn.position = world_position(c)
 			markers.add_child(warn)
-			block(warn, Vector3(0, 0.035, 0), Vector3(1.25, 0.03, 1.25), material(Color("ff3b2a"), 0.5, 0.0, 1.4 if int(t.timer) <= 1 else 0.7), 0.01)
+			block(warn, Vector3(0, 0.035, 0), Vector3(1.25, 0.03, 1.25), material(effect_color(str(t.kind)), 0.5, 0.0, 1.4 if int(t.timer) <= 1 else 0.7), 0.01)
 			pulsers.append(warn)
 	apply_psx_materials(markers)
 	_apply_theme_lighting()
@@ -481,7 +497,7 @@ func sync(sim, instant: bool = false) -> void:
 			slot.node.position = tgt
 		slot.node.visible = sim.is_visible(e.pos)
 		var tint: Color = BOSS_LOOK.get(str(e.kind), {"tint": Color.WHITE}).tint
-		if str(e.state) == "asleep":
+		if str(e.state) == "asleep" or int(e.get("sleep", 0)) > 0:
 			tint = tint * Color(0.5, 0.5, 0.62)
 		elif int(e.slow) > 0:
 			tint = tint * Color(0.6, 0.8, 1.3)
@@ -545,12 +561,12 @@ func _play_events(sim) -> void:
 				var n := 0
 				for c in ev.cells:
 					if n < 12:
-						burst(world_position(c) + Vector3(0, 0.3, 0), Color("ff6a3a"), 4)
+						burst(world_position(c) + Vector3(0, 0.3, 0), effect_color(str(ev.kind)), 4)
 					n += 1
 			"book":
-				burst(hero.position + Vector3(0, 1.0, 0), Color("ffe36a") if str(ev.kind) == "spark" else Color("8fd8ff"), 28)
+				burst(hero.position + Vector3(0, 1.0, 0), effect_color(str(ev.kind)), 28)
 			"trap":
-				burst(world_position(ev.cell) + Vector3(0, 0.2, 0), Color("ff5a5a"), 10)
+				burst(world_position(ev.cell) + Vector3(0, 0.2, 0), effect_color(str(ev.kind)), 10)
 			"summon":
 				burst(world_position(ev.cell) + Vector3(0, 0.5, 0), Color("c08aff"), 10)
 			"mog_down":
@@ -645,3 +661,8 @@ func _process(delta: float) -> void:
 
 func enemy_screen_position() -> Vector2:
 	return camera.unproject_position(hero.position + Vector3(0, 1.9, 0))
+
+
+static func effect_color(kind: String) -> Color:
+	var palette := {"line": "55d8ff", "rush": "ff974f", "meteor": "ff4c24", "explode": "ff772d", "breath": "95d84a", "club": "ffc254", "knife": "cf85ff", "cinder": "ff8050", "dazzle": "e6efff", "spark": "ffd957", "chill": "75c8ff", "sleep": "bd97ff", "wind": "a0f0d0", "guard": "a5d9ff", "haste": "ffe58a", "regen": "77e6a6", "spike": "e58f85", "hunger": "d9bd65", "alarm": "f05d5d", "warp": "947bff"}
+	return Color(str(palette.get(kind, "e5b775")))

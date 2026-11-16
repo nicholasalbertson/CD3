@@ -1,93 +1,16 @@
-> **Superseded in part.** Current status lives in `STATUS.md`; this file describes the earlier prototype and is kept for history.
+# Current implementation architecture
 
-# Chocobo's Dungeon 2 — V1 Rebuild Brief (repo copy)
+Active project: `app/project.godot`. Version: 0.3.0-depth. PR #9 was merged as `8f3a95392f921c5d91daeb48c3ff82e2d2fdcb46`; this is a continuation of that source.
 
-**Status:** Approved scope (Nic, 2026-11-06). Private build only.  
-**Source upload:** `cd2-v1-rebuild-brief` PDF. This file is the working in-repo brief.
+- `simulation.gd`: deterministic rules and transitions; no render-time advancement.
+- `game_data.gd`, `data/balance.json`: runtime tables and schema/reference checks.
+- `main.gd`: keyboard/gamepad/touch input, menus, dialogue, HUD and capture/test entry points.
+- `world_view.gd`: variable floors, actor pools, original geometric NPC figures, markers, event effects, lighting and camera.
+- `reference_world.gd`, `visual_world.gd`: still inherited presentation helpers. Their replacement remains planned; they have not been silently deleted.
+- `touch_controls.gd`: explicit gameplay enable/disable, held-direction release and safe-area layout.
+- `audio.gd`: original procedural effects, 128-note layered area/boss scores, ambient loops and explicit playback shutdown.
+- `tests.gd`, `autoplay.gd`, `e2e_playthrough.gd`: transition, scene and scripted whole-game acceptance checks.
 
-## Decision
+`STATUS.md` records completion limits. `MECHANICS.md` describes the actual rules. `VALIDATION.md` records evidence and its limits. No old prototype document should be treated as a current completion claim.
 
-V1 is the **smallest complete game** that still feels like CD2:
-
-- Turn-based grid crawl + hunger + traps + monster houses + bosses
-- **1 town hub + 3 dungeons**
-- Progression = **claws, saddles, books, feathers** (no jobs)
-- **One partner role**
-- Touch-first; web + iOS; **local saves only**
-- Cleaner widescreen presentation; one original-style music set (not ripped)
-
-Nothing else. Parked for v2: extra content, partner roster, expanded town, dailies, NG+, QoL.
-
-## Platform note (brief vs this repo)
-
-| Brief target | Current CD3 prototype |
-| --- | --- |
-| TypeScript + PixiJS, Capacitor iOS | Godot 4 hybrid GL |
-| Own art direction + original-style music | Wiki/screenshot reference art (research) |
-
-**Working rule:** Keep proving the **loop and feel** in this Godot prototype (fast iteration). Treat a TS/Pixi migration as a follow-on once one dungeon is end-to-end fun. Do not ship publicly without a Square Enix license.
-
-## Disc study (fold-in)
-
-Craft Anything Deep-mode (2026-11-06) **cannot** ingest the PS1 bin/cue. Disc facts from standard tooling:
-
-- ISO 9660 PLAYSTATION, 1999-02-19, 15 files, ~387 MB payload
-- Boot `SLUS_008.14` (PS-X EXE, entry `0x800864f8`)
-- `ALLBIN.BIN` ~123.9 MB + 12 `.STR` FMVs
-
-**Consequence:** Measurement (former L0) uses **Ghidra MIPS** on SLUS/ALLBIN in a **private lab**, not Craft Anything. V1 is not blocked on that study.
-
-## Locked v1 content lists (draft names — remake, not rips)
-
-### Town
-**Pip's Rest** — prepare, equip, store chest, enter one of three dungeons, save.
-
-### Dungeons
-| # | Name | Theme asset | Floors (ESTIMATE) | Boss |
-| --- | --- | --- | --- | --- |
-| 1 | Lantern Hollow | mysterious_dungeon | 3 | Hollow Warden (goblin chief) |
-| 2 | Crystal Depths | crystal_depths | 4 | Crystal Sentinel (skeleton/bomb pack lead) |
-| 3 | Ember Sanctuary | ember_sanctuary | 5 | Ember Behemoth / Malboro (alt) |
-
-### Enemies (tight set)
-Goblin, Skeleton, Bomb, Tonberry — plus dungeon boss forms.
-
-### Items / gear
-- Food: dew, nut  
-- Claws / saddles (durability + forge)  
-- Books: spark, chill (ESTIMATE specials)  
-- Feathers: escape (return to town)  
-- Unidentified `???` → identify at town/stove  
-
-### Partner
-Single role: **Mog** (Cid/Shiroma skins remain debug/cycle only until v2).
-
-## Done definition (from brief)
-
-1. Start in town → prepare → clear all three dungeons + bosses → return.  
-2. Hunger, traps, monster houses, and gear matter in every dungeon.  
-3. Playable on phone browser with touch; saves survive reload.  
-4. No v2 item required for completeness.
-
-## Gap vs prototype (2026-11-08)
-
-| V1 need | Prototype | Status |
-| --- | --- | --- |
-| Town hub | `status=town` Pip's Rest; keys 1–3 / touch DOWN | In Godot (ESTIMATE) |
-| 3 dungeons | `DUNGEONS` table + themes | In Godot (ESTIMATE floors) |
-| Traps | spike / hunger / alarm | In Godot (ESTIMATE) |
-| Monster houses | `house` room tag + ambush | In Godot (ESTIMATE) |
-| Bosses | Final-floor gate before stairs clear | In Godot (ESTIMATE HP) |
-| Books / feathers | spark / chill / escape | In Godot (ESTIMATE) |
-| Local save | `user://cd2_v1_save.json` (K/L) | In Godot |
-| Touch-first | Present + stairs_or_enter | Keep / extend |
-| Web/TS/Pixi | Not started | After feel lock |
-| Own music | Missing | Stub bus; no ripped audio |
-
-## Build order (brief § Next steps)
-
-1. ~~Fold disc study into brief~~ (this doc)  
-2. ~~Lock content lists~~ (above)  
-3. ~~Godot loop: town → 3 dungeons → traps/houses/bosses/books/save~~ (this branch)  
-4. Tune Lantern Hollow feel; then TS/Pixi follow-on  
-5. Private L0 Ghidra lab when disc available (not in this env)  
+Public distribution remains blocked by the existing reference-art provenance. This pass adds code and procedural audio/geometry; it does not license or replace the inherited artwork.

@@ -1,0 +1,566 @@
+{
+  "engine": "4.6.3-stable (official)",
+  "mean_actions": 4568.75,
+  "mean_deaths": 7.25,
+  "note": "Scripted player using only Simulation.act(). Proves the rules allow completion; it is not a human playtest.",
+  "profile": "naive",
+  "runs": [
+    {
+      "actions": 3148,
+      "cleared": {
+        "1": {
+          "actions": 522,
+          "deaths": 0,
+          "level": 5
+        },
+        "2": {
+          "actions": 1542,
+          "deaths": 2,
+          "level": 8
+        },
+        "3": {
+          "actions": 3148,
+          "deaths": 5,
+          "level": 13
+        }
+      },
+      "deaths": 5,
+      "kills": 176,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "cleared D1 at Lv5, 503 total actions",
+        "enter dungeon 2 at Lv5 with 380 gil",
+        "enter dungeon 2 at Lv6 with 201 gil",
+        "enter dungeon 2 at Lv6 with 71 gil",
+        "cleared D2 at Lv8, 1455 total actions",
+        "enter dungeon 3 at Lv8 with 627 gil",
+        "enter dungeon 3 at Lv9 with 452 gil",
+        "enter dungeon 3 at Lv10 with 284 gil",
+        "enter dungeon 3 at Lv11 with 371 gil",
+        "cleared D3 at Lv13, 2985 total actions"
+      ],
+      "low_hp_pct": 2,
+      "money": 2171,
+      "seed": 1,
+      "used": {
+        "dew": 31,
+        "nut": 14
+      },
+      "won": true
+    },
+    {
+      "actions": 3944,
+      "cleared": {
+        "1": {
+          "actions": 1514,
+          "deaths": 3,
+          "level": 6
+        },
+        "2": {
+          "actions": 2495,
+          "deaths": 4,
+          "level": 9
+        },
+        "3": {
+          "actions": 3944,
+          "deaths": 6,
+          "level": 13
+        }
+      },
+      "deaths": 6,
+      "kills": 210,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv3 with 17 gil",
+        "enter dungeon 1 at Lv4 with 10 gil",
+        "enter dungeon 1 at Lv5 with 50 gil",
+        "cleared D1 at Lv6, 1437 total actions",
+        "enter dungeon 2 at Lv6 with 317 gil",
+        "enter dungeon 2 at Lv8 with 262 gil",
+        "cleared D2 at Lv9, 2366 total actions",
+        "enter dungeon 3 at Lv9 with 877 gil",
+        "enter dungeon 3 at Lv10 with 543 gil",
+        "enter dungeon 3 at Lv11 with 602 gil",
+        "cleared D3 at Lv13, 3756 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 1828,
+      "seed": 2,
+      "used": {
+        "dew": 51,
+        "nut": 12
+      },
+      "won": true
+    },
+    {
+      "actions": 5396,
+      "cleared": {
+        "1": {
+          "actions": 295,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1785,
+          "deaths": 3,
+          "level": 9
+        },
+        "3": {
+          "actions": 5396,
+          "deaths": 10,
+          "level": 16
+        }
+      },
+      "deaths": 10,
+      "kills": 320,
+      "level": 16,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "cleared D1 at Lv4, 276 total actions",
+        "enter dungeon 2 at Lv4 with 222 gil",
+        "enter dungeon 2 at Lv6 with 172 gil",
+        "enter dungeon 2 at Lv7 with 170 gil",
+        "enter dungeon 2 at Lv8 with 131 gil",
+        "cleared D2 at Lv9, 1678 total actions",
+        "enter dungeon 3 at Lv9 with 849 gil",
+        "enter dungeon 3 at Lv10 with 458 gil",
+        "enter dungeon 3 at Lv11 with 316 gil",
+        "enter dungeon 3 at Lv11 with 293 gil",
+        "enter dungeon 3 at Lv13 with 443 gil",
+        "enter dungeon 3 at Lv14 with 613 gil",
+        "enter dungeon 3 at Lv15 with 716 gil",
+        "enter dungeon 3 at Lv16 with 742 gil",
+        "cleared D3 at Lv16, 5135 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 1956,
+      "seed": 3,
+      "used": {
+        "dew": 51,
+        "nut": 20
+      },
+      "won": true
+    },
+    {
+      "actions": 3899,
+      "cleared": {
+        "1": {
+          "actions": 842,
+          "deaths": 1,
+          "level": 5
+        },
+        "2": {
+          "actions": 1928,
+          "deaths": 2,
+          "level": 9
+        },
+        "3": {
+          "actions": 3899,
+          "deaths": 5,
+          "level": 14
+        }
+      },
+      "deaths": 5,
+      "kills": 238,
+      "level": 14,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv4 with 31 gil",
+        "cleared D1 at Lv5, 802 total actions",
+        "enter dungeon 2 at Lv5 with 309 gil",
+        "enter dungeon 2 at Lv7 with 307 gil",
+        "cleared D2 at Lv9, 1837 total actions",
+        "enter dungeon 3 at Lv9 with 1223 gil",
+        "enter dungeon 3 at Lv11 with 870 gil",
+        "enter dungeon 3 at Lv11 with 508 gil",
+        "enter dungeon 3 at Lv13 with 672 gil",
+        "cleared D3 at Lv14, 3731 total actions"
+      ],
+      "low_hp_pct": 2,
+      "money": 2328,
+      "seed": 4,
+      "used": {
+        "dew": 33,
+        "nut": 17
+      },
+      "won": true
+    },
+    {
+      "actions": 5607,
+      "cleared": {
+        "1": {
+          "actions": 1736,
+          "deaths": 3,
+          "level": 7
+        },
+        "2": {
+          "actions": 3203,
+          "deaths": 5,
+          "level": 10
+        },
+        "3": {
+          "actions": 5607,
+          "deaths": 8,
+          "level": 15
+        }
+      },
+      "deaths": 8,
+      "kills": 315,
+      "level": 15,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv4 with 24 gil",
+        "enter dungeon 1 at Lv5 with 68 gil",
+        "enter dungeon 1 at Lv6 with 2 gil",
+        "cleared D1 at Lv7, 1655 total actions",
+        "enter dungeon 2 at Lv7 with 251 gil",
+        "enter dungeon 2 at Lv8 with 233 gil",
+        "enter dungeon 2 at Lv9 with 229 gil",
+        "cleared D2 at Lv10, 3063 total actions",
+        "enter dungeon 3 at Lv10 with 814 gil",
+        "enter dungeon 3 at Lv11 with 595 gil",
+        "enter dungeon 3 at Lv13 with 740 gil",
+        "enter dungeon 3 at Lv14 with 740 gil",
+        "cleared D3 at Lv15, 5373 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2579,
+      "seed": 5,
+      "used": {
+        "dew": 55,
+        "nut": 23
+      },
+      "won": true
+    },
+    {
+      "actions": 4174,
+      "cleared": {
+        "1": {
+          "actions": 1205,
+          "deaths": 2,
+          "level": 6
+        },
+        "2": {
+          "actions": 2012,
+          "deaths": 4,
+          "level": 8
+        },
+        "3": {
+          "actions": 4174,
+          "deaths": 7,
+          "level": 14
+        }
+      },
+      "deaths": 7,
+      "kills": 222,
+      "level": 14,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv3 with 28 gil",
+        "enter dungeon 1 at Lv5 with 28 gil",
+        "cleared D1 at Lv6, 1145 total actions",
+        "enter dungeon 2 at Lv6 with 390 gil",
+        "enter dungeon 2 at Lv6 with 150 gil",
+        "enter dungeon 2 at Lv7 with 61 gil",
+        "cleared D2 at Lv8, 1899 total actions",
+        "enter dungeon 3 at Lv8 with 628 gil",
+        "enter dungeon 3 at Lv10 with 478 gil",
+        "enter dungeon 3 at Lv11 with 670 gil",
+        "enter dungeon 3 at Lv12 with 573 gil",
+        "cleared D3 at Lv14, 3972 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 1924,
+      "seed": 6,
+      "used": {
+        "dew": 42,
+        "nut": 18
+      },
+      "won": true
+    },
+    {
+      "actions": 6517,
+      "cleared": {
+        "1": {
+          "actions": 1122,
+          "deaths": 2,
+          "level": 6
+        },
+        "2": {
+          "actions": 2855,
+          "deaths": 5,
+          "level": 10
+        },
+        "3": {
+          "actions": 6517,
+          "deaths": 10,
+          "level": 17
+        }
+      },
+      "deaths": 10,
+      "kills": 386,
+      "level": 17,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv4 with 0 gil",
+        "enter dungeon 1 at Lv5 with 24 gil",
+        "cleared D1 at Lv6, 1063 total actions",
+        "enter dungeon 2 at Lv6 with 285 gil",
+        "enter dungeon 2 at Lv7 with 164 gil",
+        "enter dungeon 2 at Lv8 with 248 gil",
+        "enter dungeon 2 at Lv9 with 233 gil",
+        "cleared D2 at Lv10, 2705 total actions",
+        "enter dungeon 3 at Lv10 with 866 gil",
+        "enter dungeon 3 at Lv11 with 626 gil",
+        "enter dungeon 3 at Lv13 with 639 gil",
+        "enter dungeon 3 at Lv13 with 542 gil",
+        "enter dungeon 3 at Lv15 with 887 gil",
+        "enter dungeon 3 at Lv16 with 985 gil",
+        "cleared D3 at Lv17, 6233 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2569,
+      "seed": 7,
+      "used": {
+        "dew": 62,
+        "nut": 27
+      },
+      "won": true
+    },
+    {
+      "actions": 4958,
+      "cleared": {
+        "1": {
+          "actions": 606,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 2023,
+          "deaths": 2,
+          "level": 9
+        },
+        "3": {
+          "actions": 4958,
+          "deaths": 8,
+          "level": 15
+        }
+      },
+      "deaths": 8,
+      "kills": 270,
+      "level": 15,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "cleared D1 at Lv4, 587 total actions",
+        "enter dungeon 2 at Lv4 with 234 gil",
+        "enter dungeon 2 at Lv7 with 224 gil",
+        "enter dungeon 2 at Lv7 with 145 gil",
+        "cleared D2 at Lv9, 1934 total actions",
+        "enter dungeon 3 at Lv9 with 854 gil",
+        "enter dungeon 3 at Lv10 with 538 gil",
+        "enter dungeon 3 at Lv11 with 504 gil",
+        "enter dungeon 3 at Lv11 with 330 gil",
+        "enter dungeon 3 at Lv12 with 379 gil",
+        "enter dungeon 3 at Lv13 with 481 gil",
+        "enter dungeon 3 at Lv14 with 650 gil",
+        "cleared D3 at Lv15, 4735 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2024,
+      "seed": 8,
+      "used": {
+        "dew": 56,
+        "nut": 22
+      },
+      "won": true
+    },
+    {
+      "actions": 5454,
+      "cleared": {
+        "1": {
+          "actions": 436,
+          "deaths": 0,
+          "level": 4
+        },
+        "2": {
+          "actions": 1876,
+          "deaths": 2,
+          "level": 9
+        },
+        "3": {
+          "actions": 5454,
+          "deaths": 10,
+          "level": 17
+        }
+      },
+      "deaths": 10,
+      "kills": 329,
+      "level": 17,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "cleared D1 at Lv4, 417 total actions",
+        "enter dungeon 2 at Lv4 with 306 gil",
+        "enter dungeon 2 at Lv6 with 221 gil",
+        "enter dungeon 2 at Lv8 with 300 gil",
+        "cleared D2 at Lv9, 1799 total actions",
+        "enter dungeon 3 at Lv9 with 955 gil",
+        "enter dungeon 3 at Lv10 with 682 gil",
+        "enter dungeon 3 at Lv11 with 459 gil",
+        "enter dungeon 3 at Lv13 with 651 gil",
+        "enter dungeon 3 at Lv13 with 603 gil",
+        "enter dungeon 3 at Lv14 with 550 gil",
+        "enter dungeon 3 at Lv15 with 488 gil",
+        "enter dungeon 3 at Lv15 with 338 gil",
+        "enter dungeon 3 at Lv16 with 533 gil",
+        "cleared D3 at Lv17, 5210 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 1577,
+      "seed": 9,
+      "used": {
+        "dew": 64,
+        "nut": 19
+      },
+      "won": true
+    },
+    {
+      "actions": 4207,
+      "cleared": {
+        "1": {
+          "actions": 1383,
+          "deaths": 3,
+          "level": 6
+        },
+        "2": {
+          "actions": 3049,
+          "deaths": 6,
+          "level": 10
+        },
+        "3": {
+          "actions": 4207,
+          "deaths": 8,
+          "level": 13
+        }
+      },
+      "deaths": 8,
+      "kills": 245,
+      "level": 13,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv3 with 25 gil",
+        "enter dungeon 1 at Lv4 with 11 gil",
+        "enter dungeon 1 at Lv5 with 5 gil",
+        "cleared D1 at Lv6, 1304 total actions",
+        "enter dungeon 2 at Lv6 with 191 gil",
+        "enter dungeon 2 at Lv7 with 92 gil",
+        "enter dungeon 2 at Lv8 with 148 gil",
+        "enter dungeon 2 at Lv9 with 182 gil",
+        "cleared D2 at Lv10, 2878 total actions",
+        "enter dungeon 3 at Lv10 with 971 gil",
+        "enter dungeon 3 at Lv12 with 721 gil",
+        "enter dungeon 3 at Lv12 with 438 gil",
+        "cleared D3 at Lv13, 3979 total actions"
+      ],
+      "low_hp_pct": 2,
+      "money": 1732,
+      "seed": 10,
+      "used": {
+        "dew": 55,
+        "nut": 16
+      },
+      "won": true
+    },
+    {
+      "actions": 4351,
+      "cleared": {
+        "1": {
+          "actions": 901,
+          "deaths": 1,
+          "level": 5
+        },
+        "2": {
+          "actions": 1866,
+          "deaths": 2,
+          "level": 8
+        },
+        "3": {
+          "actions": 4351,
+          "deaths": 6,
+          "level": 15
+        }
+      },
+      "deaths": 6,
+      "kills": 239,
+      "level": 15,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv4 with 2 gil",
+        "cleared D1 at Lv5, 862 total actions",
+        "enter dungeon 2 at Lv5 with 329 gil",
+        "enter dungeon 2 at Lv7 with 263 gil",
+        "cleared D2 at Lv8, 1778 total actions",
+        "enter dungeon 3 at Lv8 with 825 gil",
+        "enter dungeon 3 at Lv10 with 692 gil",
+        "enter dungeon 3 at Lv11 with 476 gil",
+        "enter dungeon 3 at Lv12 with 466 gil",
+        "enter dungeon 3 at Lv13 with 666 gil",
+        "cleared D3 at Lv15, 4163 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2172,
+      "seed": 11,
+      "used": {
+        "dew": 41,
+        "nut": 19
+      },
+      "won": true
+    },
+    {
+      "actions": 3170,
+      "cleared": {
+        "1": {
+          "actions": 684,
+          "deaths": 1,
+          "level": 5
+        },
+        "2": {
+          "actions": 2051,
+          "deaths": 3,
+          "level": 9
+        },
+        "3": {
+          "actions": 3170,
+          "deaths": 4,
+          "level": 12
+        }
+      },
+      "deaths": 4,
+      "kills": 170,
+      "level": 12,
+      "log": [
+        "enter dungeon 1 at Lv1 with 30 gil",
+        "enter dungeon 1 at Lv4 with 52 gil",
+        "cleared D1 at Lv5, 645 total actions",
+        "enter dungeon 2 at Lv5 with 307 gil",
+        "enter dungeon 2 at Lv7 with 180 gil",
+        "enter dungeon 2 at Lv8 with 149 gil",
+        "cleared D2 at Lv9, 1953 total actions",
+        "enter dungeon 3 at Lv9 with 739 gil",
+        "enter dungeon 3 at Lv10 with 548 gil",
+        "cleared D3 at Lv12, 3020 total actions"
+      ],
+      "low_hp_pct": 1,
+      "money": 2091,
+      "seed": 12,
+      "used": {
+        "dew": 32,
+        "nut": 10
+      },
+      "won": true
+    }
+  ],
+  "seeds": 12,
+  "wins": 12
+}

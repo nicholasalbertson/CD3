@@ -62,6 +62,9 @@ func actors_overlap(s) -> bool:
 
 func run(output: String, host: Node = null) -> bool:
 	results.clear()
+	_depth_tests()
+	_depth_state_tests()
+	_depth_data_tests()
 	_town_tests()
 	_generation_tests()
 	_scheduler_tests()
@@ -333,9 +336,10 @@ func _combat_tests() -> void:
 	s = arena(21)
 	s.max_hp = 999
 	s.hp = 999
-	foe(s, "goblin", Vector2i(3, 4))
-	for i in range(60):
-		s.act("wait")
+	var striking_foe: Dictionary = foe(s, "goblin", Vector2i(3, 4))
+	# Durability is spent on landed hits, not on a particular enemy AI cadence.
+	for i in range(30):
+		s._strike_player(striking_foe, 5, true)
 	check("saddle_wears_and_breaks", s.saddle.dur == 0 and s.defense_power() == 0)
 	s = arena()
 	e = foe(s, "goblin", Vector2i(3, 4))
@@ -831,7 +835,11 @@ func _host_tests(host: Node) -> void:
 	check("hud_outside_low_resolution_world", host.hud.get_viewport() == host.get_viewport() and host.hud.get_viewport() != host.render_surface.world_viewport and host.ui_layer.layer == 2)
 	check("hud_shows_town", host.hud.text == "Pip's Rest   cleared 0/3", host.hud.text)
 	var before: Dictionary = host.sim.snapshot()
+	host.force_touch = true
+	host.refresh()
+	host.touch_controls.held_dir = Vector2i.RIGHT
 	host.open_pause()
+	check("touch_hidden_and_released_during_menus", not host.touch_controls.visible and host.touch_controls.held_dir == Vector2i.ZERO)
 	var paused_open: bool = host.menu_open and host.menu_panel.visible
 	host.do_action("wait")
 	host.close_menu()
@@ -871,7 +879,115 @@ func _host_tests(host: Node) -> void:
 	host.touch_controls.layout(Vector2(1212, 560), Vector4(47, 0, 47, 21))
 	check("landscape_touch_layout_inside_safe_area", host.touch_controls.pad_rect().position.x >= 47 and host.touch_controls.cluster_rect().end.x <= 1212 - 47 and host.touch_controls.pad_rect().position.y >= 0 and host.touch_controls.pad_rect().end.y <= 560 - 21 and not host.touch_controls.pad_rect().intersects(host.touch_controls.cluster_rect()))
 	check("landscape_touch_buttons_meet_44pt_minimum", 92.0 * host.touch_controls.pad.scale.x * (390.0 / 560.0) >= 44.0)
+	check("boss_score_exists", host.audio.MUSIC.has("boss"))
+	host.sim.effects_status.burn = 3
+	host.sim.effects_status.guard = 5
+	check("hud_reports_new_status_durations", "BURN 3" in host.status_summary() and "GUARD 5" in host.status_summary())
 	host.open_title()
 	check("title_menu_fits_on_screen", host.menu_panel.get_combined_minimum_size().y <= host.ui_size.y and host.menu_panel.size.y <= host.ui_size.y, {"min": host.menu_panel.get_combined_minimum_size(), "panel": host.menu_panel.size, "ui": host.ui_size})
 	check("rock_caps_fill_the_void", host.art.cap_cells > 0 and is_instance_valid(host.art.cap_mesh))
 	host.layout()
+
+# ---------------------------------------------------------------- V1 depth regressions
+func _depth_tests() -> void:
+	var s = fresh()
+	s.boss_cleared = {1: true, 2: true, 3: true}
+	check("late_shop_sells_ember_gear", s.shop_stock().has("claw_ember") and s.shop_stock().has("saddle_ember"))
+	s.player = Vector2i(16, 6)
+	s.money = 2000
+	var old_hp: int = s.max_hp
+	check("gil_training_buys_permanent_vitality", s.act("train", "vitality") and s.money < 2000 and s.max_hp == old_hp + 2)
+	check("orders_switch_mog_guard", s.act("command", "guard") and str(s.get("partner_command")) == "guard")
+	check("item_catalog_has_cures_and_wards", s.ITEM_DEFS.has("remedy") and s.ITEM_DEFS.has("ward_tonic") and s.ITEM_DEFS.has("book_sleep"))
+	check("balance_is_external_data", FileAccess.file_exists("res://data/balance.json"))
+	var a = arena()
+	var g: Dictionary = foe(a, "goblin", a.player + Vector2i.RIGHT)
+	a._enemy_act(g)
+	check("goblin_has_a_warned_club_attack", not a.telegraphs.is_empty() and str(a.telegraphs[0].kind) == "club")
+	var t = arena()
+	var knife: Dictionary = foe(t, "tonberry", t.player + Vector2i.RIGHT)
+	t._enemy_act(knife)
+	check("tonberry_warns_before_knife", not t.telegraphs.is_empty() and str(t.telegraphs[0].kind) == "knife")
+	check("town_has_three_people_to_talk_to", s.objects.values().count("npc_pip") == 1 and s.objects.values().has("npc_brinn") and s.objects.values().has("npc_luma"))
+
+
+func _depth_state_tests() -> void:
+	var s = arena()
+	s.enemies.clear()
+	s.hp = 1
+	s.total_turns = 7
+	s.effects_status.burn = 1
+	s._tick_survival()
+	check("burn_cannot_be_undone_by_same_turn_natural_regen", s.hp == 0)
+	s = arena()
+	s.enemies.clear()
+	s.effects_status.guard = 3
+	var before: int = s.hp
+	s._hurt_player(8, "enemy")
+	check("ward_reduces_enemy_damage", s.hp == before - 5)
+	s.effects_status.burn = 4
+	s.effects_status.blind = 4
+	s.poison = 3
+	s.inventory = [s.make_item("remedy")]
+	s.act("use", 0)
+	check("remedy_cures_all_three_ailments_and_is_consumed", s.poison == 0 and s.effects_status.burn == 0 and s.effects_status.blind == 0 and s.inventory.is_empty())
+	s = arena()
+	s.enemies.clear()
+	var e: Dictionary = foe(s, "goblin", s.player + Vector2i.RIGHT)
+	s.inventory = [s.make_item("book_sleep")]
+	s.act("use", 0)
+	check("slumber_stops_an_enemy_action", int(e.get("sleep", 0)) > 0)
+	s._damage_enemy(e, 1, false, "player")
+	check("damage_wakes_slumber", int(e.get("sleep", -1)) == 0)
+	s = arena()
+	s.enemies.clear()
+	e = foe(s, "tonberry", s.player + Vector2i.RIGHT)
+	s._telegraph(e, [s.player], 2, 10, "knife")
+	s.inventory = [s.make_item("book_wind")]
+	s.act("use", 0)
+	check("gale_interrupts_a_warned_attack", s.telegraphs.is_empty() and s.chebyshev(e.pos, s.player) > 1)
+	s = fresh()
+	s.boss_cleared[1] = true
+	s.money = 5000
+	s.player = Vector2i(16, 6)
+	s.act("train", "vitality")
+	s.act("train", "mog")
+	var hp_trained: int = s.max_hp
+	s.player = Vector2i(16, 3)
+	var before_gil: int = s.money
+	s.act("temper", "claw")
+	check("paid_tempering_spends_gil_and_raises_gear", s.claw.plus == 1 and s.money < before_gil and s.claw.dur == s.ITEM_DEFS[s.claw.id].dur)
+	s.partner_command = "hold"
+	s.follower = Vector2i(12, 7)
+	var path := "user://test_depth_save.json"
+	s.save_game(path)
+	var t = fresh()
+	t.load_game(path)
+	check("training_and_commands_survive_save", t.max_hp == hp_trained and t.training.mog == 1 and t.partner_command == "hold")
+	check("town_pose_and_hold_position_survive_save", t.player == s.player and t.follower == s.follower)
+	check("dialogue_changes_after_guardian_victories", s.dialogue("luma").lines != fresh().dialogue("luma").lines)
+	var old_partner: Vector2i = s.follower
+	s.act("move", Vector2i.LEFT)
+	check("hold_command_keeps_mog_in_position", s.follower == old_partner)
+	check("new_bestiary_has_seven_regular_types", s.ENEMY_DEFS.size() == 10 and s.ENEMY_DEFS.has("cinder_wisp") and s.ENEMY_DEFS.has("crystal_mite"))
+
+
+func _depth_data_tests() -> void:
+	var s = fresh()
+	var ids := {}
+	for i in range(1500):
+		ids[s._roll_item(2).id] = true
+	check("dungeon_loot_includes_new_books_and_tonics", ids.has("book_sleep") and ids.has("book_wind") and ids.has("ward_tonic") and ids.has("remedy"))
+	s.act("move", Vector2i.LEFT)
+	check("town_walking_does_not_skip_first_floor_tutorial", not s.tutorial.move)
+	var a = arena()
+	a.enemies.clear()
+	var e: Dictionary = foe(a, "crystal_mite", a.player + Vector2i.RIGHT)
+	a._telegraph(e, [a.player], 1, 1, "dazzle")
+	e.atb = 100
+	a.act("wait")
+	check("dazzle_gives_four_future_blinded_actions", a.effects_status.blind == 4)
+	var hp_before: int = a.hp
+	a.effects_status.guard = 5
+	a._strike_player(e, 7, true)
+	check("combat_log_uses_applied_ward_damage", ("for %d." % (hp_before - a.hp)) in a.message)
