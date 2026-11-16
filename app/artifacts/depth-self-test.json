@@ -1,0 +1,887 @@
+{
+  "checked_scene": true,
+  "count": 167,
+  "engine": "4.6.3-stable (official)",
+  "failed": [],
+  "note": "Assertions on production transition functions. All numeric rules are ESTIMATE; no original-game fidelity claim.",
+  "passed": true,
+  "tests": [
+    {
+      "details": null,
+      "name": "late_shop_sells_ember_gear",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "gil_training_buys_permanent_vitality",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "orders_switch_mog_guard",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "item_catalog_has_cures_and_wards",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "balance_is_external_data",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "goblin_has_a_warned_club_attack",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "tonberry_warns_before_knife",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_has_three_people_to_talk_to",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "burn_cannot_be_undone_by_same_turn_natural_regen",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "ward_reduces_enemy_damage",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "remedy_cures_all_three_ailments_and_is_consumed",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "slumber_stops_an_enemy_action",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "damage_wakes_slumber",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "gale_interrupts_a_warned_attack",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "paid_tempering_spends_gil_and_raises_gear",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "training_and_commands_survive_save",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_pose_and_hold_position_survive_save",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dialogue_changes_after_guardian_victories",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "hold_command_keeps_mog_in_position",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "new_bestiary_has_seven_regular_types",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dungeon_loot_includes_new_books_and_tonics",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_walking_does_not_skip_first_floor_tutorial",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dazzle_gives_four_future_blinded_actions",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "combat_log_uses_applied_ward_damage",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "new_game_starts_in_town_with_gear",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "idle_changes_nothing",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_wall_blocks_without_cost",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_walk_is_free_of_hunger",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_mog_follows",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "enter_requires_standing_at_gate",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "gates_two_and_three_start_sealed",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "walk_to_sealed_gate_refuses_entry",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "walk_to_gate_one_enters_dungeon",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "bumping_shop_reports_interaction",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_buy_charges_price",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_gates_stock_by_progress",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_refuses_without_gil",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_sell_pays_half",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_repair_restores_durability",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_actions_need_adjacency",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "chest_store_moves_items",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "chest_take_returns_items",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "bed_rest_restores_and_saves",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "same_seed_same_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "different_seed_different_floor",
+      "passed": true
+    },
+    {
+      "details": {
+        "floors": 600
+      },
+      "name": "every_floor_fully_connected",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "spawns_never_overlap_or_block",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "final_floor_is_boss_arena",
+      "passed": true
+    },
+    {
+      "details": [
+        "(30, 20)",
+        "(19, 15)",
+        "(34, 22)",
+        "(38, 24)"
+      ],
+      "name": "three_dungeons_have_distinct_sizes",
+      "passed": true
+    },
+    {
+      "details": {
+        "floors": 600,
+        "houses": 129
+      },
+      "name": "monster_houses_occur",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "layout_reshuffles_after_a_fall",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "atb_accumulates_below_threshold",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "atb_threshold_grants_one_action_and_keeps_remainder",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "action_costs_differ",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "enemy_speed_scales_atb",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "slow_halves_atb_gain",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "invalid_and_free_actions_cost_nothing",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "sleeping_foes_do_not_act",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "scheduler_is_deterministic",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "bump_attacks_instead_of_moving",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "diagonal_step",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "eight_direction_movement",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "no_cutting_wall_corners",
+      "passed": true
+    },
+    {
+      "details": {
+        "base": 4,
+        "hi": 8,
+        "lo": 3
+      },
+      "name": "damage_within_formula_bounds",
+      "passed": true
+    },
+    {
+      "details": {
+        "crits": 16
+      },
+      "name": "critical_hits_occur_at_low_rate",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "claw_breaks_and_loses_power",
+      "passed": true
+    },
+    {
+      "details": [
+        77,
+        93
+      ],
+      "name": "saddle_reduces_damage_taken",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "saddle_wears_and_breaks",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "kill_grants_xp_and_gil",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "level_up_raises_stats",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "empty_swing_still_costs_time",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "hunger_ticks_every_period",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "starving_costs_hp",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "natural_regen_while_fed",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dew_at_full_hp_rejected_free",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dew_heals_and_cures",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "nut_restores_energy",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "books_start_unidentified",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "spark_book_hits_radius_and_identifies",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "chill_book_slows",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "escape_feather_returns_to_town_with_bag",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "walking_over_items_picks_them_up",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "full_bag_leaves_item_on_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "drop_places_item_on_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "cannot_stack_drops",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "drop_then_pickup_conserves_items",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "unknown_gear_hides_details",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "equip_swaps_and_changes_power",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "equip_takes_a_turn",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "forge_needs_a_stove",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "forge_fuses_into_equipped",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "forge_two_bag_items",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "forge_rejects_mixed_families",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "forge_rejects_same_slot_twice",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "stove_identifies",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "spike_trap_hurts_once",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "hunger_trap_drains_energy",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "alarm_trap_wakes_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "sleep_trap_gives_foes_free_actions",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "warp_trap_relocates_safely",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "waiting_reveals_adjacent_traps",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "monster_house_wakes_everything",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 200
+      },
+      "name": "telegraphed_shot_can_be_dodged",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 194
+      },
+      "name": "telegraphed_shot_hits_if_ignored",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "bomb_fuses_then_explodes_everything_near",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "malboro_breath_poisons",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "poison_ticks",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "defeat_sets_result_state",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "defeat_keeps_gear_loses_bag_and_half_gil",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "no_actions_while_defeated",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "recovery_returns_to_town_healed",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "boss_floor_has_no_exit_while_boss_lives",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "warden_whirl_is_telegraphed_and_avoidable",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "warden_summons_at_half_health",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "boss_death_clears_adds_and_opens_exit",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "clearing_returns_to_town_with_reward",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "clearing_unlocks_next_gate",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "sentinel_lance_telegraphs_a_line",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "sentinel_summons_bombs",
+      "passed": true
+    },
+    {
+      "details": {
+        "hp": 200,
+        "telegraphs": 1
+      },
+      "name": "fresh_telegraph_survives_surplus_atb",
+      "passed": true
+    },
+    {
+      "details": {
+        "boss": "(9, 7)"
+      },
+      "name": "behemoth_rush_moves_boss_and_can_be_sidestepped",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "behemoth_meteor_marks_area",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "behemoth_enrages_when_low",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "third_clear_wins_the_game",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "post_game_returns_to_town",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "mog_follows_in_dungeon",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "mog_swaps_places_instead_of_blocking",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "mog_attacks_adjacent_foes",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "mog_can_faint",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "mog_recovers_on_next_floor",
+      "passed": true
+    },
+    {
+      "details": {
+        "dungeon": 2,
+        "floor": 4
+      },
+      "name": "actors_never_share_a_tile_over_900_actions",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "town_save_roundtrip",
+      "passed": true
+    },
+    {
+      "details": {
+        "status": "playing"
+      },
+      "name": "precondition_mid_dungeon",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "dungeon_save_restores_exact_state",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "loaded_game_continues_identically",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "tampered_save_fails_checksum",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "corrupt_save_falls_back_to_backup",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "damaged_primary_never_replaces_backup",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "corrupt_save_without_backup_fails_safely",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "garbage_files_never_load",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "newer_save_version_is_refused",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "out_of_range_values_are_clamped",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "v1_save_migrates_to_town",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "v1_items_are_converted",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "migrated_game_saves_as_v2",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "autosave_on_floor_change",
+      "passed": true
+    },
+    {
+      "details": {
+        "actions": 1725,
+        "deaths": 0,
+        "level": 10
+      },
+      "name": "scripted_player_finishes_whole_game",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "whole_run_is_deterministic",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "hud_outside_low_resolution_world",
+      "passed": true
+    },
+    {
+      "details": "Pip's Rest   cleared 0/3",
+      "name": "hud_shows_town",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "touch_hidden_and_released_during_menus",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "menus_spend_no_game_time",
+      "passed": true
+    },
+    {
+      "details": 7,
+      "name": "bag_menu_lists_gear_and_items",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "bumping_shop_opens_shop_menu",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "shop_button_buys",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "touch_pad_moves_player",
+      "passed": true
+    },
+    {
+      "details": "Lantern Hollow  1F/4",
+      "name": "hud_shows_dungeon_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "world_view_built_for_floor",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "defeat_opens_result_screen",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "result_screen_returns_to_town",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "portrait_touch_layout_inside_safe_area",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "landscape_touch_layout_inside_safe_area",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "landscape_touch_buttons_meet_44pt_minimum",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "boss_score_exists",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "hud_reports_new_status_durations",
+      "passed": true
+    },
+    {
+      "details": {
+        "min": "(630.0, 138.0)",
+        "panel": "(640.0, 620.0)",
+        "ui": "(720.0, 720.0)"
+      },
+      "name": "title_menu_fits_on_screen",
+      "passed": true
+    },
+    {
+      "details": null,
+      "name": "rock_caps_fill_the_void",
+      "passed": true
+    }
+  ],
+  "version": 2
+}

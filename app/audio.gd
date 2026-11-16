@@ -17,6 +17,7 @@ const SFX := {
 }
 ## Original looping motifs: [root Hz, scale steps, tempo bpm, waveform].
 const MUSIC := {
+	"boss": [146.83, [0, 0, 7, 0, 3, 0, 10, 7, 0, 7, 12, 10, 7, 3, 2, 1], 132.0, "saw"],
 	"town": [261.63, [0, 4, 7, 9, 7, 4, 2, 4, 5, 9, 12, 9, 7, 5, 4, 2], 104.0, "sine"],
 	"mysterious_dungeon": [146.83, [0, 3, 7, 3, 10, 7, 3, 2, 0, 3, 8, 3, 7, 5, 3, 2], 80.0, "square"],
 	"crystal_depths": [196.0, [0, 7, 12, 14, 12, 7, 5, 7, 3, 7, 10, 15, 14, 10, 7, 5], 72.0, "sine"],
@@ -28,6 +29,7 @@ var volume: float = 0.8
 var streams: Dictionary = {}
 var music_streams: Dictionary = {}
 var voices: Array[AudioStreamPlayer] = []
+var ambience_player: AudioStreamPlayer
 var music_player: AudioStreamPlayer
 var current_theme: String = ""
 var next_voice: int = 0
@@ -39,6 +41,8 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		voices.append(p)
+	ambience_player = AudioStreamPlayer.new()
+	add_child(ambience_player)
 	music_player = AudioStreamPlayer.new()
 	add_child(music_player)
 	for name in SFX:
@@ -96,24 +100,27 @@ func set_theme(theme: String) -> void:
 		return
 	current_theme = theme
 	music_player.stop()
+	ambience_player.stop()
 	if not music_on or not MUSIC.has(theme):
 		return
 	if not music_streams.has(theme):
 		var m: Array = MUSIC[theme]
-		var freqs: Array = []
-		for step in m[1]:
-			freqs.append(float(m[0]) * pow(2.0, float(step) / 12.0))
-		music_streams[theme] = _render(freqs, float(m[1].size()) * 60.0 / float(m[2]), 0.22, str(m[3]), true)
+		music_streams[theme] = _render_score(m)
+		music_streams[theme + "_air"] = _render_ambience(theme)
 	music_player.stream = music_streams[theme]
 	music_player.play()
+	ambience_player.stream = music_streams[theme + "_air"]
+	ambience_player.play()
 
 func apply_volume() -> void:
 	var db: float = linear_to_db(maxf(0.0001, volume))
 	for p in voices:
 		p.volume_db = db
 	music_player.volume_db = db - 9.0
+	ambience_player.volume_db = db - 17.0
 	if not music_on:
 		music_player.stop()
+		ambience_player.stop()
 	elif not music_player.playing and current_theme != "":
 		var keep := current_theme
 		current_theme = ""
@@ -153,3 +160,69 @@ func save_settings() -> void:
 	if f:
 		f.store_string(JSON.stringify({"sfx": sfx_on, "music": music_on, "volume": volume}))
 		f.close()
+
+
+# Original 128-note phrases, a bass voice and a soft harmonic layer. The
+# generated PCM stays in memory; no new music downloads or recorded assets.
+func _render_score(motif: Array) -> AudioStreamWAV:
+	var step_seconds: float = 30.0 / float(motif[2])
+	var count: int = int(128 * step_seconds * RATE)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var phase: float = 0.0
+	var bass_phase: float = 0.0
+	for i in range(count):
+		var time: float = float(i) / RATE
+		var step: int = int(time / step_seconds)
+		var section: int = step / 32
+		var transposition: int = [0, 5, 3, 0][section % 4]
+		var note: float = float(motif[1][step % motif[1].size()]) + transposition
+		var frequency: float = float(motif[0]) * pow(2.0, note / 12.0)
+		phase += frequency / RATE
+		bass_phase += float(motif[0]) * pow(2.0, transposition / 12.0) * 0.5 / RATE
+		var envelope: float = sin(fmod(time, step_seconds) / step_seconds * PI)
+		var sample: float = _wave(str(motif[3]), phase) * envelope * 0.16 + sin(bass_phase * TAU) * 0.08 + sin(phase * PI) * envelope * 0.035
+		data.encode_s16(i * 2, int(clampf(sample, -0.7, 0.7) * 30000.0))
+	return _loop_pcm(data, count)
+
+func _loop_pcm(data: PackedByteArray, count: int) -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = count
+	return stream
+
+func _render_ambience(theme: String) -> AudioStreamWAV:
+	var count: int = RATE * 12
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var low: float = 0.0
+	var seed_value: int = absi(hash(theme)) % 2147483647
+	for i in range(count):
+		seed_value = (seed_value * 48271) % 2147483647
+		var noise: float = float(seed_value) / 1073741823.5 - 1.0
+		low = lerpf(low, noise, 0.06 if theme == "town" else 0.018)
+		var time: float = float(i) / RATE
+		var swell: float = 0.3 + 0.2 * sin(time / 12.0 * TAU)
+		var air: float = low * swell
+		if theme == "crystal_depths": air += sin(time * 660 * TAU) * pow(maxf(0.0, sin(time / 3.0 * TAU)), 12.0) * 0.03
+		data.encode_s16(i * 2, int(clampf(air, -0.8, 0.8) * 20000.0))
+	return _loop_pcm(data, count)
+
+
+func shutdown() -> void:
+	for player in voices:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	for player in [music_player, ambience_player]:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	streams.clear()
+	music_streams.clear()
+
+func _exit_tree() -> void:
+	shutdown()

@@ -10,7 +10,7 @@ const TouchControls = preload("res://touch_controls.gd")
 const GameAudio = preload("res://audio.gd")
 const HUD_FONT = preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
 const UI_FONT = preload("res://assets/fonts/DejaVuSansMono.ttf")
-const VERSION := "0.2.0-v1core"
+const VERSION := "0.3.0-depth"
 const MOVE_REPEAT := 0.11
 
 const PORTRAIT_UI_WIDTH := 560.0
@@ -55,6 +55,7 @@ var benchmark_secs: float = 0.0
 var benchmark_count: int = 0
 var benchmark_warmup: float = 0.0
 var benchmark_path: String = "user://fps_benchmark.json"
+var shutting_down := false
 var fps_accum: float = 0.0
 var fps_frames: int = 0
 var show_fps: bool = false
@@ -131,7 +132,7 @@ func _ready() -> void:
 	capture_start_ms = Time.get_ticks_msec()
 	if not test_path.is_empty():
 		var ok: bool = Tests.new().run(test_path, self)
-		get_tree().quit(0 if ok else 1)
+		await finish_application(0 if ok else 1)
 
 ## Capture/test helper only (never bound to player input).
 func _debug_enter(dungeon: int, floor_value: int) -> void:
@@ -180,7 +181,7 @@ func _notification(what: int) -> void:
 	# Interrupted sessions: persist whenever the app is closed or backgrounded.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_on_interrupt()
-		get_tree().quit()
+		finish_application()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_save_on_interrupt()
 
@@ -295,7 +296,7 @@ func layout() -> void:
 	banner.position = Vector2(0, ui_size.y * 0.24)
 	banner.size = Vector2(ui_size.x, 80)
 	var touch: bool = touch_ui_wanted()
-	touch_controls.visible = touch and screen == "game"
+	touch_controls.set_gameplay_enabled(touch and screen == "game" and not menu_open)
 	touch_controls.layout(ui_size, insets)
 	var log_bottom: float = ui_size.y - insets.w - 16 - (touch_controls.bottom_reserved() if touch else 0.0)
 	log_label.size = Vector2(minf(ui_size.x - 40 - insets.x - insets.z, 760), 96)
@@ -329,6 +330,8 @@ func sync_render_resolution() -> void:
 # ---------------------------------------------------------------- menus
 func open_menu(title: String, entries: Array, back: Callable = Callable(), desc: String = "") -> void:
 	menu_open = true
+	touch_controls.set_gameplay_enabled(false)
+	move_cooldown = 0.0
 	menu_back = back
 	menu_title.text = title
 	menu_desc.text = desc
@@ -430,6 +433,10 @@ func open_pause() -> void:
 	var entries: Array = [
 		_entry("Resume", close_menu),
 		_entry("Bag", open_bag),
+		_entry("Mog orders: " + sim.partner_command, open_partner_orders),
+		_entry("Guided first floor: %s" % ("off" if sim.tutorial.get("dismissed", false) else "on"), func():
+			sim.tutorial.dismissed = not sim.tutorial.get("dismissed", false)
+			open_pause()),
 		_entry("Save now", func():
 			var ok: bool = sim.save_game()
 			sim.note("Game saved." if ok else "Save failed: %s" % sim.last_save_error)
@@ -522,6 +529,13 @@ func open_shop() -> void:
 			entries.append(_entry("Repair %s  %d gil" % [s, cost], func():
 				_town_act("repair", s)
 				open_shop(), "Restore durability to full.", sim.money < cost))
+	for kind in sim.DATA.training:
+		var training_kind: String = str(kind)
+		var cost: int = sim.training_cost(training_kind)
+		if cost > 0:
+			entries.append(_entry("%s  %d gil" % [sim.DATA.training[training_kind].name, cost], func():
+				_town_act("train", training_kind)
+				open_shop(), "Permanent improvement, kept after a fall. Requires the first guardian seal.", sim.money < cost or sim.cleared_count() < 1))
 	entries.append(_entry("Sell…", open_sell))
 	entries.append(_entry("Leave", close_menu))
 	open_menu("Pip's Shop   %d gil" % sim.money, entries, close_menu, sim.message)
@@ -559,6 +573,13 @@ func open_chest() -> void:
 
 func open_stove() -> void:
 	var entries: Array = []
+	for slot in ["claw", "saddle"]:
+		var target_slot: String = slot
+		var cost: int = sim.temper_cost(slot)
+		if cost > 0:
+			entries.append(_entry("Temper %s  %d gil" % [slot, cost], func():
+				_town_act("temper", target_slot)
+				open_stove(), "Add +1 and restore durability. Maximum +9.", sim.money < cost))
 	for i in range(sim.inventory.size()):
 		var idx := i
 		var it: Dictionary = sim.inventory[i]
@@ -602,6 +623,9 @@ func open_result() -> void:
 			"All three guardians defeated in %d actions with %d falls. The dungeons stay open." % [sim.total_turns, sim.deaths])
 
 func _open_interaction(kind: String) -> void:
+	if kind.begins_with("npc_"):
+		open_dialogue(kind.trim_prefix("npc_"))
+		return
 	match kind:
 		"shop": open_shop()
 		"chest": open_chest()
@@ -703,7 +727,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func do_action(action: String, arg: Variant = null) -> void:
-	if screen != "game":
+	if screen != "game" or menu_open:
 		return
 	var changed: bool = sim.act(action, arg)
 	if not changed and action in ["use", "equip", "drop", "forge", "enter", "stairs"]:
@@ -732,15 +756,17 @@ func refresh(instant: bool = false) -> void:
 	audio.handle_events(sim.events)
 	art.sync(sim, instant)
 	sim.events.clear()
-	audio.set_theme(sim.theme_id() if screen == "game" else "town")
+	audio.set_theme(("boss" if sim.boss_alive() else sim.theme_id()) if screen == "game" else "town")
 	var lines: Array = []
 	for i in range(mini(3, sim.history.size()) - 1, -1, -1):
 		lines.append(sim.history[i])
+	var guide: String = sim.tutorial_hint()
+	if guide != "": lines.push_front(guide)
 	log_label.text = "\n".join(lines)
 	log_label.visible = screen == "game" and not menu_open
 	hud.visible = screen == "game"
 	banner.text = "C D 3" if screen == "title" else ""
-	touch_controls.visible = touch_ui_wanted() and screen == "game" and not menu_open
+	touch_controls.set_gameplay_enabled(touch_ui_wanted() and screen == "game" and not menu_open)
 	if touch_controls.visible:
 		touch_controls.set_label("interact", "STAIRS" if sim.status == "playing" and sim.player == sim.stairs else "USE")
 	hud_canvas.queue_redraw()
@@ -765,7 +791,7 @@ func draw_hud(canvas: Control) -> void:
 	var hp_ratio: float = float(sim.hp) / maxf(1.0, sim.max_hp)
 	_bar(canvas, Rect2(x, y, 250, 24), hp_ratio, Color("d94a3a") if hp_ratio < 0.3 else Color("3fae5a"), "HP %d/%d" % [sim.hp, sim.max_hp])
 	_bar(canvas, Rect2(x, y + 34, 250, 24), sim.energy / 100.0, Color("c9952a") if sim.energy > 20 else Color("d94a3a"), "Energy %d" % sim.energy)
-	var info := "Lv%d  %d gil%s" % [sim.level, sim.money, "  POISON" if sim.poison > 0 else ""]
+	var info := "Lv%d  %d gil" % [sim.level, sim.money]
 	var info_at := Vector2(x, y + 84) if narrow else Vector2(x + 266, y + 19)
 	var gear_at := Vector2(x, y + 110) if narrow else Vector2(x + 266, y + 53)
 	canvas.draw_string_outline(UI_FONT, info_at, info, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
@@ -773,6 +799,11 @@ func draw_hud(canvas: Control) -> void:
 	var gear := "Mog %d/%d" % [sim.mog_hp, sim.mog_max_hp] if sim.mog_active() else "Mog resting"
 	canvas.draw_string_outline(UI_FONT, gear_at, gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 6, Color("17100e"))
 	canvas.draw_string(UI_FONT, gear_at, gear, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("cfe8ff"))
+	var condition_line: String = status_summary()
+	if not condition_line.is_empty():
+		var condition_at: Vector2 = Vector2(x, y + 138) if narrow else Vector2(x + 266, y + 82)
+		canvas.draw_string_outline(UI_FONT, condition_at, condition_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if narrow else 16, 5, Color("17100e"))
+		canvas.draw_string(UI_FONT, condition_at, condition_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if narrow else 16, Color("ffe3aa"))
 	# Boss bar, or the foe you are facing.
 	var focus_enemy: Dictionary = {}
 	for e in sim.enemies:
@@ -784,7 +815,7 @@ func draw_hud(canvas: Control) -> void:
 			focus_enemy = sim.enemies[fi]
 	if not focus_enemy.is_empty():
 		var w: float = 310.0 if narrow else minf(520.0, ui_size.x - 60.0)
-		var by: float = y + 124 if narrow else (insets.y + 132 if ui_size.x < 1000 else insets.y + 14)
+		var by: float = y + 160 if narrow else (insets.y + 132 if ui_size.x < 1000 else insets.y + 14)
 		var rect := Rect2(x if narrow else maxf((ui_size.x - w) * 0.5, x + 380.0), by, w, 24)
 		var tag: String = str(focus_enemy.name)
 		if int(focus_enemy.slow) > 0:
@@ -859,7 +890,7 @@ func _finish_benchmark() -> void:
 		f.store_string(JSON.stringify(payload, "\t"))
 		f.close()
 	print("BENCHMARK_RESULTS: ", JSON.stringify(payload))
-	get_tree().quit()
+	await finish_application()
 
 func capture() -> void:
 	await RenderingServer.frame_post_draw
@@ -879,4 +910,44 @@ func capture() -> void:
 		file.store_string(JSON.stringify(report, "  "))
 		file.close()
 	print("SCREENSHOT ", path, " result=", result)
-	get_tree().quit(0 if result == OK else 1)
+	await finish_application(0 if result == OK else 1)
+
+
+func open_partner_orders() -> void:
+	var entries: Array = []
+	for order in ["assist", "guard", "hold"]:
+		var command: String = order
+		var description: String = {"assist": "Follow and attack nearby foes.", "guard": "Follow without attacking; reduce enemy damage by 2 when adjacent.", "hold": "Stay here and defend the current position. Swap with Mog to get past."}[order]
+		entries.append(_entry(order.capitalize() + (" · selected" if sim.partner_command == order else ""), func():
+			_town_act("command", command)
+			open_partner_orders(), description))
+	entries.append(_entry("Back", open_pause))
+	open_menu("Mog orders", entries, open_pause, "Orders do not spend a turn. Mog recovers on the next floor if knocked out.")
+
+func open_dialogue(id: String, page: int = 0) -> void:
+	var conversation: Dictionary = sim.dialogue(id)
+	if conversation.is_empty(): return
+	if page == 0: _town_act("talk", id)
+	var lines: Array = conversation.lines
+	var entries: Array = []
+	if page + 1 < lines.size(): entries.append(_entry("Continue", func(): open_dialogue(id, page + 1)))
+	entries.append(_entry("Goodbye", close_menu))
+	open_menu(str(conversation.name), entries, close_menu, str(lines[clampi(page, 0, lines.size() - 1)]))
+
+
+func status_summary() -> String:
+	var names: Array[String] = []
+	if sim.poison > 0: names.append("POISON %d" % sim.poison)
+	for key in ["burn", "blind", "guard", "haste", "regen"]:
+		if int(sim.effects_status[key]) > 0: names.append("%s %d" % [key.to_upper(), int(sim.effects_status[key])])
+	return " · ".join(names)
+
+
+func finish_application(code: int = 0) -> void:
+	if shutting_down: return
+	shutting_down = true
+	set_process(false)
+	audio.shutdown()
+	# Flush AudioServer's queued playback references before destroying the tree.
+	await get_tree().create_timer(maxf(0.3, AudioServer.get_output_latency() * 3.0)).timeout
+	get_tree().quit(code)

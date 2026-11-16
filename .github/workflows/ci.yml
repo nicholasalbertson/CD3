@@ -22,7 +22,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/godot
-          key: godot-${{ env.GODOT_VERSION }}-linux-web
+          key: godot-${{ env.GODOT_VERSION }}-desktop-web-v2
       - name: Download Godot and export templates
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -32,7 +32,7 @@ jobs:
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q godot.zip && rm godot.zip
           curl -fsSL -o tpl.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
-          unzip -qj tpl.tpz templates/version.txt templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/linux_release.x86_64 templates/linux_debug.x86_64 -d templates
+          unzip -qj tpl.tpz templates/version.txt templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/macos.zip -d templates
           rm tpl.tpz
       - name: Install export templates
         run: |
@@ -50,8 +50,8 @@ jobs:
         run: |
           cd app
           "$GODOT_BIN" --headless --path . --script res://e2e_playthrough.gd -- --seeds 12 --profile naive --cap 20000 --report-only --out "$PWD/artifacts/balance-naive.json" | grep E2E
-      - name: Export Web and Linux builds
-        run: sh app/release.sh && cat dist/MANIFEST.json
+      - name: Export private Web, Linux, Windows and macOS builds
+        run: sh app/release.sh --all-platforms && cat dist/MANIFEST.json
       - name: Self-test inside the exported Linux build
         run: ./dist/linux/cd3.x86_64 --headless -- --self-test "$PWD/dist/exported-self-test.json" | grep SELF_TEST
       - uses: actions/upload-artifact@v4

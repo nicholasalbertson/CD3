@@ -25,7 +25,7 @@ run_check() {
         cat "artifacts/$check_name.log" >&2
         return 1
     fi
-    if grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:' "artifacts/$check_name.log"; then
+    if grep -E 'SCRIPT ERROR:|Parse Error:|^ERROR:|ObjectDB instances leaked' "artifacts/$check_name.log"; then
         return 1
     fi
     printf 'PASS %s\n' "$check_name"
@@ -39,7 +39,8 @@ test -s artifacts/self-test.json
 #   godot --headless --path app --script res://e2e_playthrough.gd -- --seeds 20
 run_check e2e "$godot_bin" --headless --path "$app_dir" --script res://e2e_playthrough.gd -- --seeds 6 --out "$app_dir/artifacts/e2e.json"
 test -s artifacts/e2e.json
-run_check smoke "$godot_bin" --headless --path "$app_dir" --quit-after 10
+# Exercise the normal shutdown path so AudioServer can release queued streams.
+run_check smoke "$godot_bin" --headless --path "$app_dir" -- --town --benchmark 0.2 "$app_dir/artifacts/smoke-benchmark.json"
 
 # NOTE: render_regressions.gd and shader_verification.gd are retired from the
 # default build. They exercise the prototype rendering chain

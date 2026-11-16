@@ -7,70 +7,41 @@ extends RefCounted
 ## AI behaviour below is an ESTIMATE authored for this rebuild, not a measured
 ## original-game value. Do not relabel without the L0 measurement lab.
 
+const GameData = preload("res://game_data.gd")
+static var DATA: Dictionary = GameData.load_balance()
+
 const SAVE_VERSION := 2
 const SAVE_FORMAT := "cd3-save"
 const SAVE_PATH := "user://cd3_save.json"
 const LEGACY_SAVE_PATH := "user://cd2_v1_save.json"
 
-const ATB_LIMIT := 100 ## DOCUMENTED concept; threshold value ESTIMATE
+static var ATB_LIMIT: int = int(DATA.rules.atb_limit)
 ## ESTIMATE: enemy ATB gained per player action (before enemy speed multiplier).
-const COSTS := {"move": 60, "attack": 80, "item": 80, "wait": 60, "equip": 40, "forge": 80, "stairs": 0}
+static var COSTS: Dictionary = DATA.costs
 const STEP_DIRS: Array[Vector2i] = [
 	Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN,
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)
 ]
-const INV_CAP := 16 ## ESTIMATE
-const STORAGE_CAP := 32 ## ESTIMATE
-const MAX_ENERGY := 100
-const HUNGER_PERIOD := 3 ## ESTIMATE: actions per 1 energy
-const REGEN_PERIOD := 7 ## ESTIMATE: actions per 1 natural HP while fed
-const SPAWN_PERIOD := 45 ## ESTIMATE: actions between wandering reinforcements
-const CRIT_DENOM := 16 ## ESTIMATE: 1-in-N critical
-const ENEMY_MISS_DENOM := 10 ## ESTIMATE: 1-in-N enemy miss
+static var INV_CAP: int = int(DATA.rules.inventory_cap)
+static var STORAGE_CAP: int = int(DATA.rules.storage_cap)
+static var MAX_ENERGY: int = int(DATA.rules.max_energy)
+static var HUNGER_PERIOD: int = int(DATA.rules.hunger_period)
+static var REGEN_PERIOD: int = int(DATA.rules.regen_period)
+static var SPAWN_PERIOD: int = int(DATA.rules.spawn_period)
+static var CRIT_DENOM: int = int(DATA.rules.crit_denom)
+static var ENEMY_MISS_DENOM: int = int(DATA.rules.enemy_miss_denom)
 const NO_CELL := Vector2i(-1, -1)
 
 ## V1 dungeon table. Floor counts ESTIMATE; last floor is the boss arena.
-const DUNGEONS := [
-	{"id": 1, "name": "Lantern Hollow", "theme": "mysterious_dungeon", "floors": 4, "size": Vector2i(30, 20),
-		"boss": "warden", "pool": ["goblin", "goblin", "skeleton"], "tier": 0, "reward": 150},
-	{"id": 2, "name": "Crystal Depths", "theme": "crystal_depths", "floors": 5, "size": Vector2i(34, 22),
-		"boss": "sentinel", "pool": ["goblin", "skeleton", "skeleton", "bomb"], "tier": 1, "reward": 300},
-	{"id": 3, "name": "Ember Sanctuary", "theme": "ember_sanctuary", "floors": 6, "size": Vector2i(38, 24),
-		"boss": "behemoth", "pool": ["skeleton", "bomb", "bomb", "tonberry", "malboro"], "tier": 2, "reward": 600},
-]
+static var DUNGEONS: Array = DATA.dungeons
 
 ## ESTIMATE bestiary. speed multiplies ATB gain; art = billboard family.
-const ENEMY_DEFS := {
-	"goblin": {"name": "Goblin", "hp": 12, "atk": 5, "def": 0, "speed": 1.0, "xp": 6, "gil": 6, "art": "goblin"},
-	"skeleton": {"name": "Skeleton", "hp": 16, "atk": 6, "def": 1, "speed": 0.9, "xp": 10, "gil": 9, "art": "skeleton"},
-	"bomb": {"name": "Bomb", "hp": 14, "atk": 5, "def": 0, "speed": 1.1, "xp": 11, "gil": 8, "art": "bomb"},
-	"tonberry": {"name": "Tonberry", "hp": 32, "atk": 13, "def": 2, "speed": 0.55, "xp": 28, "gil": 30, "art": "tonberry"},
-	"malboro": {"name": "Malboro", "hp": 28, "atk": 8, "def": 1, "speed": 0.8, "xp": 20, "gil": 18, "art": "malboro"},
-	"warden": {"name": "Hollow Warden", "hp": 90, "atk": 8, "def": 1, "speed": 1.0, "xp": 60, "gil": 0, "art": "goblin", "boss": true},
-	"sentinel": {"name": "Crystal Sentinel", "hp": 150, "atk": 11, "def": 2, "speed": 1.05, "xp": 120, "gil": 0, "art": "skeleton", "boss": true},
-	"behemoth": {"name": "Ember Behemoth", "hp": 230, "atk": 14, "def": 3, "speed": 1.0, "xp": 250, "gil": 0, "art": "behemoth", "boss": true},
-}
+static var ENEMY_DEFS: Dictionary = DATA.enemies
 
 ## ESTIMATE item table. cat: food | book | feather | claw | saddle.
-const ITEM_DEFS := {
-	"dew": {"name": "Dew Bottle", "cat": "food", "price": 30, "desc": "Restores HP."},
-	"nut": {"name": "Gysahl Nut", "cat": "food", "price": 20, "desc": "Restores energy."},
-	"book_spark": {"name": "Spark Book", "cat": "book", "price": 90, "desc": "Scorches every foe within 3 tiles."},
-	"book_chill": {"name": "Chill Book", "cat": "book", "price": 90, "desc": "Slows every foe within 4 tiles."},
-	"feather_escape": {"name": "Escape Feather", "cat": "feather", "price": 60, "desc": "Returns you to Pip's Rest with your bag."},
-	"claw_wood": {"name": "Wood Claw", "cat": "claw", "power": 2, "dur": 30, "price": 40, "desc": "Claw."},
-	"claw_iron": {"name": "Iron Claw", "cat": "claw", "power": 4, "dur": 40, "price": 160, "desc": "Claw."},
-	"claw_mythril": {"name": "Mythril Claw", "cat": "claw", "power": 6, "dur": 50, "price": 380, "desc": "Claw."},
-	"claw_ember": {"name": "Ember Claw", "cat": "claw", "power": 8, "dur": 45, "price": 700, "desc": "Claw."},
-	"saddle_leather": {"name": "Leather Saddle", "cat": "saddle", "power": 1, "dur": 30, "price": 40, "desc": "Saddle."},
-	"saddle_iron": {"name": "Iron Saddle", "cat": "saddle", "power": 3, "dur": 40, "price": 160, "desc": "Saddle."},
-	"saddle_mythril": {"name": "Mythril Saddle", "cat": "saddle", "power": 5, "dur": 50, "price": 380, "desc": "Saddle."},
-}
+static var ITEM_DEFS: Dictionary = DATA.items
 ## Shop stock: [item id, dungeons that must be cleared first].
-const SHOP_STOCK := [
-	["dew", 0], ["nut", 0], ["feather_escape", 0], ["book_spark", 0], ["book_chill", 0],
-	["claw_iron", 1], ["saddle_iron", 1], ["claw_mythril", 2], ["saddle_mythril", 2],
-]
+static var SHOP_STOCK: Array = DATA.shop
 
 ## Authored hub. # wall, . floor, digits gates, C chest, S stove, B bed, P shop, ~ fountain.
 const TOWN_MAP := [
@@ -126,6 +97,11 @@ var identified: Dictionary = {}
 var boss_cleared: Dictionary = {} ## int dungeon id -> true
 
 var partner_id: String = "mog"
+var partner_command: String = "assist"
+var training: Dictionary = {"vitality": 0, "mog": 0}
+var effects_status: Dictionary = {"guard": 0, "haste": 0, "regen": 0, "burn": 0, "blind": 0}
+var talked: Dictionary = {}
+var tutorial: Dictionary = {"move": false, "attack": false, "item": false, "dismissed": false}
 var follower: Vector2i = TOWN_START + Vector2i.LEFT
 var mog_hp: int = 20
 var mog_max_hp: int = 20
@@ -150,6 +126,11 @@ var _flow_valid: bool = false
 
 # ---------------------------------------------------------------- lifecycle
 func start(seed_value: int = 42, _begin_in_town: bool = true) -> void:
+	training = {"vitality": 0, "mog": 0}
+	effects_status = {"guard": 0, "haste": 0, "regen": 0, "burn": 0, "blind": 0}
+	partner_command = "assist"
+	talked = {}
+	tutorial = {"move": false, "attack": false, "item": false, "dismissed": false}
 	run_seed = seed_value
 	crng.seed = hash([seed_value, "combat"])
 	level = 1
@@ -174,10 +155,10 @@ func start(seed_value: int = 42, _begin_in_town: bool = true) -> void:
 	note("Pip's Rest. Walk into things to use them; the three gates lead below.")
 
 func _max_hp_for(lv: int) -> int:
-	return 24 + 5 * (lv - 1) ## ESTIMATE
+	return int(DATA.progression.base_hp) + int(DATA.progression.hp_per_level) * (lv - 1) + int(training.vitality) * int(DATA.training.vitality.bonus) ## ESTIMATE
 
 func xp_to_next(lv: int) -> int:
-	return 12 * lv + 4 * lv * lv ## ESTIMATE
+	return int(DATA.progression.xp_linear) * lv + int(DATA.progression.xp_quadratic) * lv * lv ## ESTIMATE
 
 func _refresh_mog(full: bool) -> void:
 	mog_max_hp = 16 + 4 * level ## ESTIMATE
@@ -245,6 +226,11 @@ func go_town() -> void:
 				"P": objects[c] = "shop"
 				"~": objects[c] = "fountain"
 			seen[c] = true
+	for id in DATA.npcs:
+		var cell: Array = DATA.npcs[id].cell
+		objects[Vector2i(int(cell[0]), int(cell[1]))] = "npc_" + str(id)
+	for key in effects_status:
+		effects_status[key] = 0
 	rooms.append(Rect2i(1, 2, size.x - 2, size.y - 3))
 	player = TOWN_START
 	follower = TOWN_START + Vector2i.LEFT
@@ -486,12 +472,11 @@ func _free_cell_in(room: int) -> Vector2i:
 
 func _roll_item(tier: int) -> Dictionary:
 	var roll: float = rng.randf()
-	if roll < 0.24: return make_item("dew")
-	if roll < 0.44: return make_item("nut")
-	if roll < 0.56: return make_item("book_spark")
-	if roll < 0.66: return make_item("book_chill")
-	if roll < 0.72: return make_item("feather_escape")
-	if roll < 0.80: return {"id": "gil", "amount": 15 + rng.randi_range(0, 20) * (tier + 1)}
+	if roll < float(DATA.loot.consumable_chance):
+		var pool: Array = DATA.loot.consumables[clampi(tier, 0, DATA.loot.consumables.size() - 1)]
+		return make_item(str(pool[rng.randi_range(0, pool.size() - 1)]))
+	if roll < float(DATA.loot.consumable_chance) + float(DATA.loot.gil_chance):
+		return {"id": "gil", "amount": 15 + rng.randi_range(0, 20) * (tier + 1)}
 	var claws := ["claw_wood", "claw_iron", "claw_mythril", "claw_ember"]
 	var saddles := ["saddle_leather", "saddle_iron", "saddle_mythril"]
 	var grade: int = clampi(tier + (1 if rng.randf() < 0.3 else 0), 0, 3)
@@ -607,7 +592,7 @@ func defense_power() -> int:
 	return 0
 
 func mog_attack() -> int:
-	return 2 + level ## ESTIMATE
+	return 2 + level + int(training.mog) * int(DATA.training.mog.bonus) ## ESTIMATE
 
 func item_name(it: Dictionary) -> String:
 	if it.is_empty():
@@ -781,6 +766,18 @@ func act(action: String, arg: Variant = null) -> bool:
 			return _do_store(int(arg))
 		"take":
 			return _do_take(int(arg))
+		"train":
+			return _do_train(str(arg))
+		"temper":
+			return _do_temper(str(arg))
+		"talk":
+			return _do_talk(str(arg))
+		"command":
+			if str(arg) not in ["assist", "guard", "hold"]:
+				return false
+			partner_command = str(arg)
+			note("Mog: " + partner_command + ".")
+			return true
 		"buy":
 			return _do_buy(str(arg))
 		"sell":
@@ -798,6 +795,8 @@ func act(action: String, arg: Variant = null) -> bool:
 			return false
 	if cost < 0:
 		return false
+	if action == "move" and status == "playing": tutorial["move"] = true
+	if action == "use" and status == "playing": tutorial["item"] = true
 	if status == "town":
 		# Town is safe: no hunger, no ATB. Mog still tags along.
 		_mog_follow()
@@ -808,9 +807,12 @@ func act(action: String, arg: Variant = null) -> bool:
 	return true
 
 func _end_turn(cost: int) -> void:
+	if int(effects_status.haste) > 0:
+		cost = maxi(1, int(round(cost * 0.65)))
 	turns += 1
 	total_turns += 1
 	_flow_valid = false
+	effects_status.blind = maxi(0, int(effects_status.blind) - 1)
 	_mog_turn()
 	_tick_survival()
 	if hp > 0:
@@ -818,17 +820,25 @@ func _end_turn(cost: int) -> void:
 	if hp > 0 and turns % SPAWN_PERIOD == 0 and not is_boss_floor():
 		_spawn_reinforcement()
 	_reveal_around_player()
+	for key in ["guard", "haste"]:
+		effects_status[key] = maxi(0, int(effects_status[key]) - 1)
 	if hp <= 0:
 		_on_defeat()
 
 func _tick_survival() -> void:
+	if int(effects_status.burn) > 0:
+		effects_status.burn = int(effects_status.burn) - 1
+		_hurt_player(2, "burn")
+	if int(effects_status.regen) > 0:
+		effects_status.regen = int(effects_status.regen) - 1
+		if hp > 0: hp = mini(max_hp, hp + 2)
 	if total_turns % HUNGER_PERIOD == 0:
 		energy = maxi(0, energy - 1)
 	if energy <= 0:
 		_hurt_player(1, "hunger")
 		if total_turns % 5 == 0:
 			note("You are starving!")
-	elif hp < max_hp and total_turns % REGEN_PERIOD == 0:
+	elif hp > 0 and hp < max_hp and total_turns % REGEN_PERIOD == 0:
 		hp += 1
 	if poison > 0:
 		poison -= 1
@@ -837,6 +847,8 @@ func _tick_survival() -> void:
 func _hurt_player(amount: int, source: String) -> void:
 	if amount <= 0:
 		return
+	if source == "enemy" and int(effects_status.guard) > 0:
+		amount = maxi(1, amount - 3)
 	hp = maxi(0, hp - amount)
 	_emit({"type": "hurt", "target": "player", "amount": amount, "source": source})
 
@@ -961,6 +973,11 @@ func _do_attack() -> int:
 		_emit({"type": "swing"})
 		return int(COSTS.attack)
 	var e: Dictionary = enemies[hit]
+	tutorial["attack"] = true
+	if int(effects_status.blind) > 0 and crng.randi_range(0, 2) == 0:
+		note("Blindness: your strike misses.")
+		_emit({"type": "swing"})
+		return int(COSTS.attack)
 	var crit: bool = crng.randi_range(1, CRIT_DENOM) == 1
 	var dmg: int = maxi(1, attack_power() - int(e["def"]) + crng.randi_range(-1, 1))
 	if crit:
@@ -974,6 +991,7 @@ func _do_attack() -> int:
 	return int(COSTS.attack)
 
 func _damage_enemy(e: Dictionary, dmg: int, crit: bool, source: String) -> void:
+	e["sleep"] = 0
 	e.hp = maxi(0, int(e.hp) - dmg)
 	if str(e.state) == "asleep" or str(e.state) == "wander":
 		e.state = "chase"
@@ -1007,8 +1025,9 @@ func _on_enemy_death(e: Dictionary) -> void:
 		reward["plus"] = 1
 		ground[Vector2i(9, 4)] = reward
 		note("%s falls! The way out opens." % e.name)
-	elif not e.boss and crng.randf() < 0.12 and not ground.has(e.pos) and e.pos != stairs: ## ESTIMATE drop rate
-		ground[e.pos] = make_item("dew" if crng.randf() < 0.5 else "nut")
+	elif not e.boss and crng.randf() < float(DATA.loot.enemy_drop_chance) and not ground.has(e.pos) and e.pos != stairs: ## ESTIMATE drop rate
+		var drops: Array = DATA.loot.enemy_consumables
+		ground[e.pos] = make_item(str(drops[crng.randi_range(0, drops.size() - 1)]))
 
 func _gain_xp(amount: int) -> void:
 	xp += amount
@@ -1079,10 +1098,43 @@ func _do_use(i: int) -> int:
 	var cat := item_cat(it)
 	if cat == "claw" or cat == "saddle":
 		return _do_equip(i)
-	if status == "town" and cat != "food":
+	if status == "town" and str(it.id) not in ["dew", "nut", "high_dew", "remedy"]:
 		note("No need for that in town.")
 		return -1
 	match str(it.id):
+		"high_dew":
+			if hp >= max_hp: return -1
+			var heal := maxi(1, int(max_hp * float(ITEM_DEFS.high_dew.heal_fraction)))
+			hp = mini(max_hp, hp + heal)
+			_emit({"type": "heal", "amount": heal})
+			note("High Dew restores %d HP." % heal)
+		"remedy":
+			if poison <= 0 and int(effects_status.burn) <= 0 and int(effects_status.blind) <= 0: return -1
+			poison = 0
+			effects_status.burn = 0
+			effects_status.blind = 0
+			_emit({"type": "heal", "amount": 0})
+			note("Remedy clears your ailments.")
+		"ward_tonic", "swift_tonic", "regen_draught":
+			var effect: String = {"ward_tonic": "guard", "swift_tonic": "haste", "regen_draught": "regen"}[str(it.id)]
+			effects_status[effect] = int(ITEM_DEFS[it.id].duration)
+			note(str(ITEM_DEFS[it.id].name) + " takes effect.")
+			_emit({"type": "book", "kind": effect})
+		"book_sleep", "book_wind":
+			identified[it.id] = true
+			for e in enemies:
+				if int(e.hp) <= 0 or chebyshev(e.pos, player) > int(ITEM_DEFS[it.id].radius): continue
+				if it.id == "book_sleep":
+					if not bool(e.boss): e["sleep"] = int(ITEM_DEFS[it.id].duration)
+				else:
+					var away: Vector2i = e.pos - player
+					away = Vector2i(signi(away.x), signi(away.y))
+					if can_step(e.pos, away) and not _occupied(e.pos + away, int(e.id)): e.pos += away
+					var warned: int = _owner_telegraph(e)
+					if warned >= 0: telegraphs.remove_at(warned)
+					e.atb = 0.0
+			note(str(ITEM_DEFS[it.id].name) + " releases its magic.")
+			_emit({"type": "book", "kind": "sleep" if it.id == "book_sleep" else "wind"})
 		"dew":
 			if hp >= max_hp and poison <= 0:
 				note("You are already healthy.")
@@ -1316,6 +1368,7 @@ func _place_follower() -> void:
 			return
 
 func _mog_follow() -> void:
+	if partner_command == "hold": return
 	if not mog_active() or chebyshev(follower, player) <= 1:
 		return
 	var nx := _step_by_field(follower, flow_now(), -2)
@@ -1328,6 +1381,9 @@ func flow_now() -> Dictionary:
 
 func _mog_turn() -> void:
 	if not mog_active():
+		return
+	if partner_command == "guard":
+		_mog_follow()
 		return
 	# Attack an adjacent foe (prefer the one the player is facing).
 	var target := -1
@@ -1346,6 +1402,7 @@ func _mog_turn() -> void:
 		_emit({"type": "mog_attack", "cell": e.pos})
 		_damage_enemy(e, dmg, false, "mog")
 		return
+	if partner_command == "hold": return
 	if chebyshev(follower, player) > 1:
 		var nx := _step_by_field(follower, flow(), -2)
 		if nx != player:
@@ -1380,6 +1437,9 @@ func advance_enemies(base_amount: float) -> void:
 				e.slow = int(e.slow) - 1
 			if int(e.cooldown) > 0:
 				e.cooldown = int(e.cooldown) - 1
+			if int(e.get("sleep", 0)) > 0:
+				e["sleep"] = int(e.sleep) - 1
+				continue
 			var was_winding: bool = _owner_telegraph(e) >= 0
 			_enemy_act(e)
 			# A telegraph started during this player action must stay visible for
@@ -1409,6 +1469,8 @@ func _resolve_telegraph(e: Dictionary, t: Dictionary) -> void:
 				break
 	if player in cells:
 		_strike_player(e, int(t.dmg), true)
+		if kind == "cinder": effects_status.burn = maxi(int(effects_status.burn), 4)
+		if kind == "dazzle": effects_status.blind = maxi(int(effects_status.blind), 4)
 		if kind == "breath":
 			poison = maxi(poison, 8)
 			note("Bad breath! You are poisoned.")
@@ -1427,13 +1489,17 @@ func _strike_player(e: Dictionary, raw: int, unavoidable: bool = false) -> void:
 		note("%s misses." % e.name)
 		_emit({"type": "miss", "id": int(e.id)})
 		return
+	if partner_command == "guard" and mog_active() and chebyshev(follower, player) <= 1:
+		raw = maxi(1, raw - 2)
 	var dmg: int = maxi(1, raw - defense_power() + crng.randi_range(-1, 1))
 	if not saddle.is_empty() and int(saddle.dur) > 0:
 		saddle.dur = int(saddle.dur) - 1
 		if int(saddle.dur) == 0:
 			note("Your %s breaks!" % ITEM_DEFS[saddle.id].name)
 			_emit({"type": "break", "slot": "saddle"})
+	var hp_before: int = hp
 	_hurt_player(dmg, "enemy")
+	dmg = hp_before - hp
 	_emit({"type": "enemy_attack", "id": int(e.id)})
 	note("%s hits you for %d." % [e.name, dmg])
 
@@ -1452,6 +1518,23 @@ func _enemy_act(e: Dictionary) -> void:
 	var d: int = chebyshev(e.pos, player)
 	var adjacent: bool = d == 1 and can_reach(e.pos, player)
 	match str(e.kind):
+		"goblin":
+			if adjacent and int(e.cooldown) <= 0:
+				e.cooldown = 3
+				_telegraph(e, [player], 1, int(e.atk) + 2, "club")
+				note("The Goblin raises its club — step aside!")
+				return
+		"tonberry":
+			if adjacent and int(e.cooldown) <= 0:
+				e.cooldown = 4
+				_telegraph(e, [player], 2, int(e.atk) * 2, "knife")
+				note("The Tonberry steadies its knife. Move before it strikes!")
+				return
+		"cinder_wisp", "crystal_mite":
+			if d <= 3 and int(e.cooldown) <= 0:
+				e.cooldown = 4
+				_telegraph(e, [player], 1, int(e.atk), "cinder" if str(e.kind) == "cinder_wisp" else "dazzle")
+				return
 		"skeleton":
 			var dir := _aligned_dir(e.pos, player)
 			if not adjacent and dir != Vector2i.ZERO and d <= 4 and int(e.cooldown) <= 0:
@@ -1704,6 +1787,7 @@ func to_save_data() -> Dictionary:
 		"hp": hp, "max_hp": max_hp, "level": level, "xp": xp, "energy": energy, "money": money, "poison": poison,
 		"claw": claw, "saddle": saddle, "inventory": inventory, "storage": storage,
 		"identified": identified.keys(), "boss_cleared": cleared,
+		"training": training, "effects_status": effects_status, "partner_command": partner_command, "talked": talked, "tutorial": tutorial,
 		"mog_hp": mog_hp, "player": [player.x, player.y], "follower": [follower.x, follower.y],
 		"facing": [facing.x, facing.y], "stairs": [stairs.x, stairs.y],
 		"enemies": enemy_list, "next_enemy_id": next_enemy_id, "ground": ground_out, "traps": traps_out,
@@ -1804,6 +1888,27 @@ static func _vec(raw: Variant, fallback: Vector2i) -> Vector2i:
 	return fallback
 
 func _apply_common(d: Dictionary) -> void:
+	training = {"vitality": 0, "mog": 0}
+	var training_raw: Variant = d.get("training", {})
+	if training_raw is Dictionary:
+		for key in training:
+			training[key] = clampi(int(training_raw.get(key, 0)), 0, int(DATA.training[key].max))
+	effects_status = {"guard": 0, "haste": 0, "regen": 0, "burn": 0, "blind": 0}
+	var effects_raw: Variant = d.get("effects_status", {})
+	if effects_raw is Dictionary:
+		for key in effects_status: effects_status[key] = clampi(int(effects_raw.get(key, 0)), 0, 20)
+	partner_command = str(d.get("partner_command", "assist"))
+	if partner_command not in ["assist", "guard", "hold"]: partner_command = "assist"
+	talked = {}
+	var talked_raw: Variant = d.get("talked", {})
+	if talked_raw is Dictionary:
+		for key in DATA.npcs:
+			if talked_raw.get(key, false) == true: talked[key] = true
+	tutorial = {"move": false, "attack": false, "item": false, "dismissed": false}
+	var tutorial_raw: Variant = d.get("tutorial", {})
+	if tutorial_raw is Dictionary:
+		for key in ["move", "attack", "item", "dismissed"]:
+			tutorial[key] = tutorial_raw.get(key, false) == true
 	run_seed = int(d.get("seed", 42))
 	deaths = int(d.get("deaths", 0))
 	kills = int(d.get("kills", 0))
@@ -1873,6 +1978,15 @@ func _apply_v2(d: Dictionary) -> bool:
 	var did := int(d.get("dungeon_id", 0))
 	if saved_status != "playing" or dungeon_meta(did).is_empty():
 		go_town()
+		var saved_player: Vector2i = _vec(d.get("player"), player)
+		if not is_blocked(saved_player): player = saved_player
+		var saved_follower: Vector2i = _vec(d.get("follower"), follower)
+		if not is_blocked(saved_follower) and saved_follower != player:
+			follower = saved_follower
+		else:
+			_place_follower()
+		var saved_facing: Vector2i = _vec(d.get("facing"), facing)
+		if is_step(saved_facing): facing = saved_facing
 		if saved_status == "won":
 			status = "won"
 		mog_hp = clampi(int(d.get("mog_hp", mog_max_hp)), 0, mog_max_hp)
@@ -1951,3 +2065,61 @@ func hud_text() -> String:
 	if status == "town" or status == "won":
 		return "Pip's Rest   Lv%d  HP %d/%d  EN %d  %d gil  Cleared %d/3" % [level, hp, max_hp, energy, money, cleared_count()]
 	return "%s %dF/%d   Lv%d  HP %d/%d  EN %d  %d gil" % [dungeon_meta().name, floor_number, max_floors, level, hp, max_hp, energy, money]
+
+
+# ---------------------------------------------------------------- town services and guided play
+func training_cost(kind: String) -> int:
+	if not DATA.training.has(kind): return 0
+	var def: Dictionary = DATA.training[kind]
+	var rank: int = int(training.get(kind, 0))
+	return 0 if rank >= int(def.max) else int(def.base_cost) + rank * int(def.step_cost)
+
+func _do_train(kind: String) -> bool:
+	if status != "town" or not adjacent_object("shop") or cleared_count() < 1: return false
+	var cost := training_cost(kind)
+	if cost <= 0 or money < cost: return false
+	money -= cost
+	training[kind] = int(training[kind]) + 1
+	max_hp = _max_hp_for(level)
+	hp = mini(max_hp, hp + (2 if kind == "vitality" else 0))
+	note("%s complete. %d gil spent." % [DATA.training[kind].name, cost])
+	_emit({"type": "forge"})
+	return true
+
+func temper_cost(slot: String) -> int:
+	if slot not in ["claw", "saddle"]: return 0
+	var it: Dictionary = claw if slot == "claw" else saddle
+	if it.is_empty() or int(it.plus) >= int(DATA.tempering.max_plus): return 0
+	return int(DATA.tempering.base_cost) + int(it.plus) * int(DATA.tempering.step_cost)
+
+func _do_temper(slot: String) -> bool:
+	if status != "town" or not adjacent_object("stove"): return false
+	var cost := temper_cost(slot)
+	if cost <= 0 or money < cost: return false
+	var it: Dictionary = claw if slot == "claw" else saddle
+	money -= cost
+	it.plus = int(it.plus) + 1
+	it.dur = int(ITEM_DEFS[it.id].dur)
+	note("Tempered %s. %d gil spent." % [item_name(it), cost])
+	_emit({"type": "forge"})
+	return true
+
+func dialogue(id: String) -> Dictionary:
+	if not DATA.npcs.has(id): return {}
+	var npc: Dictionary = DATA.npcs[id]
+	return {"name": npc.name, "lines": npc.lines[mini(cleared_count(), npc.lines.size() - 1)]}
+
+func _do_talk(id: String) -> bool:
+	if status != "town" or not DATA.npcs.has(id) or not adjacent_object("npc_" + id): return false
+	talked[id] = true
+	note(str(DATA.npcs[id].name) + ": " + str(dialogue(id).lines[0]))
+	return true
+
+func tutorial_hint() -> String:
+	if bool(tutorial.get("dismissed", false)) or cleared_count() > 0: return ""
+	if status == "town": return "First journey: talk to Pip, then use the first gate. Bring a Dew Bottle and an Escape Feather."
+	if dungeon_id != 1 or floor_number != 1: return ""
+	if not tutorial.get("move", false): return "1 / 4 · Move with the pad or arrows. Foes only act when you do."
+	if not tutorial.get("attack", false): return "2 / 4 · Bump an adjacent foe or press ATK. Step away from coloured attack warnings."
+	if not tutorial.get("item", false): return "3 / 4 · BAG opens safely. Use a Dew Bottle when hurt; a feather brings your bag home."
+	return "4 / 4 · Find the glowing stairs and press USE. Mog orders are in the pause menu."

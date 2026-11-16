@@ -131,3 +131,13 @@ func pad_rect() -> Rect2:
 
 func cluster_rect() -> Rect2:
 	return Rect2(cluster.position, cluster.size * cluster.scale)
+
+
+func set_gameplay_enabled(enabled: bool) -> void:
+	visible = enabled
+	set_process(enabled)
+	if not enabled:
+		held_dir = Vector2i.ZERO
+		hold_time = 0.0
+		for button in buttons.values():
+			button.button_pressed = false
