@@ -374,3 +374,70 @@ export function makeStarShard(seed) {
   const l = new THREE.PointLight(0xffd070, 1.2, 3, 2); l.position.y = 0.5; g.add(l);
   return g;
 }
+
+// ------------------------------------------------------------ item pickups for the big item round
+const NEW_ITEMS = new Set(['twigclaw', 'copperclaw', 'hookclaw', 'goldclaw', 'frostclaw', 'sparkclaw', 'duskclaw', 'mendclaw', 'forkclaw', 'rootclaw', 'glassclaw', 'starclaw',
+  'barkcharm', 'shellcharm', 'wardcharm', 'cloudcharm', 'thorncharm', 'mendcharm', 'kilncharm', 'glasscharm', 'starcharm',
+  'bindflux', 'keenflux', 'weldflux', 'riseflux', 'emberflux', 'frostflux', 'sparkflux', 'duskflux', 'goldflux', 'mendflux', 'thornflux', 'wardflux', 'cloudflux',
+  'bigtonic', 'focusbrew', 'ironbrew', 'brightoil', 'clearbroth', 'frostcone', 'emberpine', 'dizzynut', 'heavystone', 'starshot',
+  'blastorb', 'fireorb', 'dizzorb', 'mendorb', 'revealorb', 'twinleaf', 'whetstone', 'polishcloth', 'mapscroll', 'trapchalk', 'lurescroll',
+  'clawmemento', 'charmmemento', 'heartmemento', 'emberstone', 'froststone', 'stormstone']);
+const GEAR_TINT = { twigclaw: 0x8a6a3a, copperclaw: 0xc8743a, hookclaw: 0x9aa0a8, goldclaw: 0xe8c040, frostclaw: 0x9ad8ff, sparkclaw: 0xffe060, duskclaw: 0x8a6ad0, mendclaw: 0x7ae0a0, forkclaw: 0xb8c0c8, rootclaw: 0x6a8a3a, glassclaw: 0xd8f4ff, starclaw: 0xffe8a0, ironclaw: 0x9aa0a8, emberclaw: 0xff7a30,
+  barkcharm: 0x8a6a3a, shellcharm: 0xf0d8c0, wardcharm: 0x6ab0ff, cloudcharm: 0xf0f4ff, thorncharm: 0xb04a3a, mendcharm: 0x7ae0a0, kilncharm: 0xd86a30, glasscharm: 0xd8f4ff, starcharm: 0xffe8a0, leafcharm: 0x6ab84a, stonecharm: 0x9a9088, thriftcharm: 0xe8c060 };
+const ADD_TINT = { burn: 0xff6a20, slow: 0x6ad0ff, confuse: 0xffe040, sleep: 0x9a70ff, gold: 0xffc830, heal: 0x60e090, counter: 0xd04a3a, ward: 0x5aa0ff, dodge: 0xf0f4ff };
+const FX_TINT = { bind: 0xc0c0c8, keen: 0x60f0ff, weld: 0xff9a40, rise: 0xfff070 };
+export function makeItem4(key, def) {
+  if (!def || !(NEW_ITEMS.has(key) || def.forged)) return null;
+  const g = new THREE.Group();
+  const inner = new THREE.Group(); inner.position.y = 0.2; g.add(inner);
+  const base = def.base || key, kind = def.kind;
+  if (kind === 'claw') {
+    const c = GEAR_TINT[base] || 0xb0b0b0;
+    const m = glossy(c, { metalness: 0.7, roughness: 0.3 });
+    inner.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), std(0x5a3a22), 0, -0.04, 0));
+    for (let i = -1; i <= 1; i++) { const t = mesh(new THREE.ConeGeometry(0.025, 0.2, 8), m, i * 0.05, 0.07, 0.02); t.rotation.x = 0.4; inner.add(t); }
+  } else if (kind === 'amulet') {
+    const c = GEAR_TINT[base] || 0xb0b0b0;
+    inner.add(mesh(new THREE.TorusGeometry(0.1, 0.008, 6, 24), std(0x5a3a22), 0, 0.06, 0));
+    const d = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 20), glossy(c, { metalness: 0.4 }), 0, -0.02, 0.0); d.rotation.x = Math.PI / 2; inner.add(d);
+    inner.add(mesh(new THREE.OctahedronGeometry(0.03, 0), glow(c, 1.2), 0, -0.02, 0.02));
+  } else if (kind === 'flux') {
+    const c = def.add ? ADD_TINT[def.add] : FX_TINT[def.fx] || 0xffffff;
+    inner.add(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.16, 14), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.6, transparent: true, opacity: 0.5 }), 0, 0, 0));
+    inner.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.1, 14), glow(c, 1.4), 0, -0.025, 0));
+    inner.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), std(0x8a6a4a), 0, 0.1, 0));
+  } else if (kind === 'brew') {
+    const c = { bigtonic: 0xff5a6a, focusbrew: 0xff9a30, ironbrew: 0x8a6a4a, brightoil: 0xffe070, clearbroth: 0xd8f0e0 }[key] || 0xffffff;
+    inner.add(mesh(S(0.08, 16, 12), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.1, transmission: 0.3, emissive: new THREE.Color(c), emissiveIntensity: 0.3 }), 0, -0.02, 0));
+    inner.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.07, 10), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.1 }), 0, 0.08, 0));
+    inner.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8), std(0xa07a4a), 0, 0.13, 0));
+  } else if (kind === 'throw' || kind === 'shot') {
+    if (key === 'frostcone') inner.add(mesh(new THREE.ConeGeometry(0.06, 0.16, 10), std(0xc8f0ff, { emissive: 0x4ab0ff, ei: 0.4 }), 0, 0, 0));
+    else if (key === 'emberpine') { inner.add(mesh(new THREE.ConeGeometry(0.06, 0.15, 8), std(0x6a3a1a, { rough: 0.9, flat: true }), 0, 0, 0)); inner.add(mesh(S(0.03, 8, 6), glow(0xff7a30, 2), 0, -0.04, 0.04)); }
+    else if (key === 'dizzynut') { inner.add(mesh(S(0.07, 14, 10), std(0xb08a4a, { rough: 0.6 }), 0, 0, 0, 1, 1.2, 1)); inner.add(mesh(new THREE.TorusGeometry(0.06, 0.006, 6, 16), std(0xffe040), 0, 0.02, 0).rotateX(1.2)); }
+    else if (key === 'heavystone') inner.add(mesh(lumpy(0.09, 1, 0.15, 3), std(0x6a6a70, { rough: 0.9, flat: true }), 0, 0, 0));
+    else inner.add(mesh(new THREE.OctahedronGeometry(0.08, 0), std(0xffe070, { emissive: 0xffb020, ei: 1.2 }), 0, 0, 0, 0.7, 1.3, 0.7));
+  } else if (kind === 'orb') {
+    const c = { blastorb: 0xff7040, fireorb: 0xff9a30, dizzorb: 0xffe040, mendorb: 0x70f0a0, revealorb: 0x9ad8ff }[key] || 0xffffff;
+    inner.add(mesh(S(0.09, 20, 14), new THREE.MeshStandardMaterial({ color: c, roughness: 0.05, transparent: true, opacity: 0.85, emissive: new THREE.Color(c), emissiveIntensity: 0.7 }), 0, 0, 0));
+  } else if (kind === 'scroll') {
+    if (key === 'whetstone') inner.add(mesh(new THREE.BoxGeometry(0.18, 0.05, 0.08), std(0x7a7a80, { rough: 0.95 }), 0, -0.03, 0));
+    else if (key === 'polishcloth') inner.add(mesh(new THREE.BoxGeometry(0.16, 0.03, 0.12), std(0xd84a5a, { rough: 1 }), 0, -0.04, 0).rotateY(0.4));
+    else if (key === 'twinleaf') { for (const s of [-1, 1]) { const l = new THREE.Shape(); l.moveTo(0, 0); l.quadraticCurveTo(0.07, 0.07, 0, 0.16); l.quadraticCurveTo(-0.07, 0.07, 0, 0); const m = mesh(new THREE.ShapeGeometry(l, 6), std(0x7af07a, { emissive: 0x30a040, ei: 0.6, side: THREE.DoubleSide }), s * 0.03, -0.06, 0); m.rotation.z = -s * 0.4; inner.add(m); } }
+    else {
+      const c = { mapscroll: 0xe8dcb8, trapchalk: 0xf4f4f0, lurescroll: 0x2a2a3a }[key] || 0xe8dcb8;
+      const r = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 12), std(c, { rough: 0.9 }), 0, -0.02, 0); r.rotation.z = Math.PI / 2; inner.add(r);
+      inner.add(mesh(new THREE.TorusGeometry(0.037, 0.008, 6, 14), std(0xc03a3a), 0, -0.02, 0).rotateY(Math.PI / 2));
+    }
+  } else if (kind === 'memento') {
+    const c = { clawmemento: 0xff9a50, charmmemento: 0x6ab0ff, heartmemento: 0xff6a8a }[key];
+    const f = new THREE.Shape(); f.moveTo(0, -0.1); f.quadraticCurveTo(0.08, 0, 0, 0.14); f.quadraticCurveTo(-0.08, 0, 0, -0.1);
+    const m = mesh(new THREE.ShapeGeometry(f, 8), std(c, { emissive: c, ei: 1.0, side: THREE.DoubleSide }), 0, 0, 0); m.userData.noShadow = true; inner.add(m);
+  } else if (kind === 'stone') {
+    const c = { emberstone: 0xff5a20, froststone: 0x6ad8ff, stormstone: 0xfff060 }[key];
+    inner.add(mesh(new THREE.IcosahedronGeometry(0.09, 0), new THREE.MeshPhysicalMaterial({ color: c, emissive: new THREE.Color(c), emissiveIntensity: 0.8, roughness: 0.1, clearcoat: 1, flatShading: true }), 0, 0, 0));
+  } else return null;
+  if (def.forged) { const r = mesh(new THREE.TorusGeometry(0.15, 0.006, 6, 28), glow(0x8ac8ff, 1.6), 0, -0.05, 0); r.rotation.x = Math.PI / 2; r.userData.noShadow = true; inner.add(r); }
+  g.add(blob(0.16)); g.userData.inner = inner;
+  return shadows(g);
+}

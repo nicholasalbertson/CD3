@@ -650,7 +650,7 @@ export function makeItem2(key) {
   inner.position.y = 0.2;
   g.add(inner);
   const orb = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85, emissive: new THREE.Color(c), emissiveIntensity: 0.6 });
-  const wandColor = { gustwand: 0x8ad8ff, dozewand: 0xb08aff, mirewand: 0x6ae0a0 }[String(key).replace(/\d+$/, '')];
+  const wandColor = { gustwand: 0x8ad8ff, dozewand: 0xb08aff, mirewand: 0x6ae0a0, blazewand: 0xff6a30, swapwand: 0xf0a0ff }[String(key).replace(/\d+$/, '')];
   if (wandColor) {
     const stick = mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.32, 8), mat(0x6a4a2a, { rough: 0.7 }), 0, 0, 0);
     stick.rotation.z = 0.9; inner.add(stick);

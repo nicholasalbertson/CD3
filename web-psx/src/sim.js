@@ -40,10 +40,10 @@ export const ITEMS = {
   sloworb: { name: 'Drag Orb', desc: 'Every foe in the room slows down.', kind: 'orb', price: 60 },
   revive: { name: 'Rekindle Ember', desc: 'If you faint, you get right back up with full HP. Used up when it saves you.', kind: 'passive', price: 250 },
   ironclaw: { name: 'Iron Claw', desc: 'Equip: +3 attack. Bram can sharpen it.', kind: 'claw', atk: 3, price: 150 },
-  emberclaw: { name: 'Ember Claw', desc: 'Equip: +6 attack, and hits can set foes burning.', kind: 'claw', atk: 6, burn: 0.25, price: 420 },
+  emberclaw: { name: 'Ember Claw', desc: 'Equip: +6 attack, and hits can set foes burning.', kind: 'claw', atk: 6, adds: ['burn'], price: 420 },
   leafcharm: { name: 'Leaf Charm', desc: 'Equip: +3 defense. Bram can polish it.', kind: 'amulet', def: 3, price: 150 },
   stonecharm: { name: 'Stone Charm', desc: 'Equip: +6 defense.', kind: 'amulet', def: 6, price: 420 },
-  thriftcharm: { name: 'Thrift Charm', desc: 'Equip: +1 defense, and your belly drains half as fast.', kind: 'amulet', def: 1, thrift: true, price: 300 },
+  thriftcharm: { name: 'Thrift Charm', desc: 'Equip: +1 defense, and your belly drains half as fast.', kind: 'amulet', def: 1, adds: ['thrift'], price: 300 },
   pebble: { name: 'Gravel Stone', desc: 'Throw it straight ahead: hits the first foe in line for 10.', kind: 'shot', dmg: 10, price: 8 },
   ironspike: { name: 'Iron Spike', desc: 'Throw it straight ahead: hits the first foe in line for 22.', kind: 'shot', dmg: 22, price: 24 },
 };
@@ -68,28 +68,128 @@ Object.assign(ITEMS, {
   oldtimber: { name: 'Old Timber', desc: 'Sturdy beams from the deep. Used for town projects.', kind: 'material', price: 40 },
   lanternglass: { name: 'Lantern Glass', desc: 'Clear glass that holds a glow. Used for town projects.', kind: 'material', price: 60 },
 });
+// The big item round: more claws and charms, forging fluxes, brews, throwables, orbs, scrolls, keepsakes and heart stones.
+export const ADD_NAMES = { burn: 'Burn', slow: 'Slow', sleep: 'Sleep', confuse: 'Daze', heal: 'Mend', gold: 'Gold', sweep: 'Sweep', thrift: 'Thrift', ward: 'Ward', counter: 'Thorns', dodge: 'Dodge', regen: 'Spring' };
+export const ADD_INFO = { burn: 'hits can set foes burning', slow: 'hits can slow foes', sleep: 'hits can put foes to sleep', confuse: 'hits can daze foes', heal: 'hits can heal Ember a little', gold: 'beaten foes drop gold', sweep: 'swings hit the foes beside your target too', thrift: 'your belly drains half as fast', ward: 'shrugs off half of all ailments', counter: 'returns a quarter of the damage you take', dodge: 'dodges one hit in eight', regen: 'heals Ember a little every few steps' };
+const CLAW_ADDS = ['burn', 'slow', 'sleep', 'confuse', 'heal', 'gold', 'sweep'];
+Object.assign(ITEMS, {
+  twigclaw: { name: 'Twig Claw', kind: 'claw', atk: 1, price: 40 },
+  copperclaw: { name: 'Copper Claw', kind: 'claw', atk: 2, price: 90 },
+  hookclaw: { name: 'Hook Claw', kind: 'claw', atk: 4, price: 220 },
+  goldclaw: { name: 'Prospector Claw', kind: 'claw', atk: 3, adds: ['gold'], price: 350 },
+  frostclaw: { name: 'Rime Claw', kind: 'claw', atk: 5, adds: ['slow'], price: 360 },
+  sparkclaw: { name: 'Crackle Claw', kind: 'claw', atk: 5, adds: ['confuse'], price: 380 },
+  duskclaw: { name: 'Dusk Claw', kind: 'claw', atk: 5, adds: ['sleep'], price: 380 },
+  mendclaw: { name: 'Mending Claw', kind: 'claw', atk: 4, adds: ['heal'], price: 400 },
+  forkclaw: { name: 'Fork Claw', kind: 'claw', atk: 6, adds: ['sweep'], price: 520 },
+  rootclaw: { name: 'Rootwood Claw', kind: 'claw', atk: 8, adds: ['slow'], price: 640 },
+  glassclaw: { name: 'Glass Claw', kind: 'claw', atk: 10, price: 800 },
+  starclaw: { name: 'Starfall Claw', kind: 'claw', atk: 13, price: 1400 },
+  barkcharm: { name: 'Bark Charm', kind: 'amulet', def: 2, price: 80 },
+  shellcharm: { name: 'Shell Charm', kind: 'amulet', def: 5, price: 300 },
+  wardcharm: { name: 'Ward Charm', kind: 'amulet', def: 4, adds: ['ward'], price: 380 },
+  cloudcharm: { name: 'Cloud Charm', kind: 'amulet', def: 3, adds: ['dodge'], price: 400 },
+  thorncharm: { name: 'Thorn Charm', kind: 'amulet', def: 4, adds: ['counter'], price: 420 },
+  mendcharm: { name: 'Spring Charm', kind: 'amulet', def: 4, adds: ['regen'], price: 450 },
+  kilncharm: { name: 'Kiln Charm', kind: 'amulet', def: 7, adds: ['ward'], price: 600 },
+  glasscharm: { name: 'Glass Charm', kind: 'amulet', def: 9, price: 780 },
+  starcharm: { name: 'Starfall Charm', kind: 'amulet', def: 12, price: 1400 },
+  // forging fluxes: add one to two claws or two charms at the home stove
+  bindflux: { name: 'Binding Flux', kind: 'flux', fx: 'bind', desc: 'Forging: the new piece keeps only the first piece\'s add-ons.', price: 120 },
+  keenflux: { name: 'Keen Flux', kind: 'flux', fx: 'keen', desc: 'Forging: the new piece takes the stronger of the two kinds, whichever you pick first.', price: 160 },
+  weldflux: { name: 'Weld Flux', kind: 'flux', fx: 'weld', desc: 'Forging: the new piece can hold three add-ons instead of two.', price: 260 },
+  riseflux: { name: 'Rising Flux', kind: 'flux', fx: 'rise', desc: 'Forging: the new piece gets 2 extra levels.', price: 220 },
+  emberflux: { name: 'Ember Flux', kind: 'flux', add: 'burn', slot: 'claw', price: 140 },
+  frostflux: { name: 'Frost Flux', kind: 'flux', add: 'slow', slot: 'claw', price: 140 },
+  sparkflux: { name: 'Crackle Flux', kind: 'flux', add: 'confuse', slot: 'claw', price: 150 },
+  duskflux: { name: 'Dusk Flux', kind: 'flux', add: 'sleep', slot: 'claw', price: 150 },
+  goldflux: { name: 'Prospector Flux', kind: 'flux', add: 'gold', slot: 'claw', price: 160 },
+  mendflux: { name: 'Mending Flux', kind: 'flux', add: 'heal', slot: 'claw', price: 170 },
+  thornflux: { name: 'Thorn Flux', kind: 'flux', add: 'counter', slot: 'amulet', price: 160 },
+  wardflux: { name: 'Ward Flux', kind: 'flux', add: 'ward', slot: 'amulet', price: 150 },
+  cloudflux: { name: 'Cloud Flux', kind: 'flux', add: 'dodge', slot: 'amulet', price: 160 },
+  // brews
+  bigtonic: { name: 'Great Tonic', desc: 'Restores 120 HP.', kind: 'brew', heal: 120, price: 110 },
+  focusbrew: { name: 'Focus Brew', desc: "Ember's attacks hit 50% harder for 20 turns.", kind: 'brew', kindle: 20, price: 140 },
+  ironbrew: { name: 'Ironbark Brew', desc: 'Ember takes 40% less damage for 20 turns.', kind: 'brew', guard: 20, price: 140 },
+  brightoil: { name: 'Bright Oil', desc: "Fills Lumi's SP and relights her to full health.", kind: 'brew', sp: 999, lumi: true, price: 150 },
+  clearbroth: { name: 'Clear Broth', desc: 'Cures every ailment, restores 30 HP and fills your belly by 15%.', kind: 'brew', cure: true, heal: 30, belly: 15, price: 70 },
+  // throwables that seek the nearest foe in sight
+  frostcone: { name: 'Frost Cone', desc: 'Throw it: the nearest foe in sight takes 18 and slows down.', kind: 'throw', dmg: 18, inflict: ['slow', 10], price: 45 },
+  emberpine: { name: 'Ember Pinecone', desc: 'Throw it: the nearest foe in sight takes 20 and catches fire.', kind: 'throw', dmg: 20, inflict: ['burn', 5], price: 50 },
+  dizzynut: { name: 'Dizzy Nut', desc: 'Throw it: the nearest foe in sight gets dazed.', kind: 'throw', dmg: 4, inflict: ['confuse', 8], price: 40 },
+  heavystone: { name: 'Heavy Stone', desc: 'Throw it straight ahead: hits the first foe in line for 40.', kind: 'shot', dmg: 40, price: 50 },
+  starshot: { name: 'Star Shard', desc: 'Throw it straight ahead: hits the first foe in line for 70.', kind: 'shot', dmg: 70, price: 110 },
+  // orbs: work on every foe in sight
+  blastorb: { name: 'Burst Orb', desc: 'Every foe in the room takes 30.', kind: 'orb', aoe: 30, price: 120 },
+  fireorb: { name: 'Kindle Orb', desc: 'Every foe in the room catches fire.', kind: 'orb', status: ['burn', 6], price: 100 },
+  dizzorb: { name: 'Spin Orb', desc: 'Every foe in the room gets dazed.', kind: 'orb', status: ['confuse', 8], price: 90 },
+  mendorb: { name: 'Hearth Orb', desc: 'Heals Ember and Lumi by 80.', kind: 'orb', healAll: 80, price: 130 },
+  revealorb: { name: 'Sight Orb', desc: 'Shows the whole floor, its traps and its items.', kind: 'orb', reveal: true, price: 70 },
+  // scrolls and tools
+  twinleaf: { name: 'Twin Leaf', desc: 'Copies one other item in your bag. It can\'t copy keepsakes, Rekindle Embers or other Twin Leaves.', kind: 'scroll', price: 600 },
+  whetstone: { name: 'Whetstone', desc: 'Your equipped claw gains a level.', kind: 'scroll', tune: 'claw', price: 180 },
+  polishcloth: { name: 'Polish Cloth', desc: 'Your equipped charm gains a level.', kind: 'scroll', tune: 'amulet', price: 180 },
+  mapscroll: { name: "Surveyor's Map", desc: 'Shows the whole floor on your map.', kind: 'scroll', price: 50 },
+  trapchalk: { name: 'Trap Chalk', desc: 'Marks every trap on the floor.', kind: 'scroll', price: 40 },
+  lurescroll: { name: "Magpie's Lure", desc: 'Pulls every item on the floor into your bag, while there is room.', kind: 'scroll', price: 90 },
+  // keepsakes: left behind when Bram retires a well-forged piece of gear
+  clawmemento: { name: 'Claw Keepsake', desc: 'Use it: +1 attack for good.', kind: 'memento', price: 400 },
+  charmmemento: { name: 'Charm Keepsake', desc: 'Use it: +1 defense for good.', kind: 'memento', price: 400 },
+  heartmemento: { name: 'Heart Keepsake', desc: 'Use it: +8 max HP for good.', kind: 'memento', price: 600 },
+  // heart stones: one big blast at everything in sight
+  emberstone: { name: 'Emberheart Stone', desc: 'Every foe in sight takes 40 and catches fire.', kind: 'stone', aoe: 40, status: ['burn', 6], price: 260 },
+  froststone: { name: 'Winterheart Stone', desc: 'Every foe in sight takes 30 and slows down.', kind: 'stone', aoe: 30, status: ['slow', 12], price: 220 },
+  stormstone: { name: 'Stormheart Stone', desc: 'Every foe in sight takes 60.', kind: 'stone', aoe: 60, price: 320 },
+});
+for (const [k, it] of Object.entries(ITEMS)) {
+  if (it.kind === 'flux' && it.add) it.desc = `Forging: adds ${ADD_NAMES[it.add]} to ${it.slot === 'claw' ? 'claws' : 'charms'} (${ADD_INFO[it.add]}).`;
+  if ((it.kind === 'claw' || it.kind === 'amulet') && !it.desc) it.desc = `Equip: +${it.atk || it.def} ${it.kind === 'claw' ? 'attack' : 'defense'}${(it.adds || []).length ? `, and ${it.adds.map((a) => ADD_INFO[a]).join(', and ')}` : ''}.`;
+}
+export const addsOf = (k) => (ITEMS[k] && ITEMS[k].adds) || [];
+// What deeper floors can hold beyond the basics; ed is the effective depth.
+export function deepLoot(ed) {
+  const l = ['frostcone', 'dizzynut', 'heavystone', 'clearbroth', 'bigtonic', 'mapscroll', 'trapchalk', 'twigclaw', 'copperclaw', 'barkcharm', 'bindflux', 'emberflux', 'frostflux'];
+  if (ed >= 8) l.push('emberpine', 'focusbrew', 'ironbrew', 'brightoil', 'blastorb', 'dizzorb', 'revealorb', 'hookclaw', 'shellcharm', 'goldclaw', 'riseflux', 'sparkflux', 'duskflux', 'wardflux', 'blazewand3', 'swapwand3', 'whetstone', 'polishcloth');
+  if (ed >= 12) l.push('fireorb', 'mendorb', 'lurescroll', 'frostclaw', 'sparkclaw', 'duskclaw', 'mendclaw', 'wardcharm', 'cloudcharm', 'thorncharm', 'keenflux', 'goldflux', 'mendflux', 'thornflux', 'cloudflux', 'froststone', 'starshot');
+  if (ed >= 20) l.push('forkclaw', 'mendcharm', 'kilncharm', 'rootclaw', 'weldflux', 'emberstone', 'twinleaf');
+  if (ed >= 30) l.push('glassclaw', 'glasscharm', 'stormstone', 'twinleaf');
+  if (ed >= 42) l.push('starclaw', 'starcharm');
+  return l;
+}
+// Forged gear is saved with the game and registered as items of its own (keys fg1, fg2 ...).
+export function registerForged(save) {
+  for (const [k, def] of Object.entries(save.forged || {})) ITEMS[k] = def;
+}
 // Wands: each charge is its own key (gustwand3 -> gustwand2 ...), so the bag stays a plain list.
 export const WANDS = {
   gustwand: { name: 'Gust Wand', max: 5, price: 150, desc: 'Zaps the first foe in front of you: it flies back up to 5 tiles, and takes 8 if it slams into a wall.' },
   dozewand: { name: 'Doze Wand', max: 4, price: 180, desc: 'Zaps the first foe in front of you to sleep.' },
   mirewand: { name: 'Mire Wand', max: 5, price: 120, desc: 'Zaps the first foe in front of you and slows it down.' },
+  blazewand: { name: 'Blaze Wand', max: 4, price: 200, desc: 'Zaps the first foe in front of you for 12 and sets it burning.' },
+  swapwand: { name: 'Swap Wand', max: 5, price: 160, desc: 'Zaps the first foe in front of you, and you trade places with it.' },
 };
 for (const [id, w] of Object.entries(WANDS)) {
   for (let n = 1; n <= w.max; n++) ITEMS[id + n] = { name: `${w.name} (${n})`, desc: `${w.desc} ${n} charge${n === 1 ? '' : 's'} left.`, kind: 'wand', wand: id, charges: n, price: Math.round(w.price * n / w.max) };
 }
 export const wandOf = (key) => (ITEMS[key] && ITEMS[key].kind === 'wand' ? ITEMS[key].wand : null);
+export const baseOf = (key) => (ITEMS[key] && ITEMS[key].base) || wandOf(key) || key;
 
 export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
 export function shopStock(save) {
   const list = ['bun', 'loaf', 'tonic', 'cureherb', 'spark', 'sleepseed', 'oil', 'charm', 'ironclaw', 'leafcharm'];
   if (save.best >= 4) list.push('blastseed', 'sloworb', 'sleeporb', 'emberclaw', 'stonecharm');
-  if (save.best >= 7) list.push('thriftcharm', 'revive');
+  if (save.best >= 7) list.push('thriftcharm', 'revive', 'bigtonic', 'clearbroth', 'shellcharm', 'hookclaw');
+  if (save.cleared) list.push('focusbrew', 'ironbrew', 'brightoil', 'mapscroll', 'whetstone', 'polishcloth', 'bindflux', 'riseflux');
+  if ((save.sideClear || {}).archive) list.push('keenflux', 'weldflux', 'wardcharm', 'frostclaw', 'blastorb');
   return list;
 }
 // Dibble's cart (arrives after the first boss): throwing stones and wands.
 export function dibbleStock(save) {
   const list = ['pebble', 'ironspike', 'spark', 'mirewand5', 'gustwand5'];
-  if ((save.chapter || 0) >= 2) list.push('dozewand4', 'blastseed');
+  if ((save.chapter || 0) >= 2) list.push('dozewand4', 'blastseed', 'frostcone', 'dizzynut', 'heavystone');
+  if (save.cleared) list.push('emberpine', 'blazewand4', 'swapwand5', 'trapchalk', 'emberflux', 'frostflux', 'sparkflux');
+  if ((save.sideClear || {}).archive) list.push('starshot', 'duskflux', 'goldflux', 'thornflux', 'wardflux');
   return list;
 }
 export const isGear = (k) => ITEMS[k] && (ITEMS[k].kind === 'claw' || ITEMS[k].kind === 'amulet');
@@ -97,7 +197,7 @@ export const upgradeCost = (lv) => 100 * (lv + 1);
 export const MAX_UPGRADE = 5;
 export function gearAtk(save) { const c = save.gear?.claw; return c ? ITEMS[c].atk + (save.gearLv?.claw || 0) : 0; }
 export function gearDef(save) { const a = save.gear?.amulet; return a ? ITEMS[a].def + (save.gearLv?.amulet || 0) : 0; }
-export const STATUS_NAMES = { sleep: 'Asleep', burn: 'Burning', slow: 'Slowed', confuse: 'Dizzy', kindle: 'Kindled' };
+export const STATUS_NAMES = { sleep: 'Asleep', burn: 'Burning', slow: 'Slowed', confuse: 'Dizzy', kindle: 'Kindled', guard: 'Guarded' };
 
 export const ENEMIES = {
   cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 6, from: 1, to: 5 },
@@ -598,6 +698,7 @@ function makeEnemy(kind, x, y, depth) {
 }
 
 export function createGame(save, seed = Date.now()) {
+  registerForged(save);
   const g = {
     save, seed, rng: makeRng(seed), mode: 'town', depth: 0, turn: 0,
     map: genTown(save.chapter || 0, lifeOf(save)), log: [], enemies: [], items: [], seen: null,
@@ -696,6 +797,7 @@ export function enterFloor(g, depth) {
     if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * ed });
     else if (side && SIDE[side.id].own && r() < 0.3) g.items.push({ x: p.x, y: p.y, item: r() < 0.7 ? 'bun' : 'loaf' });
     else if (!(side && SIDE[side.id].reset) && r() < 0.16) g.items.push({ x: p.x, y: p.y, item: r.pick(ed >= 4 ? ['seed_emberroot', 'seed_glowberry', 'seed_frostmint', 'seed_moonpod', 'seed_sunbloom', 'oldtimber', 'lanternglass', 'oldtimber'] : ['seed_emberroot', 'seed_glowberry', 'seed_frostmint', 'oldtimber']) });
+    else if (ed >= 6 && r() < Math.min(0.6, 0.12 + ed * 0.012)) g.items.push({ x: p.x, y: p.y, item: r.pick(deepLoot(ed)) });
     else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + Math.min(ed, 16))))] });
   }
   if (side) { g.save.sideBest = g.save.sideBest || {}; g.save.sideBest[side.id] = Math.max(g.save.sideBest[side.id] || 0, depth); }
@@ -789,7 +891,7 @@ export function applyStatus(g, ent, key, turns, ev) {
   ev.push({ t: 'status', id: ent.id, key });
   if (fresh) {
     const who = ent.name;
-    const msg = { sleep: `${who} fell asleep!`, burn: `${who} caught fire!`, slow: `${who} slowed down!`, confuse: `${who} is dizzy!`, kindle: `${who} is fired up!` }[key];
+    const msg = { sleep: `${who} fell asleep!`, burn: `${who} caught fire!`, slow: `${who} slowed down!`, confuse: `${who} is dizzy!`, kindle: `${who} is fired up!`, guard: `${who} feels tough as bark!` }[key];
     if (msg) g.log.push(msg);
   }
 }
@@ -815,17 +917,25 @@ function attackTile(g, att, x, y, ev) {
       return;
     }
   }
-  const mult = att === g.hero && g.hero.st?.kindle ? 1.5 : 1;
+  let mult = att === g.hero && g.hero.st?.kindle ? 1.5 : 1;
+  const charm = target === g.hero ? addsOf(g.save.gear?.amulet) : [];
+  if (target === g.hero && g.hero.st?.guard) mult *= 0.6;
+  if (charm.includes('dodge') && g.rng() < 0.125) { ev.push({ t: 'miss', id: target.id }); g.log.push(`Ember dodged ${att.name}!`); return; }
   const dmg = hit(g, att.atk, target.def, ev, att, target, mult);
+  if (dmg && charm.includes('counter') && att.hp > 0) {
+    const back = Math.max(1, Math.floor(dmg / 4)); att.hp -= back; ev.push({ t: 'damage', id: att.id, amount: back });
+    g.log.push(`Thorns prick ${att.name} for ${back}.`);
+    if (att.hp <= 0) { kill(g, att, ev, g.hero); return; }
+  }
   if (dmg) {
     g.log.push(`${att.name} hits ${target.name} for ${dmg}.`);
     if (target.st?.sleep) target.st.sleep = 0;
     if (target.dormant) target.dormant = false;
   }
-  if (dmg && att === g.hero && g.save.gear?.claw && ITEMS[g.save.gear.claw].burn && g.rng() < ITEMS[g.save.gear.claw].burn && target.hp > 0) applyStatus(g, target, 'burn', 4, ev);
+  if (dmg && att === g.hero) clawAddons(g, target, dmg, ev);
   if (dmg && att.team === 'foe' && ENEMIES[att.kind]?.inflict && target.hp > 0) {
     const [key, chance, turns] = ENEMIES[att.kind].inflict;
-    if (g.rng() < chance) applyStatus(g, target, key, turns, ev);
+    if (g.rng() < chance && !(charm.includes('ward') && g.rng() < 0.5)) applyStatus(g, target, key, turns, ev);
   }
   if (target.hp <= 0) kill(g, target, ev, att);
   else if (dmg && target.team === 'foe' && ENEMIES[target.kind]?.trick === 'split' && target.hp >= 6 && g.enemies.length < 12 && g.rng() < 0.4) {
@@ -838,6 +948,26 @@ function attackTile(g, att, x, y, ev) {
       ev.push({ t: 'split', id: twin.id, from: target.id });
       g.log.push(`${target.name} split in two!`);
     }
+  }
+}
+
+// What Ember's claw does on a hit, from its add-ons.
+function clawAddons(g, target, dmg, ev) {
+  const adds = addsOf(g.save.gear?.claw);
+  if (!adds.length) return;
+  if (target.hp > 0) {
+    for (const [a, st, ch, turns] of [['burn', 'burn', 0.25, 4], ['slow', 'slow', 0.2, 8], ['sleep', 'sleep', 0.12, 4], ['confuse', 'confuse', 0.18, 5]]) {
+      if (adds.includes(a) && g.rng() < ch) applyStatus(g, target, st, turns, ev);
+    }
+  }
+  if (adds.includes('heal') && g.rng() < 0.3 && g.hero.hp < g.hero.maxhp) { const a = Math.min(g.hero.maxhp - g.hero.hp, 5 + Math.ceil(dmg / 5)); g.hero.hp += a; ev.push({ t: 'heal', id: 0, amount: a }); }
+  if (adds.includes('gold')) target.goldDrop = true;
+  if (adds.includes('sweep') && !g.__sweeping) {
+    const [fx, fy] = [Math.sign(target.x - g.hero.x), Math.sign(target.y - g.hero.y)];
+    const sides = fx && fy ? [[fx, 0], [0, fy]] : fx ? [[fx, 1], [fx, -1]] : [[1, fy], [-1, fy]];
+    g.__sweeping = true;
+    for (const [dx, dy] of sides) { const e = occupied(g, g.hero.x + dx, g.hero.y + dy); if (e && e.team === 'foe') { const d2 = hit(g, g.hero.atk, e.def, ev, g.hero, e, 0.6); if (d2) g.log.push(`The sweep catches ${e.name} for ${d2}.`); if (e.hp <= 0) kill(g, e, ev, g.hero); } }
+    g.__sweeping = false;
   }
 }
 
@@ -869,6 +999,7 @@ function kill(g, target, ev, by) {
     }
     if (by && by.team === 'ally') { g.save.kills = g.save.kills || {}; g.save.kills[target.kind] = (g.save.kills[target.kind] || 0) + 1; }
     if (target.loot) { g.items.push({ x: target.x, y: target.y, item: target.loot }); g.log.push(`${target.name} dropped your ${ITEMS[target.loot].name}.`); }
+    else if (target.goldDrop && !target.boss) { const amt = 10 + Math.round(target.xp / 3); g.items.push({ x: target.x, y: target.y, item: 'gold', amount: amt }); }
     if (by && by.team === 'ally') gainXp(g, target.xp, ev);
   } else if (target === g.lumi) {
     g.lumi.down = true;
@@ -1023,13 +1154,30 @@ export function heroWait(g) {
   return endTurn(g, ev);
 }
 
+// Levels Bram (or a Whetstone) added while a piece was equipped stay with it when it comes off.
+export function bakeLevel(save, key, extra) {
+  if (!extra || !ITEMS[key]) return key;
+  const it = ITEMS[key], base = baseOf(key), b = ITEMS[base];
+  const lv = Math.min(MAX_FORGE_LV, (it.forged ? it.lv : 0) + extra);
+  save.forged = save.forged || {};
+  save.forgeN = (save.forgeN || 0) + 1;
+  const nk = 'fg' + save.forgeN;
+  const adds = [...(it.adds || [])];
+  const stat = (b.atk || b.def || 0) + lv;
+  const def = { name: `${b.name} +${lv}`, kind: b.kind, base, lv, adds, forged: true, price: Math.round(b.price * 0.6 + lv * 45),
+    desc: `${b.name}, level ${lv}. Equip: +${stat} ${b.kind === 'claw' ? 'attack' : 'defense'}${adds.length ? `, and ${adds.map((a) => ADD_INFO[a]).join(', and ')}` : ''}.${lv >= 8 ? ' Bram can retire it for a keepsake.' : ''}` };
+  if (b.kind === 'claw') def.atk = stat; else def.def = stat;
+  save.forged[nk] = def; ITEMS[nk] = def;
+  if (it.forged) delete save.forged[key];
+  return nk;
+}
 export function equipItem(g, idx) {
   const key = g.save.bag[idx];
   if (!isGear(key)) return [];
   const slot = ITEMS[key].kind;
   const prev = g.save.gear[slot];
   g.save.bag.splice(idx, 1);
-  if (prev) g.save.bag.push(prev);
+  if (prev) g.save.bag.push(bakeLevel(g.save, prev, g.save.gearLv[slot] || 0));
   g.save.gear[slot] = key;
   g.save.gearLv[slot] = 0;
   refreshHeroStats(g);
@@ -1040,8 +1188,9 @@ export function unequip(g, slot) {
   const key = g.save.gear[slot];
   if (!key) return [];
   if (g.save.bag.length >= 20) { g.log.push('Your bag is full.'); return []; }
+  const lv = g.save.gearLv[slot] || 0;
   g.save.gear[slot] = null; g.save.gearLv[slot] = 0;
-  g.save.bag.push(key);
+  g.save.bag.push(bakeLevel(g.save, key, lv));
   refreshHeroStats(g);
   g.log.push(`Ember took off the ${ITEMS[key].name}.`);
   return [{ t: 'equip' }];
@@ -1085,6 +1234,36 @@ export function useItem(g, idx) {
   const it = ITEMS[key];
   if (isGear(key)) return equipItem(g, idx);
   if (g.mode !== 'town' && g.hero.st?.sleep) return sleepTurn(g);
+  if (it.kind === 'flux') { g.log.push(`Add the ${it.name} when you forge at the stove at home.`); return ev; }
+  if (it.kind === 'memento') {
+    g.save.bag.splice(idx, 1);
+    if (key === 'clawmemento') g.save.atk += 1; else if (key === 'charmmemento') g.save.def += 1; else { g.save.maxhp += 8; g.hero.maxhp = g.save.maxhp; g.hero.hp += 8; }
+    refreshHeroStats(g);
+    g.log.push(`The ${it.name} glows and fades. Ember feels ${key === 'heartmemento' ? 'heartier' : 'stronger'} for good.`);
+    return ev;
+  }
+  if (key === 'twinleaf') { g.log.push('Pick an item for the Twin Leaf to copy.'); return ev; }
+  if (it.kind === 'scroll' && it.tune) {
+    const lv = g.save.gearLv[it.tune] || 0;
+    if (!g.save.gear[it.tune]) { g.log.push(`Equip a ${it.tune === 'claw' ? 'claw' : 'charm'} first.`); return ev; }
+    if (lv >= 9) { g.log.push("It can't take any more."); return ev; }
+    g.save.bag.splice(idx, 1); g.save.gearLv[it.tune] = lv + 1; refreshHeroStats(g);
+    g.log.push(`Your ${ITEMS[g.save.gear[it.tune]].name} gains a level (+${lv + 1}).`);
+    return g.mode === 'town' ? ev : endTurn(g, ev);
+  }
+  if (it.kind === 'brew' && (g.mode !== 'town' || !(it.kindle || it.guard))) {
+    g.save.bag.splice(idx, 1);
+    const h = g.hero;
+    if (it.heal) { const a = Math.min(it.heal, h.maxhp - h.hp); h.hp += a; if (a) ev.push({ t: 'heal', id: 0, amount: a }); }
+    if (it.belly) g.hunger = Math.min(100, g.hunger + it.belly);
+    if (it.cure) h.st = {};
+    if (it.sp) g.save.lumi.sp = g.save.lumi.maxsp;
+    if (it.lumi && g.lumi && !g.lumi.down) g.lumi.hp = g.lumi.maxhp;
+    if (it.kindle) applyStatus(g, h, 'kindle', it.kindle, ev);
+    if (it.guard) applyStatus(g, h, 'guard', it.guard, ev);
+    g.log.push(`Ember drank the ${it.name}.`);
+    return g.mode === 'town' ? ev : endTurn(g, ev);
+  }
   if (it.kind === 'seed' || it.kind === 'material') { g.log.push(it.kind === 'seed' ? `Plant the ${it.name} in your garden at home.` : `The ${it.name} is for town projects. Take it to the board.`); return ev; }
   if (it.kind === 'dish') {
     g.save.bag.splice(idx, 1);
@@ -1117,6 +1296,11 @@ export function useItem(g, idx) {
     } else if (it.wand === 'dozewand') {
       if (t.boss) g.log.push(`${t.name} shrugs off the zap!`); else applyStatus(g, t, 'sleep', 10, ev);
     } else if (it.wand === 'mirewand') applyStatus(g, t, 'slow', 14, ev);
+    else if (it.wand === 'blazewand') { t.hp -= 12; ev.push({ t: 'damage', id: t.id, amount: 12 }); if (t.hp <= 0) kill(g, t, ev, h); else applyStatus(g, t, 'burn', 8, ev); }
+    else if (it.wand === 'swapwand') {
+      if (t.boss) g.log.push(`${t.name} won't budge!`);
+      else { const [x, y] = [h.x, h.y]; h.x = t.x; h.y = t.y; t.x = x; t.y = y; t.dormant = false; ev.push({ t: 'warp' }); g.log.push(`Ember swapped places with ${t.name}!`); }
+    }
     else if (it.wand === 'gustwand') {
       if (t.boss) g.log.push(`${t.name} is too heavy to budge!`);
       else {
@@ -1131,6 +1315,31 @@ export function useItem(g, idx) {
         g.log.push(`${t.name} is blown back${hit ? ' and slams into something' : ''}!`);
         if (hit) { t.hp -= 8; ev.push({ t: 'damage', id: t.id, amount: 8 }); if (t.hp <= 0) kill(g, t, ev, h); }
       }
+    }
+    return endTurn(g, ev);
+  }
+  if ((it.kind === 'throw' && it.dmg !== undefined) || it.kind === 'orb' && (it.aoe || it.status || it.healAll || it.reveal) || it.kind === 'stone') {
+    if (it.kind === 'throw') {
+      const t = visibleEnemies(g).filter((e) => dist(e, h) <= 6).sort((a, b) => dist(a, h) - dist(b, h))[0];
+      if (!t) g.log.push(`The ${it.name} bounces away. No foe in sight.`);
+      else {
+        ev.push({ t: 'bolt', from: 0, to: t.id, kind: 'seed' });
+        if (it.dmg) { t.hp -= it.dmg; ev.push({ t: 'damage', id: t.id, amount: it.dmg }); g.log.push(`The ${it.name} hits ${t.name} for ${it.dmg}.`); }
+        if (t.hp <= 0) kill(g, t, ev, h); else if (it.inflict) applyStatus(g, t, it.inflict[0], it.inflict[1], ev);
+      }
+    } else {
+      if (it.healAll) { const a = Math.min(it.healAll, h.maxhp - h.hp); h.hp += a; ev.push({ t: 'heal', id: 0, amount: a }); if (!g.lumi.down) g.lumi.hp = Math.min(g.lumi.maxhp, g.lumi.hp + it.healAll); g.log.push('A warm glow washes over Ember and Lumi.'); }
+      if (it.reveal) { for (let i = 0; i < g.seen.length; i++) if (g.map.tiles[i] === FLOOR) g.seen[i] = 1; for (const t of g.map.traps || []) t.seen = true; g.map.beacon = true; g.log.push('The whole floor lights up on your map.'); }
+      const targets = it.aoe || it.status ? visibleEnemies(g) : [];
+      ev.push({ t: 'orb', key: it.status ? it.status[0] : it.aoe ? 'blast' : 'heal' });
+      if ((it.aoe || it.status) && !targets.length) g.log.push(`The ${it.name} flares, but no foe is near.`);
+      for (const e of targets) {
+        if (it.aoe) { e.hp -= it.aoe; ev.push({ t: 'damage', id: e.id, amount: it.aoe }); }
+        if (e.hp <= 0) { kill(g, e, ev, h); continue; }
+        if (it.status) applyStatus(g, e, it.status[0], it.status[1], ev);
+        e.dormant = false;
+      }
+      if (targets.length && it.aoe) g.log.push(`The ${it.name} hits ${targets.length} foe${targets.length > 1 ? 's' : ''} for ${it.aoe}.`);
     }
     return endTurn(g, ev);
   }
@@ -1182,6 +1391,19 @@ export function useItem(g, idx) {
       ev.push({ t: 'orb', key: key2 });
       if (!targets.length) g.log.push('The orb glows, but no foe is near.');
       for (const e of targets) if (!(e.boss && key2 === 'sleep')) applyStatus(g, e, key2, key2 === 'sleep' ? 8 : 12, ev);
+      break;
+    }
+    case 'mapscroll': for (let i = 0; i < g.seen.length; i++) if (g.map.tiles[i] === FLOOR) g.seen[i] = 1; g.map.beacon = true; g.log.push('The whole floor is on your map now.'); break;
+    case 'trapchalk': for (const t of g.map.traps || []) t.seen = true; ev.push({ t: 'orb', key: 'reveal' }); g.log.push(`Chalk marks ${(g.map.traps || []).length} trap${(g.map.traps || []).length === 1 ? '' : 's'}.`); break;
+    case 'lurescroll': {
+      let n = 0;
+      for (const it2 of [...g.items]) {
+        if (it2.item === 'gold') { g.save.gold += it2.amount || 0; g.items = g.items.filter((x) => x !== it2); n++; continue; }
+        if (g.save.bag.length >= 20) break;
+        g.save.bag.push(it2.item); g.items = g.items.filter((x) => x !== it2); n++;
+      }
+      ev.push({ t: 'orb', key: 'reveal' });
+      g.log.push(n ? `A magpie's whistle! ${n} thing${n === 1 ? '' : 's'} flew into your bag.` : 'Nothing comes. The floor is empty.');
       break;
     }
     case 'revive': g.save.bag.push('revive'); g.log.push('The Rekindle Ember works on its own. Keep it in your bag.'); return [];
@@ -1456,7 +1678,7 @@ function tickStatus(g, ent, ev) {
     if (ent.st[k] > 0) ent.st[k]--;
     if (ent.st[k] <= 0) {
       delete ent.st[k];
-      const m = { sleep: 'Ember woke up.', burn: 'The flames went out.', slow: 'Ember can move freely again.', confuse: "Ember's head cleared.", kindle: "Ember's fire settled down." }[k];
+      const m = { sleep: 'Ember woke up.', burn: 'The flames went out.', slow: 'Ember can move freely again.', confuse: "Ember's head cleared.", kindle: "Ember's fire settled down.", guard: "Ember's toughness wears off." }[k];
       if (ent === g.hero && m) g.log.push(m);
     }
   }
@@ -1477,7 +1699,8 @@ function endTurn(g, ev) {
     for (const e of [...g.enemies]) tickStatus(g, e, ev);
   }
   // belly and regen
-  const thrift = g.save.gear?.amulet && ITEMS[g.save.gear.amulet].thrift;
+  const charmAdds = addsOf(g.save.gear?.amulet), thrift = charmAdds.includes('thrift');
+  if (charmAdds.includes('regen') && g.turn % 3 === 0 && g.hero.hp < g.hero.maxhp && g.hunger > 0) g.hero.hp = Math.min(g.hero.maxhp, g.hero.hp + 1 + Math.floor(g.hero.maxhp / 120));
   if (g.turn % (thrift ? 20 : 10) === 0) {
     const before = g.hunger;
     g.hunger = Math.max(0, g.hunger - 1);
@@ -1885,7 +2108,7 @@ export const FOE_LORE = {
 export const BOSS_NAMES = { warden: 'Hollow Warden', sentinel: 'Crystal Sentinel', emberking: 'Ember Ashhorn', inkmother: 'Inkmother', colossus: 'Tide Colossus', keeper: 'Drowned Keeper', mossback: 'Old Mossback', sporequeen: 'The Spore Queen', thornheart: 'Thornheart', galekite: 'Gale Kite', thunderhorn: 'Thunderhorn', hollowstar: 'The Hollow Star' };
 export const BOSS_KINDS = Object.keys(BOSS_NAMES);
 export const BESTIARY = [...Object.keys(ENEMIES), ...BOSS_KINDS];
-export const codexKey = (k) => wandOf(k) || k;
+export const codexKey = (k) => baseOf(k);
 export const CODEX = [...new Set(Object.keys(ITEMS).map(codexKey))];
 export function noteFinds(save) {
   save.found = save.found || {};
@@ -1941,6 +2164,9 @@ export const ACHIEVEMENTS = [
   { id: 'codex', name: 'Collector', desc: 'Find half of all items.', test: (s) => CODEX.filter((k) => s.found?.[k]).length >= CODEX.length / 2 },
   { id: 'fulltown', name: 'Full House', desc: 'Welcome all twelve villagers to Ashvale.', test: (s) => Object.keys(residents(s)).length >= 12 },
   { id: 'angler', name: 'Angler', desc: 'Fish with Juniper 10 times.', test: (s) => (s.fished || 0) >= 10 },
+  { id: 'forge1', name: 'First Fire', desc: 'Forge a piece of gear at the stove.', test: (s) => (s.forgedCount || 0) >= 1 },
+  { id: 'forge15', name: 'Master Smith', desc: 'Forge a piece of gear to +15 or more.', test: (s) => Object.values(s.forged || {}).some((d) => d.lv >= 15) },
+  { id: 'keepsake', name: 'Keepsake', desc: 'Retire forged gear for a keepsake.', test: (s) => !!s.ach?.keepsake || (s.found || {}).clawmemento || (s.found || {}).charmmemento || (s.found || {}).heartmemento },
   { id: 'upgrade', name: 'Sharp as Bram', desc: 'Upgrade a piece of gear to +5.', test: (s) => (s.gearLv?.claw || 0) >= 5 || (s.gearLv?.amulet || 0) >= 5 },
 ];
 // Returns the achievements newly earned since the last check.
@@ -1962,4 +2188,77 @@ export function completion(save) {
     part((save.cleared ? 1 : 0) + ['archive', 'well', 'rootmaze', 'sky'].filter((d) => save.sideClear?.[d]).length, 5),
   ];
   return Math.round(parts.reduce((a, b) => a + b, 0) / parts.length * 100);
+}
+
+// ------------------------------------------------------------------ forging at the home stove
+// Two claws (or two charms) plus an optional flux become one new piece. The first piece picked leads:
+// the new piece is its kind unless a Keen Flux picks the stronger kind. Levels add up, add-ons carry over
+// (two at most, three with a Weld Flux), and a flux can add one of its own.
+export const FORGE_FEE = 150;
+export const MAX_FORGE_LV = 30;
+const gearLevel = (k) => (ITEMS[k] && ITEMS[k].forged ? ITEMS[k].lv : 1);
+const baseStat = (k) => { const b = ITEMS[baseOf(k)]; return b.atk || b.def || 0; };
+export function forgePreview(save, aKey, bKey, fluxKey) {
+  const A = ITEMS[aKey], B = ITEMS[bKey], F = fluxKey ? ITEMS[fluxKey] : null;
+  if (!A || !B || A.kind !== B.kind || !isGear(aKey)) return { error: 'Pick two claws or two charms.' };
+  if (F && F.kind !== 'flux') return { error: 'That is not a flux.' };
+  if (F && F.slot && F.slot !== A.kind) return { error: `The ${F.name} only works on ${F.slot === 'claw' ? 'claws' : 'charms'}.` };
+  let base = baseOf(aKey);
+  if (F && F.fx === 'keen' && baseStat(bKey) > baseStat(aKey)) base = baseOf(bKey);
+  const lv = Math.min(MAX_FORGE_LV, gearLevel(aKey) + gearLevel(bKey) + (F && F.fx === 'rise' ? 2 : 0));
+  const cap = F && F.fx === 'weld' ? 3 : 2;
+  const order = [...(F && F.add ? [F.add] : []), ...addsOf(aKey), ...(F && F.fx === 'bind' ? [] : addsOf(bKey))];
+  const adds = [...new Set(order)].filter((a) => (A.kind === 'claw' ? CLAW_ADDS.includes(a) : !CLAW_ADDS.includes(a))).slice(0, cap);
+  const b = ITEMS[base];
+  const stat = (b.atk || b.def || 0) + lv;
+  const name = `${b.name} +${lv}`;
+  return { base, lv, adds, kind: b.kind, stat, name, cost: FORGE_FEE };
+}
+export function forge(g, aIdx, bIdx, fIdx = -1) {
+  const s = g.save, bag = s.bag;
+  if (aIdx === bIdx || aIdx < 0 || bIdx < 0) return null;
+  const aKey = bag[aIdx], bKey = bag[bIdx], fKey = fIdx >= 0 ? bag[fIdx] : null;
+  const pv = forgePreview(s, aKey, bKey, fKey);
+  if (pv.error) return pv;
+  if (s.gold < FORGE_FEE) return { error: `Forging costs ${FORGE_FEE}G.` };
+  s.gold -= FORGE_FEE;
+  for (const i of [aIdx, bIdx, fIdx].filter((i) => i >= 0).sort((x, y) => y - x)) bag.splice(i, 1);
+  s.forged = s.forged || {};
+  const held = new Set([...bag, ...(s.storage || []), s.gear?.claw, s.gear?.amulet]);
+  for (const k of [aKey, bKey]) if (ITEMS[k].forged && !held.has(k)) delete s.forged[k];
+  s.forgeN = (s.forgeN || 0) + 1;
+  const key = 'fg' + s.forgeN;
+  const b = ITEMS[pv.base];
+  const def = {
+    name: pv.name, kind: pv.kind, base: pv.base, lv: pv.lv, adds: pv.adds, forged: true,
+    price: Math.round(b.price * 0.6 + pv.lv * 45),
+    desc: `Forged ${b.name}, level ${pv.lv}. Equip: +${pv.stat} ${pv.kind === 'claw' ? 'attack' : 'defense'}${pv.adds.length ? `, and ${pv.adds.map((a) => ADD_INFO[a]).join(', and ')}` : ''}.${pv.lv >= 8 ? ' Bram can retire it for a keepsake.' : ''}`,
+  };
+  if (pv.kind === 'claw') def.atk = pv.stat; else def.def = pv.stat;
+  s.forged[key] = def; ITEMS[key] = def;
+  bag.push(key);
+  s.forgedCount = (s.forgedCount || 0) + 1;
+  s.found = s.found || {}; s.found[pv.base] = 1;
+  return { key, ...pv };
+}
+// Bram retires a forged piece of level 8 or more and hands back a keepsake (a Heart Keepsake from level 15).
+export function retireGear(g, idx) {
+  const s = g.save, k = s.bag[idx], it = ITEMS[k];
+  if (!it || !it.forged || it.lv < 8) return null;
+  s.bag.splice(idx, 1);
+  const out = it.lv >= 15 ? 'heartmemento' : it.kind === 'claw' ? 'clawmemento' : 'charmmemento';
+  s.bag.push(out);
+  if (s.forged) delete s.forged[k];
+  return out;
+}
+// The Twin Leaf copies another item in the bag; a forged piece is copied as a new piece of its own.
+export const twinnable = (k) => !!ITEMS[k] && !['twinleaf', 'revive'].includes(k) && ITEMS[k].kind !== 'memento';
+export function useTwinLeaf(g, leafIdx, targetIdx) {
+  const s = g.save, k = s.bag[targetIdx];
+  if (s.bag[leafIdx] !== 'twinleaf' || leafIdx === targetIdx || !twinnable(k)) return null;
+  s.bag.splice(leafIdx, 1);
+  let copy = k;
+  if (ITEMS[k].forged) { s.forgeN = (s.forgeN || 0) + 1; copy = 'fg' + s.forgeN; s.forged[copy] = { ...ITEMS[k], adds: [...ITEMS[k].adds] }; ITEMS[copy] = s.forged[copy]; }
+  s.bag.push(copy);
+  return copy;
 }
