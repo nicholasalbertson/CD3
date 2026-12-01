@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0d14">
+<title>Ashlantern</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button id="bSet" class="small" aria-label="Settings">&#9881;</button>
+    <button id="bHelp" class="small">HELP</button>
+    <button id="bMenu" class="small">MENU</button>
+  </div>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="title">
+      <div class="logo">ASHLANTERN</div>
+      <div class="sub">a lantern-lit mystery dungeon</div>
+      <div class="tap">Tap to start</div>
+      <div id="err"></div>
+    </div>
+  </div>
+  <div id="pad">
+    <div id="lcol">
+      <button id="bFace" class="small">FACE</button>
+      <button id="b8" class="small">8WAY</button>
+    </div>
+    <div id="stick"><div id="knob"></div></div>
+    <div id="rgrid">
+      <button id="bAtk" class="wide atk">ATTACK</button>
+      <button id="bBag">BAG</button><button id="bOk" class="ok">OK</button>
+      <button id="bWait">WAIT</button><button id="bBack">BACK</button>
+      <button id="bLumi">LUMI</button><button id="bDash">DASH</button>
+      <button id="bAuto">AUTO</button><button id="bStairs">STAIRS</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
