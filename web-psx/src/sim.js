@@ -124,6 +124,30 @@ Object.assign(ENEMIES, {
   mirrorshade: { name: 'Mirror Shade', hp: 74, atk: 19, def: 11, xp: 66, from: 99, to: 0, arc: [11, 15], trick: 'split' },
   hollowchoir: { name: 'Hollow Choir', hp: 69, atk: 21, def: 12, xp: 70, from: 99, to: 0, arc: [12, 15], inflict: ['confuse', 0.3, 4] },
 });
+// The Rootmaze (dungeon three) and the Skyward Stair (dungeon four). dun names the dungeon; arc its floors.
+Object.assign(ENEMIES, {
+  sprigling: { name: 'Sprigling', hp: 72, atk: 21, def: 9, xp: 70, from: 99, to: 0, dun: 'rootmaze', arc: [1, 8] },
+  rootsnap: { name: 'Rootsnap', hp: 80, atk: 22, def: 10, xp: 76, from: 99, to: 0, dun: 'rootmaze', arc: [1, 9], inflict: ['slow', 0.12, 3] },
+  burrowbug: { name: 'Burrow Beetle', hp: 70, atk: 20, def: 13, xp: 74, from: 99, to: 0, dun: 'rootmaze', arc: [2, 10], trick: 'thief' },
+  acornard: { name: 'Acornard', hp: 64, atk: 22, def: 8, xp: 72, from: 99, to: 0, dun: 'rootmaze', arc: [3, 12], trick: 'ranged', shot: 'pelts you with acorns' },
+  thistlehog: { name: 'Thistlehog', hp: 104, atk: 24, def: 14, xp: 90, from: 99, to: 0, dun: 'rootmaze', arc: [5, 13] },
+  glowcap: { name: 'Glowcap', hp: 86, atk: 24, def: 10, xp: 88, from: 99, to: 0, dun: 'rootmaze', arc: [8, 16], trick: 'ranged', shot: 'puffs glowing spores', inflict: ['sleep', 0.2, 3] },
+  lumoth: { name: 'Lumoth', hp: 78, atk: 25, def: 9, xp: 86, from: 99, to: 0, dun: 'rootmaze', arc: [9, 16], inflict: ['confuse', 0.25, 4] },
+  puffball: { name: 'Puffball', hp: 96, atk: 24, def: 11, xp: 90, from: 99, to: 0, dun: 'rootmaze', arc: [10, 18], trick: 'split' },
+  thornling: { name: 'Thornling', hp: 100, atk: 27, def: 13, xp: 98, from: 99, to: 0, dun: 'rootmaze', arc: [14, 20], inflict: ['burn', 0.2, 4] },
+  bramblewolf: { name: 'Bramble Wolf', hp: 128, atk: 29, def: 15, xp: 112, from: 99, to: 0, dun: 'rootmaze', arc: [15, 20] },
+  puffcloud: { name: 'Puffcloud', hp: 104, atk: 28, def: 12, xp: 110, from: 99, to: 0, dun: 'sky', arc: [1, 9], inflict: ['sleep', 0.2, 3] },
+  zephyr: { name: 'Zephyr Wisp', hp: 92, atk: 29, def: 11, xp: 108, from: 99, to: 0, dun: 'sky', arc: [1, 10], trick: 'ranged', shot: 'throws a cutting gust' },
+  magpie: { name: 'Sky Magpie', hp: 98, atk: 27, def: 13, xp: 110, from: 99, to: 0, dun: 'sky', arc: [2, 12], trick: 'thief' },
+  kitewing: { name: 'Kitewing', hp: 110, atk: 31, def: 12, xp: 118, from: 99, to: 0, dun: 'sky', arc: [4, 13] },
+  hailgolem: { name: 'Hail Golem', hp: 160, atk: 31, def: 19, xp: 140, from: 99, to: 0, dun: 'sky', arc: [8, 17], inflict: ['slow', 0.12, 3] },
+  sparkjelly: { name: 'Spark Jelly', hp: 118, atk: 32, def: 13, xp: 130, from: 99, to: 0, dun: 'sky', arc: [9, 18], inflict: ['confuse', 0.25, 4] },
+  thundermite: { name: 'Thundermite', hp: 124, atk: 34, def: 14, xp: 136, from: 99, to: 0, dun: 'sky', arc: [10, 19], inflict: ['burn', 0.2, 4] },
+  nimbusram: { name: 'Nimbus Ram', hp: 170, atk: 35, def: 18, xp: 156, from: 99, to: 0, dun: 'sky', arc: [14, 22] },
+  starling: { name: 'Starling', hp: 132, atk: 35, def: 15, xp: 150, from: 99, to: 0, dun: 'sky', arc: [17, 25], trick: 'split' },
+  comet: { name: 'Comet Imp', hp: 128, atk: 37, def: 14, xp: 156, from: 99, to: 0, dun: 'sky', arc: [18, 25], trick: 'ranged', shot: 'hurls a tiny comet', inflict: ['burn', 0.2, 4] },
+});
+for (const e of Object.values(ENEMIES)) if (e.dun) { e.hp = Math.round(e.hp * 0.85); e.atk = Math.round(e.atk * (e.dun === 'sky' ? 0.76 : 0.82)); }
 ENEMIES.glint.inflict = ['slow', 0.2, 5];
 
 export const BOSSES = {
@@ -155,10 +179,26 @@ export const SIDE = {
       10: { kind: 'colossus', name: 'Tide Colossus', hp: 360, atk: 22, def: 12, xp: 900 },
       15: { kind: 'keeper', name: 'The Drowned Keeper', hp: 500, atk: 25, def: 14, xp: 1600 },
     } },
+  rootmaze: { id: 'rootmaze', name: 'Rootmaze', floors: 20, reward: 3000, reset: false, own: true, base: 25, grow: 0.03,
+    rules: 'Bring your own level, bag and gear. Fainting costs your bag and half your gold.',
+    areas: [{ name: 'Rootmaze', theme: 'roots' }, { name: 'Glowcap Caverns', theme: 'fungus' }, { name: 'Thornheart', theme: 'thorn' }],
+    bosses: {
+      7: { kind: 'mossback', name: 'Old Mossback', hp: 620, atk: 30, def: 15, xp: 2400 },
+      14: { kind: 'sporequeen', name: 'The Spore Queen', hp: 820, atk: 33, def: 16, xp: 3400 },
+      20: { kind: 'thornheart', name: 'Thornheart', hp: 1100, atk: 36, def: 18, xp: 5000 },
+    } },
+  sky: { id: 'sky', name: 'Skyward Stair', floors: 25, reward: 6000, reset: false, own: true, base: 40, grow: 0.025,
+    rules: 'Bring your own level, bag and gear. Fainting costs your bag and half your gold.',
+    areas: [{ name: 'Cloudwalk', theme: 'cloud' }, { name: 'Stormcrown', theme: 'storm' }, { name: 'Starfield', theme: 'star' }],
+    bosses: {
+      8: { kind: 'galekite', name: 'Gale Kite', hp: 1000, atk: 38, def: 18, xp: 5600 },
+      16: { kind: 'thunderhorn', name: 'Thunderhorn', hp: 1350, atk: 41, def: 20, xp: 7400 },
+      25: { kind: 'hollowstar', name: 'The Hollow Star', hp: 1900, atk: 45, def: 22, xp: 12000 },
+    } },
 };
 export function foePool(g, ed = effDepth(g)) {
   const run = sideRun(g);
-  if (run && SIDE[run.id].own) return Object.keys(ENEMIES).filter((k) => ENEMIES[k].arc && g.depth >= ENEMIES[k].arc[0] && g.depth <= ENEMIES[k].arc[1]);
+  if (run && SIDE[run.id].own) return Object.keys(ENEMIES).filter((k) => ENEMIES[k].arc && (ENEMIES[k].dun || 'archive') === run.id && g.depth >= ENEMIES[k].arc[0] && g.depth <= ENEMIES[k].arc[1]);
   const pd = poolDepth(ed);
   return Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
 }
@@ -169,15 +209,16 @@ export function effDepth(g, depth = g.depth) {
   const run = sideRun(g);
   if (!run) return depth;
   if (run.id === 'deep') return 9 + Math.floor(depth / 3);
-  if (SIDE[run.id].own) return 10 + depth;
+  if (SIDE[run.id].own) return (SIDE[run.id].base ?? 10) + depth;
   return Math.max(1, Math.ceil(depth * 10 / SIDE[run.id].floors));
 }
 export function areaOf(g) {
   const run = sideRun(g);
   if (!run) return areaFor(g.depth);
   const sd = SIDE[run.id];
-  const band = Math.floor((g.depth - 1) / 5);
-  if (sd.areas) { const a = sd.areas[Math.min(sd.areas.length - 1, band)]; return { name: a.name, theme: a.theme, floors: [band * 5 + 1, band * 5 + 5] }; }
+  const per = sd.areas ? Math.ceil(sd.floors / sd.areas.length) : 5;
+  const band = Math.floor((g.depth - 1) / per);
+  if (sd.areas) { const b = Math.min(sd.areas.length - 1, band), a = sd.areas[b]; return { name: a.name, theme: a.theme, floors: [b * per + 1, Math.min(sd.floors, b * per + per)] }; }
   return { name: sd.name, theme: SIDE_THEMES[run.id === 'deep' ? band % 3 : Math.min(2, band)], floors: [1, sd.floors] };
 }
 export const lastFloor = (g) => (sideRun(g) ? SIDE[sideRun(g).id].floors : LAST_FLOOR);
@@ -547,11 +588,11 @@ export function xpForLevel(lv) { return Math.floor(12 * lv * (lv + 1) / 2); }
 let nextId = 1;
 function makeEnemy(kind, x, y, depth) {
   const d = ENEMIES[kind];
-  const scale = 1 + Math.max(0, depth - (d.arc ? d.arc[0] : d.from)) * (d.arc ? 0.07 : 0.12);
+  const scale = 1 + Math.max(0, depth - (d.arc ? d.arc[0] : d.from)) * (d.arc ? (SIDE[d.dun || 'archive'].grow || 0.07) : 0.12);
   const hp = Math.round(d.hp * scale);
   return {
     id: nextId++, kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
-    atk: Math.round(d.atk * scale), def: d.def + Math.floor((depth - d.from) / 3),
+    atk: Math.round(d.atk * scale), def: d.def + Math.max(0, Math.floor((depth - (d.arc ? d.arc[0] : d.from)) / 3)),
     xp: Math.round(d.xp * scale), face: [0, 1], st: {},
   };
 }
@@ -1814,8 +1855,35 @@ export const FOE_LORE = {
   inkmother: 'Where the Archive\'s ink pools deepest, the Inkmother waits with eight long arms.',
   colossus: 'A guard so old the sea built a reef on its back.',
   keeper: 'The last of the old keepers, drowned with the Archive and still holding its lamp.',
+  sprigling: 'A sapling that pulled up its own roots to go for a walk. It does not like company.',
+  rootsnap: 'Roots that learned to bite. They wrap your feet and slow you down.',
+  burrowbug: 'A shiny beetle that digs through bags as easily as dirt.',
+  acornard: 'It keeps a cheek full of acorns and spits them hard.',
+  thistlehog: 'A spiny boar of thistles. Running into it is a bad idea, and so is letting it run into you.',
+  glowcap: 'A mushroom that glows soft blue. Its spores put you right to sleep.',
+  lumoth: 'Pale moths that drink the glow of the caverns. Their wing dust makes you dizzy.',
+  puffball: 'Hit it and it bursts, and the bits grow into new puffballs.',
+  thornling: 'A knot of red thorns, hot to the touch. It leaves burns that sting for a while.',
+  bramblewolf: 'The Thornheart\'s hunters, made of bramble and bark. They hunt in silence.',
+  puffcloud: 'A little cloud that wants a nap and wants you to have one too.',
+  zephyr: 'A wisp of wind with a sharp edge. It cuts from far away.',
+  magpie: 'Sky Magpies collect shiny things. Your bag is full of shiny things.',
+  kitewing: 'A living kite that rides the updrafts and dives without warning.',
+  hailgolem: 'Packed hail in the shape of a giant. Cold enough to slow your wings.',
+  sparkjelly: 'It floats through storm clouds, crackling. One touch scrambles your head.',
+  thundermite: 'Tiny, angry and full of lightning. Small does not mean safe.',
+  nimbusram: 'Storm rams butt heads up here, and the noise is the thunder you hear in Ashvale.',
+  starling: 'A fallen spark of starlight. Strike it and it splits into two smaller stars.',
+  comet: 'An imp riding a comet tail. It throws little comets with very good aim.',
+  mossback: 'A beetle so old a whole meadow grew on its shell. It guards the Rootmaze gate.',
+  sporequeen: 'She rules the Glowcap Caverns from a throne of mushrooms, and her crown glows.',
+  thornheart: 'The bramble at the bottom of the Rootmaze. Every root in the maze grows from it.',
+  galekite: 'A great kite of wind and cloth. Some say the first keepers built it, then lost the string.',
+  thunderhorn: 'The oldest storm ram, with horns that crackle. Its stomp shakes the clouds.',
+  hollowstar: 'A star that went out and wants every other light to go out too. Even yours.',
 };
-export const BOSS_KINDS = ['warden', 'sentinel', 'emberking', 'inkmother', 'colossus', 'keeper'];
+export const BOSS_NAMES = { warden: 'Hollow Warden', sentinel: 'Crystal Sentinel', emberking: 'Ember Ashhorn', inkmother: 'Inkmother', colossus: 'Tide Colossus', keeper: 'Drowned Keeper', mossback: 'Old Mossback', sporequeen: 'The Spore Queen', thornheart: 'Thornheart', galekite: 'Gale Kite', thunderhorn: 'Thunderhorn', hollowstar: 'The Hollow Star' };
+export const BOSS_KINDS = Object.keys(BOSS_NAMES);
 export const BESTIARY = [...Object.keys(ENEMIES), ...BOSS_KINDS];
 export const codexKey = (k) => wandOf(k) || k;
 export const CODEX = [...new Set(Object.keys(ITEMS).map(codexKey))];
@@ -1846,6 +1914,10 @@ export const ACHIEVEMENTS = [
   { id: 'arc5', name: 'Ink-Stained', desc: 'Beat the Inkmother.', test: (s) => (s.kills?.inkmother || 0) > 0 },
   { id: 'arc10', name: 'Reef Breaker', desc: 'Beat the Tide Colossus.', test: (s) => (s.kills?.colossus || 0) > 0 },
   { id: 'archive', name: 'Keeper of the Keepers', desc: 'Clear the Sunken Archive.', test: (s) => (s.sideClear?.archive || 0) > 0 },
+  { id: 'root7', name: 'Moss Mover', desc: 'Beat Old Mossback.', test: (s) => (s.kills?.mossback || 0) > 0 },
+  { id: 'rootmaze', name: 'Root and Branch', desc: 'Clear the Rootmaze.', test: (s) => (s.sideClear?.rootmaze || 0) > 0 },
+  { id: 'sky8', name: 'Cut the String', desc: 'Beat the Gale Kite.', test: (s) => (s.kills?.galekite || 0) > 0 },
+  { id: 'sky', name: 'Starlight', desc: 'Clear the Skyward Stair.', test: (s) => (s.sideClear?.sky || 0) > 0 },
   { id: 'deep10', name: 'Deep Diver', desc: 'Reach 10F of the Endless Deep.', test: (s) => (s.sideBest?.deep || 0) >= 10 },
   { id: 'lv10', name: 'Fledgling', desc: 'Reach level 10.', test: (s) => s.level >= 10 },
   { id: 'lv25', name: 'Full Plumage', desc: 'Reach level 25.', test: (s) => s.level >= 25 },
@@ -1887,7 +1959,7 @@ export function completion(save) {
     part(Object.keys(save.ach || {}).length, ACHIEVEMENTS.length),
     part(Object.keys(save.projects || {}).length, PROJECTS.length),
     part(Object.keys(FRIENDS).reduce((a, id) => a + hearts(save, id), 0), Object.keys(FRIENDS).length * 10),
-    part((save.cleared ? 1 : 0) + ((save.sideClear?.archive || 0) ? 1 : 0) + ((save.sideClear?.well || 0) ? 1 : 0), 3),
+    part((save.cleared ? 1 : 0) + ['archive', 'well', 'rootmaze', 'sky'].filter((d) => save.sideClear?.[d]).length, 5),
   ];
   return Math.round(parts.reduce((a, b) => a + b, 0) / parts.length * 100);
 }

@@ -22,6 +22,12 @@ export const TRACKS = {
   archive: { key: 'C', mode: 'minor', bpm: 80, chords: [0, 5, 2, 6, 0, 3, 4, 4], lead: 'box', pad: 0.55, bass: 'walk', arp: 0.3, bells: 0.15, seed: 113, octave: 5, sparse: 0.2 },
   tide: { key: 'F', mode: 'dorian', bpm: 72, chords: [0, 3, 0, 6, 0, 3, 4, 6], lead: 'flute', pad: 0.7, bass: 'long', arp: 0.6, bells: 0.1, seed: 127, octave: 5, sparse: 0.25 },
   abyss: { key: 'Bb', mode: 'phrygian', bpm: 60, chords: [0, 1, 0, 6, 0, 1, 5, 6], lead: 'bell', pad: 0.8, bass: 'long', arp: 0.2, bells: 0.3, seed: 131, octave: 4, sparse: 0.45 },
+  roots: { key: 'G', mode: 'dorian', bpm: 88, chords: [0, 3, 6, 4, 0, 3, 4, 4], lead: 'flute', pad: 0.55, bass: 'walk', arp: 0.35, bells: 0.1, seed: 163, octave: 5, sparse: 0.15 },
+  fungus: { key: 'C', mode: 'lydian', bpm: 68, chords: [0, 1, 5, 1, 0, 1, 3, 4], lead: 'bell', pad: 0.75, bass: 'long', arp: 0.55, bells: 0.35, seed: 167, octave: 5, sparse: 0.3 },
+  thorn: { key: 'A', mode: 'phrygian', bpm: 100, chords: [0, 1, 0, 6, 0, 1, 5, 4], lead: 'pluck', pad: 0.5, bass: 'drive', arp: 0.4, kick: 0.45, seed: 173, octave: 4 },
+  cloud: { key: 'F', mode: 'major', bpm: 82, chords: [0, 4, 5, 3, 0, 1, 3, 4], lead: 'flute', pad: 0.7, bass: 'long', arp: 0.5, bells: 0.3, seed: 179, octave: 5 },
+  storm: { key: 'D', mode: 'minor', bpm: 112, chords: [0, 6, 5, 4, 0, 6, 3, 4], lead: 'pluck', pad: 0.55, bass: 'drive', arp: 0.5, hat: 0.5, kick: 0.6, seed: 181, octave: 4 },
+  star: { key: 'Ab', mode: 'lydian', bpm: 64, chords: [0, 1, 3, 1, 0, 5, 3, 4], lead: 'bell', pad: 0.85, bass: 'long', arp: 0.45, bells: 0.45, seed: 191, octave: 5, sparse: 0.35 },
   boss: { key: 'E', mode: 'harmonic', bpm: 138, chords: [0, 0, 5, 4, 0, 0, 3, 4], lead: 'pluck', pad: 0.4, bass: 'drive', arp: 0.6, kick: 1, hat: 0.6, seed: 149, octave: 4 },
   title: { key: 'Eb', mode: 'major', bpm: 74, chords: [0, 4, 5, 3, 0, 4, 3, 4], lead: 'bell', pad: 0.7, bass: 'long', arp: 0.3, bells: 0.2, seed: 157, octave: 5 },
 };
