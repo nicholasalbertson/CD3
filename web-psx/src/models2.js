@@ -585,7 +585,22 @@ export function makeItem2(key) {
   inner.position.y = 0.2;
   g.add(inner);
   const orb = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85, emissive: new THREE.Color(c), emissiveIntensity: 0.6 });
+  const wandColor = { gustwand: 0x8ad8ff, dozewand: 0xb08aff, mirewand: 0x6ae0a0 }[String(key).replace(/\d+$/, '')];
+  if (wandColor) {
+    const stick = mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.32, 8), mat(0x6a4a2a, { rough: 0.7 }), 0, 0, 0);
+    stick.rotation.z = 0.9; inner.add(stick);
+    inner.add(mesh(new THREE.OctahedronGeometry(0.045, 0), orb(wandColor), -0.13, 0.09, 0));
+    return g;
+  }
   switch (key) {
+    case 'pebble':
+      for (let i = 0; i < 3; i++) inner.add(mesh(new THREE.DodecahedronGeometry(0.045 - i * 0.008, 0), mat(0x8a8478, { rough: 0.95 }), (i - 1) * 0.06, -0.03 + (i === 1 ? 0.03 : 0), (i % 2) * 0.03));
+      break;
+    case 'ironspike': {
+      const c = mesh(new THREE.ConeGeometry(0.025, 0.26, 8), mat(0xa8acb8, { metal: 0.9, rough: 0.3 }), 0, 0, 0);
+      c.rotation.z = 1.2; inner.add(c);
+      break;
+    }
     case 'cureherb':
       for (let i = 0; i < 5; i++) { const l = mesh(S(0.06, 10, 6), mat(0x6ac04a), Math.cos(i * 1.25) * 0.06, 0.02 + i * 0.01, Math.sin(i * 1.25) * 0.06, 0.6, 0.15, 1.6); l.rotation.y = i * 1.25; inner.add(l); }
       inner.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), mat(0x3a7a2a), 0, -0.04, 0));

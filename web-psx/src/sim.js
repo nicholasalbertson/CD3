@@ -44,13 +44,27 @@ export const ITEMS = {
   leafcharm: { name: 'Leaf Charm', desc: 'Equip: +3 defense. Bram can polish it.', kind: 'amulet', def: 3, price: 150 },
   stonecharm: { name: 'Stone Charm', desc: 'Equip: +6 defense.', kind: 'amulet', def: 6, price: 420 },
   thriftcharm: { name: 'Thrift Charm', desc: 'Equip: +1 defense, and your belly drains half as fast.', kind: 'amulet', def: 1, thrift: true, price: 300 },
+  pebble: { name: 'Gravel Stone', desc: 'Throw it straight ahead: hits the first foe in line for 10.', kind: 'shot', dmg: 10, price: 8 },
+  ironspike: { name: 'Iron Spike', desc: 'Throw it straight ahead: hits the first foe in line for 22.', kind: 'shot', dmg: 22, price: 24 },
 };
+// Wands: each charge is its own key (gustwand3 -> gustwand2 ...), so the bag stays a plain list.
+export const WANDS = {
+  gustwand: { name: 'Gust Wand', max: 5, price: 150, desc: 'Zaps the first foe in front of you: it flies back up to 5 tiles, and takes 8 if it slams into a wall.' },
+  dozewand: { name: 'Doze Wand', max: 4, price: 180, desc: 'Zaps the first foe in front of you to sleep.' },
+  mirewand: { name: 'Mire Wand', max: 5, price: 120, desc: 'Zaps the first foe in front of you and slows it down.' },
+};
+for (const [id, w] of Object.entries(WANDS)) {
+  for (let n = 1; n <= w.max; n++) ITEMS[id + n] = { name: `${w.name} (${n})`, desc: `${w.desc} ${n} charge${n === 1 ? '' : 's'} left.`, kind: 'wand', wand: id, charges: n, price: Math.round(w.price * n / w.max) };
+}
+export const wandOf = (key) => (ITEMS[key] && ITEMS[key].kind === 'wand' ? ITEMS[key].wand : null);
 
 export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
 export function shopStock(save) {
   const list = ['bun', 'loaf', 'tonic', 'cureherb', 'spark', 'sleepseed', 'oil', 'charm', 'ironclaw', 'leafcharm'];
   if (save.best >= 4) list.push('blastseed', 'sloworb', 'sleeporb', 'emberclaw', 'stonecharm');
-  if (save.best >= 7) list.push('thriftcharm', 'revive');
+  if (save.best >= 2) list.push('pebble', 'ironspike');
+  if (save.best >= 4) list.push('mirewand5', 'gustwand5');
+  if (save.best >= 7) list.push('thriftcharm', 'revive', 'dozewand4');
   return list;
 }
 export const isGear = (k) => ITEMS[k] && (ITEMS[k].kind === 'claw' || ITEMS[k].kind === 'amulet');
@@ -488,7 +502,7 @@ export function enterFloor(g, depth) {
     }
   }
   const nItems = 4 + r.int(0, 3);
-  const loot = ['bun', 'bun', 'tonic', 'spark', 'cureherb', 'feather', 'sleepseed', 'oil', 'loaf', 'tonic', 'blastseed', 'sloworb', 'charm', 'ironclaw', 'leafcharm', 'sleeporb', 'elixir', 'revive'];
+  const loot = ['bun', 'pebble', 'bun', 'tonic', 'pebble', 'spark', 'cureherb', 'feather', 'sleepseed', 'ironspike', 'oil', 'loaf', 'tonic', 'mirewand3', 'blastseed', 'sloworb', 'gustwand3', 'charm', 'ironclaw', 'leafcharm', 'dozewand2', 'sleeporb', 'elixir', 'revive'];
   for (let i = 0; i < nItems; i++) {
     const p = randomFloorSpot(g, true);
     if (!p) continue;
@@ -884,6 +898,37 @@ export function useItem(g, idx) {
   }
   g.save.bag.splice(idx, 1);
   const h = g.hero;
+  if (it.kind === 'shot' || it.kind === 'wand') {
+    const shot = lineShot(g);
+    ev.push({ t: 'shot', x0: h.x, y0: h.y, x1: shot.x, y1: shot.y, kind: it.kind === 'wand' ? it.wand : key });
+    if (it.kind === 'wand' && it.charges > 1) g.save.bag.splice(idx, 0, it.wand + (it.charges - 1));
+    else if (it.kind === 'wand') g.log.push(`The ${WANDS[it.wand].name} crumbles to dust.`);
+    const t = shot.e;
+    if (!t) { g.log.push(it.kind === 'wand' ? 'The zap fizzles out. Nothing there.' : `The ${it.name} clatters away.`); return endTurn(g, ev); }
+    if (it.kind === 'shot') {
+      t.hp -= it.dmg; ev.push({ t: 'damage', id: t.id, amount: it.dmg });
+      g.log.push(`The ${it.name} hits ${t.name} for ${it.dmg}.`);
+      if (t.hp <= 0) kill(g, t, ev, h);
+    } else if (it.wand === 'dozewand') {
+      if (t.boss) g.log.push(`${t.name} shrugs off the zap!`); else applyStatus(g, t, 'sleep', 10, ev);
+    } else if (it.wand === 'mirewand') applyStatus(g, t, 'slow', 14, ev);
+    else if (it.wand === 'gustwand') {
+      if (t.boss) g.log.push(`${t.name} is too heavy to budge!`);
+      else {
+        const [dx, dy] = h.face;
+        let moved = 0, hit = false;
+        while (moved < 5) {
+          const nx = t.x + dx, ny = t.y + dy;
+          if (!isFloor(g.map, nx, ny) || occupied(g, nx, ny)) { hit = true; break; }
+          t.x = nx; t.y = ny; moved++;
+        }
+        t.dormant = false;
+        g.log.push(`${t.name} is blown back${hit ? ' and slams into something' : ''}!`);
+        if (hit) { t.hp -= 8; ev.push({ t: 'damage', id: t.id, amount: 8 }); if (t.hp <= 0) kill(g, t, ev, h); }
+      }
+    }
+    return endTurn(g, ev);
+  }
   switch (key) {
     case 'bun': g.hunger = Math.min(100, g.hunger + 40); g.log.push('Ember ate a Seed Bun. Much better.'); break;
     case 'loaf': g.hunger = 100; g.log.push('Ember ate a Honey Loaf. Belly full!'); break;
@@ -1156,6 +1201,21 @@ function enemyTurn(g, e, ev) {
     if (s && occupied(g, e.x + s[0], e.y + s[1])) s = null;
   }
   if (s) { e.x += s[0]; e.y += s[1]; e.face = s; }
+}
+
+// First foe straight ahead of Ember, up to 10 tiles; Lumi is passed over.
+function lineShot(g, range = 10) {
+  const h = g.hero, [dx, dy] = h.face;
+  let x = h.x, y = h.y;
+  for (let i = 0; i < range; i++) {
+    const nx = x + dx, ny = y + dy;
+    if (!isFloor(g.map, nx, ny)) break;
+    if (dx && dy && (!isFloor(g.map, x + dx, y) || !isFloor(g.map, x, y + dy))) break;
+    x = nx; y = ny;
+    const e = g.enemies.find((en) => en.x === x && en.y === y);
+    if (e) return { e, x, y };
+  }
+  return { e: null, x, y };
 }
 
 function clearLine(g, a, b) {

@@ -631,6 +631,7 @@ function play(ev, moveDur = 0.14) {
       case 'revive': at(cursor, () => { popup(0, 'Rekindled!', '#ffd060'); sfx('sting_victory', 0.6); }); cursor += 0.4; break;
       case 'monsterHouse': at(cursor, () => { popup(0, 'Monster House!', '#ff6a5a'); sfx('sfx_hurt', 0.8); }); cursor += 0.5; after.push(e); break;
       case 'equip': at(cursor, () => sfx('sfx_ui', 0.5)); break;
+      case 'shot': at(cursor, () => { bolts.push({ a: new THREE.Vector3(e.x0, 0.5, e.y0), b: new THREE.Vector3(e.x1, 0.4, e.y1), t0: performance.now(), color: e.kind === 'pebble' || e.kind === 'ironspike' ? 'stone' : e.kind }); sfx('sfx_ui', 0.4); }); cursor += 0.22; break;
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
       case 'warp': break;
@@ -826,7 +827,7 @@ function itemMenu(i) {
   pushMenu({
     title: S.ITEMS[k].name,
     rows: [
-      { label: S.isGear(k) ? 'Equip' : 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
+      { label: S.isGear(k) ? 'Equip' : S.ITEMS[k].kind === 'shot' ? 'Throw' : S.ITEMS[k].kind === 'wand' ? 'Zap' : 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
       { label: 'Drop', disabled: g.mode === 'town', fn: () => { closeAllUi(); act(() => S.dropItem(g, i)); } },
       { label: 'Back', fn: () => popUi() },
     ],
@@ -1232,7 +1233,9 @@ function drawHud(now, dt) {
     const p = b.a.clone().lerp(b.b, k).project(camera);
     const sx = (p.x + 1) / 2 * 320, sy = (1 - p.y) / 2 * H;
     const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, 9);
-    if (b.color === 'spore') { gr.addColorStop(0, 'rgba(255,230,255,1)'); gr.addColorStop(0.4, 'rgba(210,120,200,0.8)'); gr.addColorStop(1, 'rgba(160,60,140,0)'); }
+    const tint = { stone: ['235,230,220', '170,160,150'], gustwand: ['220,245,255', '120,200,255'], dozewand: ['240,225,255', '170,130,255'], mirewand: ['225,255,235', '100,220,160'] }[b.color];
+    if (tint) { gr.addColorStop(0, `rgba(${tint[0]},1)`); gr.addColorStop(0.4, `rgba(${tint[1]},0.8)`); gr.addColorStop(1, `rgba(${tint[1]},0)`); }
+    else if (b.color === 'spore') { gr.addColorStop(0, 'rgba(255,230,255,1)'); gr.addColorStop(0.4, 'rgba(210,120,200,0.8)'); gr.addColorStop(1, 'rgba(160,60,140,0)'); }
     else { gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.4, 'rgba(255,200,60,0.8)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); }
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.fill();
   }
@@ -1628,6 +1631,7 @@ function tutorialTick() {
   if ((g.map.traps || []).some((t) => t.seen) && tip('trap', 'A trap! Traps hide in rooms until someone steps on them. Once you spot one, walk around it. My Beacon shows them all.', ['bLumi'])) return;
   if (Object.keys(g.hero.st || {}).some((k) => k !== 'kindle') && tip('status', "You've got a status effect, see the tag next to your HP. A Clear Herb from Bram fixes all of them.", ['bBag'])) return;
   if (vis.some((e) => e.kind === 'moth') && tip('moth', "Careful, a Pilfer Moth! It steals items and flies off. Beat it and it drops what it took.", ['bAtk'])) return;
+  if (g.save.bag.some((k) => S.ITEMS[k].kind === 'shot' || S.ITEMS[k].kind === 'wand') && tip('aim', 'Stones and wands fly straight ahead, so face the foe first. Tap FACE, then tilt the stick to aim without moving.', ['bFace'])) return;
   if (g.save.bag.some((k) => S.isGear(k)) && tip('gear', 'You found some gear! Open your BAG and pick Equip. Bram can sharpen claws and polish charms in town.', ['bBag'])) return;
   if (g.depth >= 2 && tip('face', 'Pro tip: tap FACE, then tilt the stick to turn without stepping. 8WAY locks the stick to diagonals.', ['bFace', 'b8'])) return;
   if (g.depth >= 3 && tip('beacon', "Lost? Tap LUMI and use Beacon. I'll light up the whole floor on the map.", ['bLumi'])) return;
