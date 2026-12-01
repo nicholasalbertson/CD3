@@ -382,7 +382,7 @@ function buildLevel() {
   marker = M2.makeMarker(); marker.visible = false; level.add(marker);
   syncItems();
   fxGroup = new THREE.Group(); level.add(fxGroup); fx.length = 0;
-  setEnvLevel(g.map.interior ? 0.45 : g.mode === 'town' ? 0.75 : 0.3);
+  setEnvLevel(g.map.interior ? 0.45 : g.mode === 'town' ? (townLook().L.env ?? 0.75) : 0.3);
   const h = views.get(0);
   camTarget.set(h.x, 0, h.z);
   updateCamera(1);
@@ -594,18 +594,72 @@ function addDungeonDecor(map, floors) {
   }
 }
 
+// Town light for the time of day, weather and season.
+function townLook() {
+  const c = S.calendar(g.save), life = g.map.life || {};
+  const eve = c.clock === 'evening', w = c.weather, dawn = !g.save.cleared && !eve;
+  let L = eve
+    ? { bg: 0x1e2644, fog: 0x222a4a, near: 20, far: 58, hemi: 0x5a6ab0, hemiI: 0.32, sun: 0xff9060, sunI: 0.55, top: 0x0a1230, bottom: 0xd0704a, exp: 0.95, env: 0.18 }
+    : dawn
+      ? { bg: 0xf0b890, fog: 0xe8b898, near: 28, far: 75, hemi: 0xb8c4ff, hemiI: 0.8, sun: 0xffc890, sunI: 2.2, top: 0x3a5aa8, bottom: 0xffbc88, exp: 1.0 }
+      : { bg: 0xb8d8f4, fog: 0xc8e0f4, near: 28, far: 75, hemi: 0xd8ecff, hemiI: 0.95, sun: 0xfff1d6, sunI: 2.6, top: 0x4a88e0, bottom: 0xd8ecff, exp: 1.0 };
+  if (w === 'rain' || w === 'storm') L = Object.assign(L, eve ? { bg: 0x1e2430, fog: 0x232a36, top: 0x141a24, bottom: 0x4a5462, sunI: 0.35, hemiI: 0.5, near: 14, far: 44 } : { bg: 0x8a96a6, fog: 0x8e98a6, top: 0x5c6878, bottom: 0xa4aeba, hemi: 0xb8c4d4, sun: 0xd8dce4, sunI: w === 'storm' ? 0.6 : 0.9, hemiI: 0.9, near: 16, far: 50 });
+  if (w === 'fog') L = Object.assign(L, { fog: eve ? 0x3a4256 : 0xc8ccd2, bg: eve ? 0x3a4256 : 0xc8ccd2, near: 4, far: 24, sunI: L.sunI * 0.6 });
+  if (w === 'snow') L = Object.assign(L, eve ? { bg: 0x2a3448, fog: 0x34405a, top: 0x18203a, bottom: 0x8a94b0, near: 16, far: 50 } : { bg: 0xd4dde8, fog: 0xd8e0ea, top: 0x8aa4c8, bottom: 0xe8eef4, hemi: 0xe8f0ff, sun: 0xf4f6ff, sunI: 1.8, hemiI: 1.05, near: 18, far: 55 });
+  return { L, c, eve, w, life };
+}
+let weatherFx = null, flash = 0;
+function makeWeather() {
+  weatherFx = null;
+  const w = S.calendar(g.save).weather;
+  if (g.map.interior || !['rain', 'storm', 'snow'].includes(w)) return;
+  const n = tier() === 'low' ? 300 : w === 'snow' ? 900 : 1100;
+  if (w === 'snow') {
+    const geo = new THREE.BufferGeometry(); const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 24; pos[i * 3 + 1] = Math.random() * 10; pos[i * 3 + 2] = (Math.random() - 0.5) * 24; }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: softTex, color: 0xffffff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false }));
+    pts.frustumCulled = false; level.add(pts); weatherFx = { kind: 'snow', obj: pts, n };
+  } else {
+    const geo = new THREE.BufferGeometry(); const pos = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 24, y = Math.random() * 10, z = (Math.random() - 0.5) * 24; pos.set([x, y, z, x + 0.03, y + 0.45, z + 0.02], i * 6); }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const ln = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xc0cce0, transparent: true, opacity: 0.45, depthWrite: false }));
+    ln.frustumCulled = false; level.add(ln); weatherFx = { kind: w, obj: ln, n };
+  }
+}
+function updateWeather(dt) {
+  if (!weatherFx) return;
+  const p = weatherFx.obj.geometry.attributes.position, snow = weatherFx.kind === 'snow';
+  weatherFx.obj.position.set(camTarget.x, 0, camTarget.z);
+  if (snow) {
+    const tt = performance.now() / 1000;
+    for (let i = 0; i < weatherFx.n; i++) { let y = p.getY(i) - dt * (0.6 + (i % 5) * 0.12); if (y < 0) y += 10; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(tt + i) * dt * 0.25); }
+  } else {
+    const v = weatherFx.kind === 'storm' ? 16 : 11;
+    for (let i = 0; i < weatherFx.n; i++) { let y = p.getY(i * 2) - dt * v; if (y < 0) y += 10; p.setY(i * 2, y); p.setY(i * 2 + 1, y + 0.45); }
+    if (weatherFx.kind === 'storm') {
+      if (flash <= 0 && Math.random() < dt * 0.12) flash = 0.35;
+      if (flash > 0) { flash -= dt; hemi.intensity = 0.6 + Math.max(0, flash) * 8; if (flash <= 0) hemi.intensity = townLook().L.hemiI; }
+    }
+  }
+  p.needsUpdate = true;
+}
 function buildTown() {
   const map = g.map;
-  const day = !!g.save.cleared;
-  scene.background = new THREE.Color(day ? 0xb8d8f4 : 0xf0b890);
-  scene.fog = new THREE.Fog(day ? 0xc8e0f4 : 0xe8b898, 28, 75);
-  hemi.color.set(day ? 0xd8ecff : 0xb8c4ff); hemi.groundColor.set(0x5a5a3a); hemi.intensity = day ? 0.95 : 0.8;
-  sun.color.set(day ? 0xfff1d6 : 0xffc890); sun.intensity = day ? 2.6 : 2.2;
-  rim.intensity = 0.3;
-  renderer.toneMappingExposure = 1.0;
+  const { L, c, eve, w } = townLook();
+  scene.background = new THREE.Color(L.bg);
+  scene.fog = new THREE.Fog(L.fog, L.near, L.far);
+  hemi.color.set(L.hemi); hemi.groundColor.set(0x5a5a3a); hemi.intensity = L.hemiI;
+  sun.color.set(L.sun); sun.intensity = L.sunI;
+  rim.intensity = eve ? 0.5 : 0.3; rim.color.set(eve ? 0x6a7aff : 0x86a6ff);
+  renderer.toneMappingExposure = L.exp;
+  // seasons: leaves blossom, deepen, turn and frost; the grass follows
+  M.foliageSeason.col.value.set([0xffd0dc, 0x6aa040, 0xff7a2a, 0xe8f0ff][c.season]);
+  M.foliageSeason.mix.value = [0.18, 0.0, 0.72, 0.55][c.season];
   for (const l of lanternLights) l.intensity = 0;
   const rp = (t, n) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(n, n); return c; };
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: rp(HD.grass.c, 15), normalMap: rp(HD.grass.n, 15), roughnessMap: rp(HD.grass.r, 15), color: 0xe8f0d8, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: rp(HD.grass.c, 15), normalMap: rp(HD.grass.n, 15), roughnessMap: rp(HD.grass.r, 15), color: [0xe8f0d8, 0xd4eac0, 0xf0d8a8, 0xf8fcff][c.season], roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(map.w / 2, -0.01, map.h / 2);
   ground.receiveShadow = true;
@@ -651,14 +705,20 @@ const npcModel = (kind) => (kind === 'hedgehog' || kind === 'owl' ? M.makeNpc(ki
 
 function addTownDetail(map) {
   const rr = S.makeRng(77);
-  level.add(M2.makeFlora(map, rr));
+  const flora = M2.makeFlora(map, rr);
+  const season = S.calendar(g.save).season;
+  flora.userData.grass.material.color.set([0x6aa040, 0x4a9030, 0xb08a40, 0xc8d4d8][season]);
+  for (const f of flora.userData.flowers) f.visible = season === 0 || season === 1;
+  level.add(flora);
   level.add(M2.makeHills());
   level.add(M2.makeClouds(rr));
-  sky = M2.makeSky(g.save.cleared ? 0x4a88e0 : 0x3a5aa8, g.save.cleared ? 0xd8ecff : 0xffbc88);
+  const look = townLook().L;
+  sky = M2.makeSky(look.top, look.bottom);
   level.add(sky);
   for (const d of map.decor || []) {
-    if (d.type === 'bunting') level.add(M2.makeBunting(d.x0, d.y0, d.x1, d.y1, d.colors));
-    if (d.type === 'crystals') { const c = M.makeCrystalCluster(d.x + d.y); c.position.set(d.x, 0, d.y); c.scale.setScalar(1.6); level.add(c); }
+    if (d.type === 'bunting') level.add(M2.makeBunting(d.x0, d.y0, d.x1, d.y1, d.colors, d.h));
+    if (d.type === 'lantern') { const o = M2.makeLampPost(); o.position.set(d.x, 0, d.y); o.scale.setScalar(1.15); level.add(o); }
+    if (d.type === 'crystals') { const c = M.makeCrystalCluster(d.x + d.y); c.position.set(d.x, 0, d.y); c.scale.setScalar(1.6); c.traverse((o) => { if (o.material && o.material.emissive) { o.material = o.material.clone(); o.material.emissiveIntensity *= 0.3; } if (o.isPointLight) o.intensity *= 0.4; }); level.add(c); }
   }
   for (const p of map.props) {
     if (p.type === 'lamp') { const o = M2.makeLampPost(); o.position.set(p.x, 0, p.y); level.add(o); }
@@ -667,7 +727,7 @@ function addTownDetail(map) {
     if (p.type === 'house') {
       const sm = M2.makeChimneySmoke();
       sm.position.set(p.x + p.w / 2 - 0.5 + (p.w - 0.15) / 2 - 0.5, 1.6 + 1.25, p.y + p.h / 2 - 0.5 - (p.h - 0.15) / 4);
-      level.add(sm); smokes.push(sm);
+      sm.material.map = softTex; sm.material.size = 0.55; sm.material.opacity = 0.28; sm.material.needsUpdate = true; level.add(sm); smokes.push(sm);
     }
     if (p.type === 'tower') level.traverse((o) => { if (o.userData.lamp) towerLamp = o.userData.lamp; });
   }
@@ -675,6 +735,7 @@ function addTownDetail(map) {
     const o = M2.makeFurniture(k, tex); o.position.set(x, 0, z); M2.shadows(o); level.add(o);
   }
   setTowerLamp(!!g.save.cleared || !!introLampOn);
+  makeWeather();
 }
 let introLampOn = false;
 function setTowerLamp(on) {
@@ -856,6 +917,7 @@ function animate(dt, now) {
   if (stairwellRing) stairwellRing.material.color.setHSL(0.53, 0.8, 0.55 + Math.sin(tt * 3) * 0.15);
   for (const f of flickers) f.intensity = 2.6 + Math.sin(tt * 13) * 0.4 + Math.sin(tt * 7.7) * 0.3;
   M.foliageTime.value = tt;
+  updateWeather(dt);
   if (sky) sky.position.copy(camera.position);
   for (const sm of smokes) {
     const p = sm.geometry.attributes.position;
@@ -996,6 +1058,19 @@ function fadeTo(fn, post) {
   fade = { a: fade.a, dir: 1, fn, post };
   stopRun();
 }
+const WEATHER_LINES = { clear: 'Clear skies today.', rain: "It's raining. Tilly will be out splashing.", storm: 'A storm is rolling over the valley. Most folk are staying in.', fog: 'Thick fog over Ashvale this morning.', snow: 'Snow is falling on Ashvale.' };
+function morningSummary() {
+  const c = S.calendar(g.save);
+  const pages = [];
+  if (c.sday === 1) pages.push({ who: '', text: `${c.seasonName} has come to Ashvale.` });
+  pages.push({ who: '', text: `${c.weekday}, ${c.seasonName} ${c.sday}. ${WEATHER_LINES[c.weather]}` });
+  const sp = S.dailySpecial(g.save);
+  pages.push({ who: 'Lumi', text: `Bram's special today is ${S.article(S.ITEMS[sp].name)}, a quarter off.` });
+  if (c.festival) pages.push({ who: 'Lumi', text: `Today is the ${c.festival.name}! Everyone's gathering by the well. ${c.festival.text}` });
+  for (const id of c.birthdays) pages.push({ who: 'Lumi', text: `It's ${S.FRIENDS[id].name}'s birthday today. A gift counts double!` });
+  showCard();
+  pushDialog(pages);
+}
 function homeScreenTip() {
   const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   if (standalone || !/iPhone|iPad/i.test(navigator.userAgent) || g.save.seen.homeTip || (g.save.visits || 0) < 2) return;
@@ -1005,7 +1080,7 @@ function homeScreenTip() {
 function showCard() {
   if (g.mode === 'town' && !g.map.interior) homeScreenTip();
   if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
-  else if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
+  else if (g.mode === 'town') { const c = S.calendar(g.save); titleCard = { big: 'Ashvale', small: `${c.seasonName} ${c.sday}, ${c.clock === 'evening' ? 'evening' : 'morning'}`, t0: performance.now() }; }
   else titleCard = { big: S.areaOf(g).name, small: `${g.depth}F`, t0: performance.now() };
 }
 
@@ -1111,13 +1186,13 @@ function friendResult(id, r) {
 }
 function openGift(id, after) {
   const f = S.FRIENDS[id];
-  if (!S.canGift(g.save, id)) { pushDialog([{ who: f.name, text: "You already gave me something today. Come back after your next trip down." }], after); return; }
+  if (!S.canGift(g.save, id)) { pushDialog([{ who: f.name, text: 'You already gave me something today. Come see me tomorrow!' }], after); return; }
   if (!g.save.bag.length) { pushDialog([{ who: '', text: 'Your bag is empty.' }], after); return; }
   const known = (g.save.giftKnown || {})[id] || {};
   pushMenu({
     title: `Give ${f.name} a gift`,
     wide: true,
-    info: 'One gift per trip home. Each villager loves, likes or dislikes different things.',
+    info: 'One gift a day. Each villager loves, likes or dislikes different things.',
     rows: () => g.save.bag.map((k, i) => {
       const kn = known[S.wandOf(k) || k];
       return { label: S.ITEMS[k].name, right: kn === 'love' ? '♥ loves' : kn === 'like' ? 'likes' : kn === 'dislike' ? 'dislikes' : '', info: S.ITEMS[k].desc, fn: () => {
@@ -1126,7 +1201,7 @@ function openGift(id, after) {
         if (!r) return;
         closeAllUi(); sfx('sfx_ui', 0.6);
         const line = { love: "Oh! This is my favourite thing in the whole world!", like: 'Ooh, thank you! I like this.', neutral: 'Thanks, Ember. That was kind of you.', dislike: "Oh... um. Thanks. I'll find a use for it." }[r.reaction];
-        pushDialog([{ who: f.name, text: line }, { who: '', text: `${f.name} ${HEART_WORDS[r.reaction]}` }, ...friendResult(id, r)], after);
+        pushDialog([{ who: f.name, text: r.bday && r.reaction !== 'dislike' ? `On my birthday, too! ${line}` : line }, { who: '', text: `${f.name} ${HEART_WORDS[r.reaction]}${r.bday && r.reaction !== 'dislike' ? ' Birthday gifts count double.' : ''}` }, ...friendResult(id, r)], after);
       } };
     }),
   });
@@ -1134,12 +1209,16 @@ function openGift(id, after) {
 // Talking to a villager: first time each trip home they chat (and you grow a little closer), then you can give a gift.
 function villagerMenu(id, extra) {
   const f = S.FRIENDS[id];
+  if (g.map.life && g.map.life.festival && !g.map.interior) {
+    const fest = S.claimFestival(g);
+    if (fest) { persist(); pushDialog([{ who: f.name, text: `Happy ${fest.name}, Ember! ${fest.text}` }, { who: '', text: `Got ${S.article(S.ITEMS[fest.gift].name)}!` }], () => villagerMenu(id, extra)); return; }
+  }
   const rows = [];
   if (extra) rows.push(extra);
   rows.push({ label: 'Chat', fn: () => { popUi(); villagerChat(id, () => villagerMenu(id, extra)); } });
   rows.push({ label: 'Give a gift', right: S.canGift(g.save, id) ? '' : 'given', fn: () => { popUi(); openGift(id, () => villagerMenu(id, extra)); } });
   rows.push({ label: 'Bye', fn: () => popUi() });
-  pushMenu({ title: () => `${f.name}  ${heartsText(id)}`, wide: true, rows });
+  pushMenu({ title: () => `${f.name}${S.isBirthday(g.save, id) ? ' (birthday!)' : ''}  ${heartsText(id)}`, wide: true, rows });
 }
 function villagerChat(id, after) {
   const f = S.FRIENDS[id];
@@ -1200,7 +1279,10 @@ function trigger(type, to) {
   } else if (type === 'well') openWell();
   else if (type === 'storage') openStorage();
   else if (type === 'bed') {
-    pushDialog([{ who: '', text: 'Your bed. Still warm. Your progress saves on its own, so no need to sleep yet.' }]);
+    pushMenu({ title: 'Sleep until morning?', rows: [
+      { label: 'Sleep', fn: () => { closeAllUi(); fadeTo(() => { S.newDay(g); persist(); }, () => morningSummary()); } },
+      { label: 'Not yet', fn: () => popUi() },
+    ] });
   }
 }
 
@@ -1294,11 +1376,14 @@ function openShop() {
         const lv = g.save.gearLv[slot] || 0, cost = S.upgradeCost(lv), name = S.ITEMS[g.save.gear[slot]].name;
         return { label: `${slot === 'claw' ? 'Sharpen' : 'Polish'} ${name}`, right: lv >= S.MAX_UPGRADE ? 'max' : `${cost}G`, info: `Bram adds +1 ${slot === 'claw' ? 'attack' : 'defense'} (now +${lv}, up to +${S.MAX_UPGRADE}).`, disabled: lv >= S.MAX_UPGRADE || g.save.gold < cost, fn: () => { if (S.upgradeGear(g, slot)) { g.log.push(`Bram worked on your ${name}. It's +${lv + 1} now.`); sfx('sting_victory', 0.4); persist(); } } };
       }),
-      ...S.shopStock(g.save).map((k) => ({
-        label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
-        disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
-        fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
-      })),
+      ...S.shopStock(g.save).map((k) => {
+        const special = k === S.dailySpecial(g.save), price = special ? Math.round(S.ITEMS[k].price * 0.75) : S.ITEMS[k].price;
+        return {
+          label: S.ITEMS[k].name + (special ? ' ★' : ''), right: `${price}G`, info: special ? `Today's special, a quarter off. ${S.ITEMS[k].desc}` : S.ITEMS[k].desc,
+          disabled: g.save.gold < price || g.save.bag.length >= 20,
+          fn: () => { g.save.gold -= price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
+        };
+      }),
     ],
     wide: true,
   });
@@ -1382,7 +1467,7 @@ function openFriends() {
   pushMenu({
     title: 'Friends',
     wide: true,
-    info: 'Chat once each trip home and bring gifts to grow closer. Friends share stories and presents.',
+    info: 'Chat and give one gift each day to grow closer. Birthday gifts count double.',
     rows: ids.map((id) => {
       const known = Object.entries((g.save.giftKnown || {})[id] || {}).filter(([, r]) => r === 'love').map(([k]) => (S.ITEMS[k] || S.ITEMS[k + '5'] || S.ITEMS[k + '4'] || { name: k }).name.replace(/ \(\d+\)$/, ''));
       return { label: S.FRIENDS[id].name, right: heartsText(id), info: known.length ? `Loves: ${known.join(', ')}` : 'Favourite gift: not found yet.' };
@@ -1709,6 +1794,10 @@ function drawHud(now, dt) {
     drawMinimap();
   } else {
     outlined(`${g.save.gold}G`, 30, 37, MID, '#ffe08a', 'left', 2.5);
+    const c = S.calendar(g.save);
+    const wx = { clear: c.clock === 'evening' ? 'Clear night' : 'Sunny', rain: 'Rain', storm: 'Storm', fog: 'Fog', snow: 'Snow' }[c.weather];
+    outlined(`${c.seasonName} ${c.sday}  ${c.weekday}`, 316, 21, MID, '#ffffff', 'right', 2.5);
+    outlined(`${c.clock === 'evening' ? 'Evening' : 'Morning'} · ${wx}`, 316, 33, '700 9px "Helvetica Neue", Arial, sans-serif', '#c8d4ff', 'right', 2.5);
   }
   drawObjective();
   drawBossBar();
