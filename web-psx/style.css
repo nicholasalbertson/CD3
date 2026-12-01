@@ -74,3 +74,12 @@ button.small { padding: 8px 14px; font-size: 12px; border-radius: 10px; }
   #rgrid { grid-column: 3; grid-row: 2; justify-self: center; align-self: end; margin-bottom: 12px; grid-template-columns: repeat(2, minmax(56px, 10vw)); }
   #rgrid button { height: min(9vh, 44px); }
 }
+
+button.hint, #stick.hint {
+  animation: hintpulse 0.9s ease-in-out infinite;
+  border-color: #ffe070;
+}
+@keyframes hintpulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 224, 112, 0.0); }
+  50% { box-shadow: 0 0 14px 4px rgba(255, 224, 112, 0.85); }
+}

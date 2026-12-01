@@ -1,18 +1,24 @@
 // Ashlantern PSX: renderer, HUD, menus, touch pad and audio. Rules live in sim.js.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from 'three';
 import * as S from './sim.js';
 import * as M from './models.js';
+import * as M2 from './models2.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ------------------------------------------------------------------ storage (safe)
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true }, store.get('ashlantern_psx_settings', {}));
+const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true }, store.get('ashlantern_psx_settings', {}));
 const saveSettings = () => store.set('ashlantern_psx_settings', settings);
 let save = Object.assign(S.newSave(), store.get('ashlantern_psx_save', {}));
 save.lumi = Object.assign(S.newSave().lumi, save.lumi || {});
 save.seen = Object.assign({ intro: false }, save.seen || {});
+save.tut = Object.assign({ step: save.seen.intro ? 9 : 0, tips: {} }, save.tut || {});
 const persist = () => store.set('ashlantern_psx_save', g.save);
 
 const g = S.createGame(save, (Date.now() % 1e9) | 0);
@@ -39,6 +45,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 4 / 3, 0.1, 120);
 const camTarget = new THREE.Vector3();
 const camOffset = new THREE.Vector3(0, 7.2, 6.2);
+const camLook = new THREE.Vector3();
 
 const hemi = new THREE.HemisphereLight(0x8f9bb8, 0x2a2018, 0.6);
 const sun = new THREE.DirectionalLight(0xfff0e0, 1.6);
@@ -50,6 +57,11 @@ sun.shadow.normalBias = 0.03;
 sun.shadow.camera.updateProjectionMatrix();
 const rim = new THREE.DirectionalLight(0x86a6ff, 0.5);
 scene.add(hemi, sun, sun.target, rim, rim.target);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 192), 0.55, 0.5, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa850, 0, 6, 1.4); scene.add(l); return l; });
 
 let W = 320, H = 240, hudScale = 1;
@@ -60,6 +72,8 @@ function resize() {
   stage.classList.toggle('retro', settings.retro);
   renderer.setPixelRatio(settings.retro ? Math.min(1, 320 / w) : dpr);
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(settings.retro ? Math.min(1, 320 / w) : dpr);
+  composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
@@ -78,7 +92,7 @@ function loadTex(name, color = true, rep = 1) {
   t.repeat.set(rep, rep);
   return t;
 }
-for (const n of ['stone_atlas', 'wall', 'cap_stone', 'cobble', 'wood', 'dirt', 'crystal_atlas', 'lava_atlas', 'cap_crust', 'cap_moss', 'cliff']) tex[n] = loadTex(n);
+for (const n of ['stone_atlas', 'wall', 'cap_stone', 'cobble', 'wood', 'dirt', 'crystal_atlas', 'lava_atlas', 'cap_crust', 'cap_moss', 'cliff', 'moss', 'crack', 'puddle', 'glow', 'growth']) tex[n] = loadTex(n);
 for (const n of ['stone_atlas_n', 'wall_n', 'grass_n', 'cobble_n', 'wood_n', 'crystal_atlas_n', 'lava_atlas_n', 'cliff_n', 'cap_stone_n', 'dirt_n']) tex[n] = loadTex(n, false);
 tex.towerBrick = loadTex('wall', true); tex.towerBrick.repeat.set(6, 3);
 tex.grass = loadTex('grass');
@@ -105,10 +119,40 @@ function sfx(name, vol = 0.7) {
     s.connect(gn).connect(audio.ctx.destination); s.start();
   } catch { /* ignore */ }
 }
+// Music: "Local Forecast - Elevator" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+// Town and rooms play it clean; the dungeon plays it muffled, as if heard from far above.
+const MUZAK = 'assets/music/local_forecast_elevator.mp3';
+function setupMuzak() {
+  if (audio.el) return;
+  const el = new Audio(MUZAK);
+  el.loop = true; el.preload = 'auto';
+  el.addEventListener('error', () => { audio.muzakFailed = true; audio.el = null; playMusicFor(); });
+  audio.el = el;
+  try {
+    if (audio.ctx) {
+      const src = audio.ctx.createMediaElementSource(el);
+      audio.filter = audio.ctx.createBiquadFilter(); audio.filter.type = 'lowpass'; audio.filter.frequency.value = 20000;
+      audio.gain = audio.ctx.createGain(); audio.gain.gain.value = 0.5;
+      src.connect(audio.filter).connect(audio.gain).connect(audio.ctx.destination);
+    } else el.volume = 0.5;
+  } catch { el.volume = 0.5; }
+}
 function playMusicFor() {
   if (!audio.unlocked) return;
-  const track = g.mode === 'town' ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaFor(g.depth).theme]}`;
-  if (!settings.music) { if (audio.music) audio.music.pause(); return; }
+  const under = g.mode === 'dungeon';
+  if (!settings.music) { if (audio.el) audio.el.pause(); if (audio.music) audio.music.pause(); return; }
+  if (!audio.muzakFailed) {
+    setupMuzak();
+    if (audio.filter) {
+      const t = audio.ctx.currentTime;
+      audio.filter.frequency.setTargetAtTime(under ? 850 : 20000, t, 0.4);
+      audio.gain.gain.setTargetAtTime(under ? 0.38 : 0.5, t, 0.4);
+    } else if (audio.el) audio.el.volume = under ? 0.3 : 0.5;
+    if (audio.el && audio.el.paused) audio.el.play().catch(() => {});
+    return;
+  }
+  // fallback to the older generated tracks if the muzak file is missing
+  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaFor(g.depth).theme]}`;
   if (audio.track === track && audio.music && !audio.music.paused) return;
   if (audio.music) audio.music.pause();
   audio.music = new Audio(`assets/audio/${track}.mp3`);
@@ -122,7 +166,7 @@ let level = new THREE.Group();
 scene.add(level);
 const views = new Map(); // id -> view
 const itemViews = new Map(); // item object -> view
-let stairsView = null, lanternSpots = [], particles = null;
+let stairsView = null, lanternSpots = [], particles = null, sky = null, smokes = [], flickers = [], towerLamp = null, marker = null, stairwellRing = null;
 
 function disposeGroup(grp) {
   grp.traverse((o) => { if (o.isInstancedMesh || (o.geometry && o.userData.own)) o.geometry.dispose(); });
@@ -135,11 +179,17 @@ function buildLevel() {
   scene.add(level);
   views.clear();
   itemViews.clear();
-  stairsView = null; lanternSpots = []; particles = null;
-  if (g.mode === 'town') buildTown(); else buildDungeon();
+  stairsView = null; lanternSpots = []; particles = null; sky = null; smokes = []; flickers = []; towerLamp = null; stairwellRing = null;
+  if (g.map.interior) buildInterior(); else if (g.mode === 'town') buildTown(); else buildDungeon();
+  if (g.map.npcs) for (const n of g.map.npcs) {
+    const v = makeView(npcModel(n.kind), n.x, n.y);
+    v.npc = n; v.yaw = v.targetYaw = 0;
+    views.set('npc:' + n.id, v);
+  }
   addEntityView(g.hero, M.makeHero());
   addEntityView(g.lumi, M.makeLumi());
-  for (const e of g.enemies) addEntityView(e, M.makeEnemy(e.kind));
+  for (const e of g.enemies) addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind));
+  marker = M2.makeMarker(); marker.visible = false; level.add(marker);
   syncItems();
   const h = views.get(0);
   camTarget.set(h.x, 0, h.z);
@@ -202,10 +252,8 @@ function buildDungeon() {
       }
     }
   }
-  // stairs
-  stairsView = M.makeStairs();
-  stairsView.position.set(map.stairs.x, 0, map.stairs.y);
-  level.add(stairsView);
+  addDungeonDecor(map, floors);
+  if (map.stairs) placeStairs();
   // floating dust or embers
   const n = 220;
   const pg = new THREE.BufferGeometry();
@@ -217,12 +265,47 @@ function buildDungeon() {
   level.add(particles);
 }
 
+function placeStairs() {
+  stairsView = M.makeStairs();
+  stairsView.position.set(g.map.stairs.x, 0, g.map.stairs.y);
+  level.add(stairsView);
+}
+
+function addDungeonDecor(map, floors) {
+  const theme = S.areaFor(g.depth).theme;
+  const rr = S.makeRng(g.depth * 97 + g.runId * 13);
+  for (const rm of map.rooms) {
+    for (const [cx, cy] of [[rm.x - 1, rm.y - 1], [rm.x + rm.w, rm.y - 1], [rm.x - 1, rm.y + rm.h], [rm.x + rm.w, rm.y + rm.h]]) {
+      if (!S.isFloor(map, cx, cy)) { const p = M2.makePillar(theme); p.position.set(cx, 0, cy); level.add(p); }
+    }
+    if (theme !== 'crystal' && rr() < 0.7) {
+      const x = rm.x + rr.int(0, rm.w - 1);
+      if (!S.isFloor(map, x, rm.y - 1)) { const r = M2.makeRoots(x); r.position.set(x, 0, rm.y - 0.02); level.add(r); }
+    }
+    for (let k = 0; k < 2; k++) {
+      const x = rm.x + rr.int(0, rm.w - 1);
+      if (S.isFloor(map, x, rm.y - 1)) continue;
+      const rb = M2.makeRubble(x + k * 5, theme); rb.position.set(x + (rr() - 0.5) * 0.4, 0, rm.y - 0.32); level.add(rb);
+    }
+  }
+  const kinds = theme === 'stone' ? [['moss', 0x9ab070], ['crack', 0x6a6050], ['puddle', 0x8aa0b8]] : theme === 'crystal' ? [['crack', 0x5a6a80], ['glow', 0x5ab8ff, true], ['puddle', 0x8ab0e0]] : [['crack', 0x3a2018], ['glow', 0xff6a20, true], ['growth', 0x8a4a2a]];
+  for (const [x, y] of floors) {
+    if (rr() > 0.13) continue;
+    const [k, tint, em] = kinds[Math.floor(rr() * kinds.length)];
+    const d = M2.makeDecal(tex[k], 0.8 + rr() * 0.5, tint, !!em);
+    d.position.set(x + (rr() - 0.5) * 0.3, 0.006, y + (rr() - 0.5) * 0.3);
+    d.rotation.z = rr() * 6.28;
+    level.add(d);
+  }
+}
+
 function buildTown() {
   const map = g.map;
-  scene.background = new THREE.Color(0x9cc6ec);
-  scene.fog = new THREE.Fog(0xa8cbe8, 26, 60);
-  hemi.color.set(0xd8ecff); hemi.groundColor.set(0x5a6a3a); hemi.intensity = 0.95;
-  sun.color.set(0xfff1d6); sun.intensity = 2.6;
+  const day = !!g.save.cleared;
+  scene.background = new THREE.Color(day ? 0xb8d8f4 : 0xf0b890);
+  scene.fog = new THREE.Fog(day ? 0xc8e0f4 : 0xe8b898, 28, 75);
+  hemi.color.set(day ? 0xd8ecff : 0xb8c4ff); hemi.groundColor.set(0x5a5a3a); hemi.intensity = day ? 0.95 : 0.8;
+  sun.color.set(day ? 0xfff1d6 : 0xffc890); sun.intensity = day ? 2.6 : 2.2;
   rim.intensity = 0.3;
   renderer.toneMappingExposure = 1.0;
   for (const l of lanternLights) l.intensity = 0;
@@ -270,15 +353,53 @@ function buildTown() {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), fence); post.position.set(x, 0.3, y); post.castShadow = true; level.add(post);
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 1), fence); rail.position.set(x, 0.45, y + 0.5); level.add(rail);
   }
-  // storage chest by its door
-  const chest = M.makeChest(); chest.position.set(20.4, 0, 6.2); level.add(chest);
-  for (const n of map.npcs) {
-    const o = M.makeNpc(n.kind);
-    const v = makeView(o, n.x, n.y);
-    v.npc = n;
-    v.yaw = v.targetYaw = 0;
-    views.set('npc:' + n.id, v);
+  addTownDetail(map);
+}
+
+const npcModel = (kind) => (kind === 'hedgehog' || kind === 'owl' ? M.makeNpc(kind) : M2.makeVillager(kind));
+
+function addTownDetail(map) {
+  const rr = S.makeRng(77);
+  level.add(M2.makeFlora(map, rr));
+  level.add(M2.makeHills());
+  level.add(M2.makeClouds(rr));
+  sky = M2.makeSky(g.save.cleared ? 0x4a88e0 : 0x3a5aa8, g.save.cleared ? 0xd8ecff : 0xffbc88);
+  level.add(sky);
+  for (const p of map.props) {
+    if (p.type === 'lamp') { const o = M2.makeLampPost(); o.position.set(p.x, 0, p.y); level.add(o); }
+    if (p.type === 'bench') { const o = M2.makeBench(); o.position.set(p.x, 0, p.y); level.add(o); }
+    if (p.type === 'sign') { const o = M2.makeSignpost(p.text); o.position.set(p.x, 0, p.y); level.add(o); }
+    if (p.type === 'house') {
+      const sm = M2.makeChimneySmoke();
+      sm.position.set(p.x + p.w / 2 - 0.5 + (p.w - 0.15) / 2 - 0.5, 1.6 + 1.25, p.y + p.h / 2 - 0.5 - (p.h - 0.15) / 4);
+      level.add(sm); smokes.push(sm);
+    }
+    if (p.type === 'tower') level.traverse((o) => { if (o.userData.lamp) towerLamp = o.userData.lamp; });
   }
+  for (const [x, z, k] of [[6.2, 6.3, 'barrel'], [6.9, 6.2, 'crate'], [2.6, 6.2, 'barrel'], [22.4, 6.3, 'crate']]) {
+    const o = M2.makeFurniture(k, tex); o.position.set(x, 0, z); M2.shadows(o); level.add(o);
+  }
+  setTowerLamp(!!g.save.cleared || !!introLampOn);
+}
+let introLampOn = false;
+function setTowerLamp(on) {
+  if (!towerLamp) return;
+  towerLamp.light.intensity = on ? 6 : 0;
+  towerLamp.mat.emissiveIntensity = on ? 1.8 : 0.05;
+  towerLamp.mat.color.set(on ? 0xffe0a0 : 0x3a3530);
+}
+
+function buildInterior() {
+  const map = g.map;
+  scene.background = new THREE.Color(0x0a0806);
+  scene.fog = new THREE.Fog(0x0a0806, 16, 32);
+  hemi.color.set(0xffe8d0); hemi.groundColor.set(0x3a2a1a); hemi.intensity = 0.55;
+  sun.color.set(0xffe0c0); sun.intensity = 0.7; rim.intensity = 0.15;
+  renderer.toneMappingExposure = 1.15;
+  for (const l of lanternLights) l.intensity = 0;
+  const room = M2.makeInterior(map, tex);
+  level.add(room);
+  room.traverse((o) => { if (o.userData.flicker) flickers.push(o.userData.flicker); if (o.userData.ring) stairwellRing = o.userData.ring; });
 }
 
 function makeView(obj, x, y) {
@@ -303,7 +424,7 @@ function syncItems() {
 
 function syncViews(dur) {
   const live = new Set([0, -1, ...g.enemies.map((e) => e.id)]);
-  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, M.makeEnemy(e.kind)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
+  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
   for (const [id, v] of views) {
     if (typeof id === 'string') continue;
     if (!live.has(id)) continue;
@@ -324,9 +445,10 @@ function updateCamera(k) {
   if (!h) return;
   camTarget.x += (h.x - camTarget.x) * k;
   camTarget.z += (h.z - camTarget.z) * k;
-  const off = g.mode === 'town' ? new THREE.Vector3(0, 8.4, 8.0) : camOffset;
+  const off = g.map.interior ? new THREE.Vector3(0, 6.4, 6.6) : g.mode === 'town' ? new THREE.Vector3(0, 8.4, 8.0) : camOffset;
   camera.position.set(camTarget.x + off.x, off.y, camTarget.z + off.z);
-  camera.lookAt(camTarget.x, 0.3, camTarget.z + 0.4);
+  camLook.set(camTarget.x, 0.3, camTarget.z + 0.4);
+  camera.lookAt(camLook);
   sun.position.set(camTarget.x - 5, 12, camTarget.z + 6);
   sun.target.position.set(camTarget.x, 0, camTarget.z);
   rim.position.set(camTarget.x + 2, 5, camTarget.z - 8);
@@ -376,17 +498,19 @@ function animate(dt, now) {
       ud.light.intensity = (g.mode === 'town' ? 1.5 : 5.5) * (1 + Math.sin(tt * 13) * 0.05 + Math.sin(tt * 7.3) * 0.05) * (v.skillT > 0 ? 2.2 : 1);
       ud.tassel.rotation.x = moving ? 0.5 : Math.sin(tt * 2) * 0.15;
       if (v.skillT > 0) v.skillT -= dt;
-    } else if (ud.kind === 'hedgehog' || ud.kind === 'owl') {
+    } else if (v.npc) {
       body.position.y = ud.baseY + Math.abs(Math.sin(tt * 2)) * 0.02;
       // NPCs turn to face the hero when close
       const h = views.get(0);
       if (h && Math.hypot(h.x - v.x, h.z - v.z) < 3) v.targetYaw = Math.atan2(h.x - v.x, h.z - v.z); else v.targetYaw = 0;
+      if (v.roarT > 0) { v.roarT -= dt; }
     } else if (body) {
       const bob = ud.float ? Math.sin(tt * 2 + (id % 7)) * 0.08 : Math.abs(Math.sin(tt * 3 + (id % 5))) * 0.03;
       body.position.y = ud.baseY + bob + (moving ? Math.sin(v.t * Math.PI) * 0.08 : 0);
       body.scale.set(1 + Math.sin(tt * 4 + id) * 0.02, 1 - Math.sin(tt * 4 + id) * 0.02, 1);
       if (body.userData.orbit) body.userData.orbit.rotation.y += dt * 2.5;
       if (ud.float) body.rotation.y += dt * 0.8;
+      if (v.roarT > 0) { v.roarT -= dt; const k = Math.sin(Math.min(1, 1 - v.roarT / 1.2) * Math.PI * 6) * 0.08 * Math.max(0, v.roarT / 1.2); body.scale.multiplyScalar(1 + Math.abs(k) * 2); }
     }
     if (v.spawnT !== undefined) { v.spawnT += dt; v.obj.scale.setScalar(Math.min(1, v.spawnT / 0.4)); if (v.spawnT > 0.4) delete v.spawnT; }
     if (v.dieT > 0) {
@@ -403,6 +527,19 @@ function animate(dt, now) {
     v.obj.userData.inner.position.y = 0.2 + Math.sin(tt * 2.5 + v.phase) * 0.04;
   }
   if (stairsView) stairsView.userData.rune.material.opacity = 0.5 + Math.sin(tt * 3) * 0.3;
+  if (stairwellRing) stairwellRing.material.color.setHSL(0.53, 0.8, 0.55 + Math.sin(tt * 3) * 0.15);
+  for (const f of flickers) f.intensity = 2.6 + Math.sin(tt * 13) * 0.4 + Math.sin(tt * 7.7) * 0.3;
+  if (sky) sky.position.copy(camera.position);
+  for (const sm of smokes) {
+    const p = sm.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i) + dt * 0.45;
+      if (y > 3) y = 0;
+      p.setY(i, y); p.setX(i, Math.sin(tt * 0.7 + i) * 0.12 * y); p.setZ(i, -y * 0.25);
+    }
+    p.needsUpdate = true;
+  }
+  updateMarker(tt);
   if (particles) {
     const p = particles.geometry.attributes.position;
     const rise = particles.userData.rise;
@@ -469,6 +606,7 @@ function play(ev, moveDur = 0.14) {
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
       case 'warp': break;
+      case 'summon': at(cursor, () => popup(e.by, '!', '#ff8a5a')); cursor += 0.15; break;
       default: after.push(e);
     }
   }
@@ -488,24 +626,27 @@ function runAfter() {
     switch (e.t) {
       case 'faint': return faint();
       case 'escape': return fadeTo(() => { S.enterTown(g, 'Back home, safe and sound.'); persist(); }, 'Home');
-      case 'descend': return fadeTo(() => { S.enterFloor(g, g.depth + 1); persist(); floorIntroLine(); });
+      case 'descend': return fadeTo(() => { S.enterFloor(g, g.depth + 1); persist(); }, onFloorEnter);
+      case 'bossDown': return bossDefeated(e);
       case 'cleared': return cleared();
       case 'onStairs': if (!dashing && !autoOn) stairsPrompt(); else { stopRun(); stairsPrompt(); } return;
       case 'talk': return talk(e.npc);
-      case 'trigger': return trigger(e.trig);
+      case 'trigger': return trigger(e.trig, e.to);
     }
   }
 }
 
 // ------------------------------------------------------------------ flows
-let fade = { a: 0, dir: 0, fn: null, card: null };
+let fade = { a: 0, dir: 0, fn: null, post: null };
 let titleCard = null;
-function fadeTo(fn, cardOverride) {
-  fade = { a: fade.a, dir: 1, fn, card: cardOverride };
+function fadeTo(fn, post) {
+  if (typeof post !== 'function') post = null;
+  fade = { a: fade.a, dir: 1, fn, post };
   stopRun();
 }
 function showCard() {
-  if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
+  if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
+  else if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
   else titleCard = { big: S.areaFor(g.depth).name, small: `${g.depth}F`, t0: performance.now() };
 }
 
@@ -525,21 +666,7 @@ function faint() {
 
 function cleared() {
   stopRun();
-  sfx('sting_victory', 0.8);
-  pushDialog([
-    { who: 'Lumi', text: 'Ember, look! The deepest lantern is lit again. The whole valley can see it!' },
-    { who: 'Lumi', text: "Let's head home. Old Orrin is going to want to hear all about this." },
-  ], () => fadeTo(() => { S.enterTown(g, 'Ember Sanctuary cleared!'); persist(); }));
-}
-
-function floorIntroLine() {
-  const lines = {
-    1: 'Hmm, the Hollow is darker than I remember. Stay close, okay?',
-    5: 'Whoa... the walls are glowing. These are the Crystal Depths.',
-    9: "It's so warm down here. The Ember Sanctuary must be close to the old flame.",
-    12: "This is it, the last floor. I can feel the big lantern's heat!",
-  };
-  if (lines[g.depth]) setTimeout(() => pushDialog([{ who: 'Lumi', text: lines[g.depth] }]), 900);
+  endingCut();
 }
 
 function stairsPrompt() {
@@ -563,26 +690,50 @@ const ORRIN_TIPS = [
   'Foes in a room can see you anywhere in that room. In corridors they only notice you up close.',
 ];
 let orrinTip = 0;
+const VILLAGER_LINES = {
+  tilly: ["Ribbit! Ever since the big flame went out, the well water's been freezing my toes.", "Mom says the lanterns used to glow so bright you could read at midnight. Can you make them glow again?", "I'm practicing my hops for when you come back a hero!"],
+  marlo: ["My carrots won't grow without the lantern warmth. Bring it back and I'll name a carrot after you.", "Orrin knows every tunnel in the Hollow. Pop into his hut if you get stuck.", "Bram's buns are the best thing to have in your bag down there. Trust me."],
+};
+const talkCount = {};
 function talk(id) {
   if (id === 'shopkeep') {
+    if (g.save.tut.step === 1) {
+      const gift = ['bun', 'bun', 'tonic'].filter(() => g.save.bag.length < 20 && g.save.bag.push && true);
+      for (const k of gift) if (g.save.bag.length < 20) g.save.bag.push(k);
+      g.save.tut.step = 2; persist();
+      pushDialog([
+        { who: 'Bram', text: "Ember! Heading down to fix the flame? Then you'll need these. Two Seed Buns and an Ember Tonic, on the house." },
+        { who: 'Bram', text: "Seed Buns fill your belly. The Tonic patches you up. Open your BAG down there and use them when you need to." },
+        { who: 'Lumi', text: "Thanks, Bram! Now let's get to the Lantern Tower, Ember. It's the big round tower south of the well." },
+      ], () => hint(['bBag'], 4));
+      return;
+    }
     pushDialog([{ who: 'Bram', text: 'Buns, tonics, stones that go zap! Take a look.' }], openShop);
   } else if (id === 'elder') {
     pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }]);
+  } else if (VILLAGER_LINES[id]) {
+    const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
+    const name = id === 'tilly' ? 'Tilly' : 'Marlo';
+    const lines = g.save.cleared ? [`${name === 'Tilly' ? "The well's warm again! Thank you, Ember!" : 'My carrots are huge now. This one is called Ember.'}`] : VILLAGER_LINES[id];
+    pushDialog([{ who: name, text: lines[n % lines.length] }]);
   }
 }
 
-function trigger(type) {
-  if (type === 'dungeon') {
-    const rows = [{ label: 'Enter at 1F', fn: () => { popUi(); enterDungeon(1); } }];
-    if (g.save.best >= 5) rows.push({ label: 'Crystal Depths, 5F', fn: () => { popUi(); enterDungeon(5); } });
-    if (g.save.best >= 9) rows.push({ label: 'Ember Sanctuary, 9F', fn: () => { popUi(); enterDungeon(9); } });
+function trigger(type, to) {
+  if (type === 'door') {
+    return fadeTo(() => { S.enterInterior(g, to); }, () => onEnterInterior(to));
+  } else if (type === 'exit') {
+    return fadeTo(() => { S.exitInterior(g); }, onExitInterior);
+  } else if (type === 'dungeon') {
+    const rows = [{ label: 'Go down to 1F', fn: () => { popUi(); enterDungeon(1); } }];
+    if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
+    if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
-    pushMenu({ title: 'The Lantern Tower', rows });
+    pushMenu({ title: 'Down into the Hollow?', rows });
   } else if (type === 'storage') openStorage();
-}
-
-function enterDungeon(depth) {
-  fadeTo(() => { S.enterFloor(g, depth); persist(); floorIntroLine(); });
+  else if (type === 'bed') {
+    pushDialog([{ who: '', text: 'Your bed. Still warm. Your progress saves on its own, so no need to sleep yet.' }]);
+  }
 }
 
 // ------------------------------------------------------------------ UI stack (dialogs and menus)
@@ -664,6 +815,7 @@ function openMainMenu() {
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
       { label: 'Help', fn: () => { popUi(); openHelp(); } },
+      { label: 'Credits', fn: () => { popUi(); openCredits(); } },
     ],
   });
 }
@@ -688,7 +840,7 @@ function openSettings() {
   pushMenu({
     title: 'Settings',
     rows: [
-      tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('retro', 'Retro PS1 look'), tog('shadows', 'Soft shadows'),
+      tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
       { label: 'Start a new save', fn: () => pushMenu({ title: 'Erase your progress?', rows: [
         { label: 'Yes, start over', fn: () => { closeAllUi(); g.save = S.newSave(); persist(); S.enterTown(g, 'A fresh start.'); buildLevel(); showCard(); playMusicFor(); } },
         { label: 'No', fn: () => popUi() },
@@ -701,6 +853,13 @@ function applySettings() {
   scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
   resize();
   playMusicFor();
+}
+function openCredits() {
+  pushDialog([
+    { who: 'Ashlantern', text: 'Made by Full Stack Assets. Characters, story, models, art and sound effects are original to this game.' },
+    { who: 'Music', text: '"Local Forecast - Elevator" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. creativecommons.org/licenses/by/4.0' },
+    { who: 'Tech', text: 'Built with three.js (MIT License).' },
+  ]);
 }
 function openHelp() {
   pushDialog([
@@ -779,15 +938,15 @@ stick.addEventListener('pointercancel', stickUp);
 function bind(id, fn) {
   $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); unlockAudio(); if (started) fn(); });
 }
-const canAct = () => started && !ui.length && performance.now() >= busyUntil && fade.dir === 0;
+const canAct = () => started && !ui.length && !cut && performance.now() >= busyUntil && fade.dir === 0;
 bind('bOk', () => {
   if (uiOk()) return;
   if (!canAct()) return;
-  if (g.mode === 'dungeon' && g.map.stairs.x === g.hero.x && g.map.stairs.y === g.hero.y) return stairsPrompt();
+  if (g.mode === 'dungeon' && g.map.stairs && g.map.stairs.x === g.hero.x && g.map.stairs.y === g.hero.y) return stairsPrompt();
   if (g.mode === 'town') act(() => S.heroAttack(g)); // talk to whoever is in front
   else { const it = g.items.find((i) => i.x === g.hero.x && i.y === g.hero.y); g.log.push(it ? `${S.ITEMS[it.item]?.name || 'Gold'} is underfoot. Your bag is full.` : 'Nothing here.'); }
 });
-bind('bBack', () => { if (uiBack()) return; stopRun(); });
+bind('bBack', () => { if (cut) return skipCut(); if (uiBack()) return; stopRun(); });
 bind('bAtk', () => { if (topUi()) return uiOk(); if (canAct()) act(() => S.heroAttack(g)); });
 bind('bBag', () => { if (topUi()?.title?.startsWith?.('Bag')) return popUi(); if (!ui.length) openBag(); });
 bind('bWait', () => { if (canAct()) act(() => S.heroWait(g), 0.12); });
@@ -882,7 +1041,7 @@ function handleInput(dt) {
     const d = S.autoDir(g);
     if (!d) {
       stopRun();
-      g.log.push(S.visibleEnemies(g).length ? 'Something is nearby!' : g.hero.x === g.map.stairs.x && g.hero.y === g.map.stairs.y ? 'Here are the stairs.' : 'Nowhere left to explore.');
+      g.log.push(S.visibleEnemies(g).length ? 'Something is nearby!' : g.map.stairs && g.hero.x === g.map.stairs.x && g.hero.y === g.map.stairs.y ? 'Here are the stairs.' : 'Nowhere left to explore.');
       return;
     }
     act(() => S.heroMove(g, d[0], d[1]), 0.08);
@@ -942,6 +1101,7 @@ function drawHud(now, dt) {
   if (!started) return;
   ctx.setTransform(hudScale, 0, 0, hudScale, 0, 0);
   const h = g.hero;
+  if (cut) { drawCutHud(now, dt); return; }
   // top stats
   portrait(3, 3);
   const gy = 21;
@@ -964,6 +1124,8 @@ function drawHud(now, dt) {
   } else {
     outlined(`${g.save.gold}G`, 30, 37, MID, '#ffe08a', 'left', 2.5);
   }
+  drawObjective();
+  drawBossBar();
   // popups
   for (const p of popups) {
     const k = (now - p.t0) / 900;
@@ -997,6 +1159,10 @@ function drawHud(now, dt) {
     msg.lines.forEach((l, i) => { ctx.fillStyle = '#e8f0d8'; ctx.fillText(l, 6, H - bh + 13 + i * 12); });
     ctx.globalAlpha = 1;
   }
+  drawTail(now, dt);
+}
+
+function drawTail(now, dt) {
   // dialogs and menus
   for (const m of ui) {
     if (m.type === 'dialog') drawDialog(m, dt);
@@ -1102,6 +1268,316 @@ function drawMenu(m) {
   m.box = { x, y, w, rowH, firstY, top: m.top };
 }
 
+
+// ------------------------------------------------------------------ cutscenes
+let cut = null;
+const cutCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fromPos: new THREE.Vector3(), fromLook: new THREE.Vector3(), toPos: new THREE.Vector3(), toLook: new THREE.Vector3(), t: 1, dur: 1 };
+function followCam() {
+  const h = g.hero;
+  const off = g.map.interior ? [0, 6.4, 6.6] : g.mode === 'town' ? [0, 8.4, 8.0] : [0, 7.2, 6.2];
+  return { pos: [h.x + off[0], off[1], h.y + off[2]], look: [h.x, 0.3, h.y + 0.4] };
+}
+function camTo(pos, look, dur) {
+  cutCam.fromPos.copy(cutCam.pos); cutCam.fromLook.copy(cutCam.look);
+  cutCam.toPos.set(...pos); cutCam.toLook.set(...look);
+  cutCam.dur = Math.max(0.0001, dur); cutCam.t = dur > 0 ? 0 : 1;
+  if (dur <= 0) { cutCam.pos.copy(cutCam.toPos); cutCam.look.copy(cutCam.toLook); }
+}
+function runCut(steps, done) {
+  stopRun(); closeAllUi();
+  cutCam.pos.copy(camera.position); cutCam.look.copy(camLook); cutCam.t = 1;
+  cut = { steps, i: -1, wait: 0, done, letter: 0, waitingDialog: false, fadeDir: 0, fadeDur: 1 };
+  nextStep();
+}
+function nextStep() {
+  while (cut) {
+    cut.i++;
+    const st = cut.steps[cut.i];
+    if (!st) return endCut();
+    cut.wait = 0; cut.waitingDialog = false;
+    if (st.fn) { st.fn(); continue; }
+    if (st.card) { titleCard = { big: st.card.big, small: st.card.small, t0: performance.now() }; continue; }
+    if (st.camFollow) { const f = followCam(); camTo(f.pos, f.look, st.dur ?? 1); cut.wait = st.dur ?? 1; return; }
+    if (st.cam) { camTo(st.cam, st.look, st.dur ?? 1.5); if (st.wait === false) continue; cut.wait = st.dur ?? 1.5; return; }
+    if (st.say) { cut.waitingDialog = true; pushDialog(st.say, () => { if (cut) { cut.waitingDialog = false; nextStep(); } }); return; }
+    if (st.fade) { cut.fadeDir = st.fade === 'out' ? 1 : -1; cut.fadeDur = st.dur ?? 0.8; cut.wait = cut.fadeDur; return; }
+    if (st.wait !== undefined) { cut.wait = st.wait; return; }
+  }
+}
+function updateCut(dt) {
+  cut.letter = Math.min(1, cut.letter + dt * 2.5);
+  if (cutCam.t < 1) {
+    cutCam.t = Math.min(1, cutCam.t + dt / cutCam.dur);
+    const e = ease(cutCam.t);
+    cutCam.pos.lerpVectors(cutCam.fromPos, cutCam.toPos, e);
+    cutCam.look.lerpVectors(cutCam.fromLook, cutCam.toLook, e);
+  }
+  if (cut.fadeDir) {
+    fade.a = Math.min(1, Math.max(0, fade.a + cut.fadeDir * dt / cut.fadeDur));
+    if ((cut.fadeDir > 0 && fade.a >= 1) || (cut.fadeDir < 0 && fade.a <= 0)) cut.fadeDir = 0;
+  }
+  if (!cut.waitingDialog && cut.wait > 0) {
+    cut.wait -= dt;
+    if (cut.wait <= 0) nextStep();
+  }
+}
+function applyCutCamera() {
+  camera.position.copy(cutCam.pos);
+  camera.lookAt(cutCam.look);
+  camTarget.set(g.hero.x, 0, g.hero.y);
+  sun.position.set(cutCam.look.x - 5, 12, cutCam.look.z + 6);
+  sun.target.position.copy(cutCam.look);
+  rim.position.set(cutCam.look.x + 2, 5, cutCam.look.z - 8);
+  rim.target.position.copy(cutCam.look);
+}
+function endCut() {
+  const c = cut;
+  cut = null;
+  if (c && c.fadeDir) fade.a = 0;
+  const h = views.get(0);
+  if (h) camTarget.set(h.x, 0, h.z);
+  if (c && c.done) c.done();
+}
+function skipCut() {
+  if (!cut) return;
+  const rest = cut.steps.slice(cut.i + 1);
+  closeAllUi();
+  const c = cut;
+  cut = null;
+  for (const st of rest) if (st.fn && st.keep) st.fn();
+  fade.a = 0;
+  cut = c; endCut();
+}
+function drawCutHud(now, dt) {
+  const bar = 26 * (cut ? cut.letter : 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 320, bar); ctx.fillRect(0, H - bar, 320, bar);
+  if (cut && !ui.length && cut.letter >= 1) outlined('BACK to skip', 314, 16, '600 8px "Helvetica Neue", Arial, sans-serif', 'rgba(255,255,255,0.6)', 'right', 2);
+  drawTail(now, dt);
+}
+
+// ------------------------------------------------------------------ story beats
+function introCut() {
+  introLampOn = true; setTowerLamp(true);
+  runCut([
+    { cam: [6, 10, 34], look: [13, 1, 10], dur: 0 },
+    { fn: () => { fade.a = 1; } },
+    { fade: 'in', dur: 1.4 },
+    { cam: [26, 8, 28], look: [14, 1, 9], dur: 9, wait: false },
+    { say: [{ who: '', text: 'Ashvale sits at the edge of the Hollow, a little valley kept warm by its lanterns.' }] },
+    { say: [{ who: '', text: 'Every one of those lanterns draws its light from a single great flame, burning deep beneath the Lantern Tower.' }] },
+    { cam: [19.5, 5.5, 23], look: [19.5, 6.2, 13.5], dur: 2.5 },
+    { wait: 0.6 },
+    { fn: () => { introLampOn = false; setTowerLamp(false); sfx('sfx_faint', 0.6); }, keep: true },
+    { wait: 1.4 },
+    { say: [{ who: '', text: 'Last night, that flame went out.' }] },
+    { fade: 'out', dur: 1.0 },
+    { fn: () => { introLampOn = false; S.enterInterior(g, 'home'); g.lumi.x = 4; g.lumi.y = 5; buildLevel(); playMusicFor(); }, keep: true },
+    { cam: [3.6, 3.4, 7.6], look: [3, 0.4, 3], dur: 0 },
+    { fade: 'in', dur: 1.0 },
+    { fn: () => popup(0, 'z z z', '#c8d4ff') },
+    { wait: 1.4 },
+    { say: [{ who: 'Lumi', text: 'Ember! Ember, wake up!' }] },
+    { fn: () => { popup(0, '!', '#ffe070'); sfx('sfx_ui', 0.6); g.lumi.x = 4; g.lumi.y = 4; syncViews(0.6); } },
+    { wait: 0.7 },
+    { say: [
+      { who: 'Lumi', text: 'The great flame under the tower went out last night. Every lantern in Ashvale is going cold.' },
+      { who: 'Lumi', text: "Somebody has to go down into the Hollow and relight it... and I'm a lantern, so I'm pretty sure that somebody is us." },
+      { who: 'Lumi', text: "Let's get moving! Use the stick to walk. The door is at the bottom of the room." },
+    ] },
+    { camFollow: true, dur: 1.0 },
+  ], () => { g.save.seen.intro = true; g.save.tut.step = 0; persist(); showCard(); hint(['stick'], 5); });
+}
+
+function onEnterInterior(id) {
+  const t = g.save.tut.step;
+  if (id === 'tower' && !g.save.seen.tower) {
+    const c = [5, 0.4, 3];
+    runCut([
+      { cam: [5, 4.5, 9], look: c, dur: 0 },
+      { cam: [9.5, 4, 6], look: c, dur: 3, wait: false },
+      { say: [
+        { who: 'Lumi', text: "This is the Lantern Tower. That stairwell spirals all the way down into the Hollow." },
+        { who: 'Lumi', text: 'The great flame is at the very bottom: past Lantern Hollow, the Crystal Depths and the Ember Sanctuary. Ten floors in all.' },
+        { who: 'Lumi', text: "Step onto the glowing stairwell when you're ready. I'll be right behind you." },
+      ] },
+      { camFollow: true, dur: 1 },
+    ], () => { g.save.seen.tower = true; persist(); });
+  } else if (id === 'shop' && t === 1) {
+    pushDialog([{ who: 'Lumi', text: "There's Bram behind the counter. Walk up to the counter, face him, and tap OK to talk." }], () => hint(['bOk'], 6));
+  }
+}
+function onExitInterior() {
+  if (g.save.tut.step === 0) {
+    g.save.tut.step = 1; persist();
+    pushDialog([{ who: 'Lumi', text: "Brr, it's cold out here already. Let's see Bram first. His shop is the one with the blue roof, up north. Follow the yellow arrow!" }]);
+  }
+}
+function onFloorEnter() {
+  const d = g.depth, t = g.save.tut;
+  if (g.map.boss) return bossIntroCut();
+  if (d === 1 && t.step === 2) {
+    t.step = 3; persist();
+    setTimeout(() => pushDialog([
+      { who: 'Lumi', text: "We're in! This is Lantern Hollow. Somewhere on this floor are stairs going down. Let's find them." },
+      { who: 'Lumi', text: "Down here everything is turn-based. When you take a step, everyone else takes a step too, so take your time." },
+      { who: 'Lumi', text: 'The map in the top right fills in as we explore. Your belly % is right above it.' },
+    ]), 600);
+    return;
+  }
+  if (d === 2 && t.step === 3) {
+    t.step = 9; persist();
+    setTimeout(() => pushDialog([{ who: 'Lumi', text: "Nice work! You've got the basics. From here on it's floors, foes and finding the flame. I'll still chime in with tips now and then." }]), 600);
+    return;
+  }
+  if ((d === 4 || d === 7) && !g.save.seen['area' + d]) return areaCut(d);
+}
+function areaCut(d) {
+  const h = [g.hero.x, 0.5, g.hero.y];
+  const ring = (a, r = 4.2, y = 3) => [h[0] + Math.sin(a) * r, y, h[2] + Math.cos(a) * r];
+  const line = d === 4 ? 'Whoa... the walls are glowing. These are the Crystal Depths. The cold in here makes my flame flicker.' : "It's so warm... this is the Ember Sanctuary. The great flame has to be close now.";
+  runCut([
+    { cam: ring(0.0), look: h, dur: 0 },
+    { cam: ring(1.6), look: h, dur: 2.2 },
+    { card: { big: S.areaFor(d).name, small: `${d}F` } },
+    { cam: ring(3.2), look: h, dur: 2.2 },
+    { say: [{ who: 'Lumi', text: line }] },
+    { camFollow: true, dur: 1 },
+  ], () => { g.save.seen['area' + d] = true; persist(); });
+}
+const BOSS_LINES = {
+  3: ["That's the Hollow Warden! It's guarding the way down.", "Careful, it calls for help when it gets angry. My Flare can hit everything next to us at once!"],
+  6: ['A Crystal Sentinel... it is made of the same crystal as the walls.', 'Hit it hard and keep your HP up. Glow is ready whenever you need it!'],
+  10: ['The Ember Ashhorn! It is sitting right on top of the great flame.', "This is it, Ember. Let's do this together!"],
+};
+function bossIntroCut() {
+  const b = g.enemies.find((e) => e.boss);
+  if (!b) return;
+  const first = !g.save.seen['boss' + g.depth];
+  const bp = [b.x, 0.8, b.y];
+  const lines = BOSS_LINES[g.depth] || ['Here it comes!'];
+  runCut([
+    { cam: [g.hero.x, 6, g.hero.y + 6], look: [g.hero.x, 0.4, g.hero.y], dur: 0 },
+    { cam: [b.x + 1.5, 2.2, b.y + 4.2], look: bp, dur: 2.2 },
+    { fn: () => { const v = views.get(b.id); if (v) v.roarT = 1.2; sfx('sfx_hurt', 0.8); } },
+    { card: { big: b.name, small: `${g.depth}F` } },
+    { wait: 1.6 },
+    { say: (first ? lines : [lines[lines.length - 1]]).map((text) => ({ who: 'Lumi', text })) },
+    { camFollow: true, dur: 1.2 },
+  ], () => { g.save.seen['boss' + g.depth] = true; persist(); });
+}
+function bossDefeated(e) {
+  if (g.map.stairs && !stairsView) placeStairs();
+  sfx('sting_victory', 0.8);
+  const last = g.depth >= S.LAST_FLOOR;
+  pushDialog([{ who: 'Lumi', text: last ? "It's down! The great flame is right below us. Take the stairs, Ember!" : `We beat the ${e.name}! Look, the way down just opened up.` }]);
+}
+function endingCut() {
+  runCut([
+    { fade: 'out', dur: 1.2 },
+    { fn: () => { g.save.cleared = true; S.enterTown(g, null); persist(); buildLevel(); playMusicFor(); setTowerLamp(false); }, keep: true },
+    { cam: [19.5, 4, 26], look: [19.5, 6.5, 13.5], dur: 0 },
+    { fade: 'in', dur: 1.2 },
+    { wait: 1.0 },
+    { fn: () => { setTowerLamp(true); sfx('sting_victory', 0.8); } },
+    { wait: 1.6 },
+    { say: [{ who: '', text: 'Deep below the tower, the great flame roared back to life.' }, { who: '', text: 'One by one, the lanterns of Ashvale lit up again.' }] },
+    { cam: [13, 9, 27], look: [13, 0, 10], dur: 4 },
+    { say: [
+      { who: 'Old Orrin', text: "Hoo! I haven't seen the valley this bright in years. Well done, young Ember. Well done, Lumi." },
+      { who: 'Lumi', text: 'We make a pretty good team, huh? ...Hey, I bet the Hollow still has a few secrets left.' },
+    ] },
+    { card: { big: 'Thanks for playing', small: 'Ashlantern' } },
+    { wait: 2.4 },
+    { camFollow: true, dur: 1.2 },
+  ], () => openCredits());
+}
+
+// ------------------------------------------------------------------ tutorial
+function hint(ids, secs = 6) {
+  for (const id of ids) {
+    const el = $(id);
+    if (!el) continue;
+    el.classList.add('hint');
+    setTimeout(() => el.classList.remove('hint'), secs * 1000);
+  }
+}
+function tutorialTick() {
+  const t = g.save.tut;
+  if (t.step === 0 && g.mode === 'town' && !g.map.interior) { t.step = 1; persist(); }
+  if (!settings.tips || g.mode !== 'dungeon') return;
+  const tip = (key, text, ids) => {
+    if (t.tips[key]) return false;
+    t.tips[key] = true; persist();
+    pushDialog([{ who: 'Lumi', text }], () => ids && hint(ids, 6));
+    return true;
+  };
+  const vis = S.visibleEnemies(g).filter((e) => !e.boss);
+  if (vis.length && tip('foe', `A ${vis[0].name}! Face it and tap ATTACK, or just walk into it. Every swing takes one turn.`, ['bAtk'])) return;
+  if (g.items.some((i) => S.inView(g, i.x, i.y)) && tip('item', 'Something shiny! Walk onto items to pick them up. They go into your BAG.', ['bBag'])) return;
+  if (g.map.stairs && S.inView(g, g.map.stairs.x, g.map.stairs.y) && tip('stairs', 'Those glowing steps are the stairs. Stand on them and tap STAIRS to go down.', ['bStairs'])) return;
+  if (g.hunger <= 60 && tip('belly', "See the % at the top right? That's your belly. It drops as you walk. Eat a Seed Bun from your BAG before it hits zero.", ['bBag'])) return;
+  if (g.hero.hp < g.hero.maxhp * 0.5 && tip('hurt', "You're hurt! Tap LUMI and pick Glow, or drink an Ember Tonic from your BAG. WAIT heals you slowly too.", ['bLumi', 'bBag'])) return;
+  if (S.roomOf(g.map, g.hero.x, g.hero.y) < 0 && tip('corridor', 'Long corridor! Turn on DASH to run, or AUTO to explore until something shows up.', ['bDash', 'bAuto'])) return;
+  if (g.depth >= 2 && tip('face', 'Pro tip: tap FACE, then tilt the stick to turn without stepping. 8WAY locks the stick to diagonals.', ['bFace', 'b8'])) return;
+  if (g.depth >= 3 && tip('beacon', "Lost? Tap LUMI and use Beacon. I'll light up the whole floor on the map.", ['bLumi'])) return;
+}
+function objective() {
+  const t = g.save.tut.step;
+  const m = g.map;
+  if (g.mode === 'dungeon' && m.boss && g.enemies.some((e) => e.boss)) return { text: `Defeat the ${m.boss.name}` };
+  if (!settings.tips || t >= 9) return null;
+  if (m.interior) {
+    if (t === 1 && m.interior === 'shop') return { text: 'Talk to Bram: face the counter, tap OK', x: 5, y: 3 };
+    if (t === 2 && m.interior === 'tower') return { text: 'Step onto the glowing stairwell', x: 5, y: 4.6 };
+    return { text: 'Head outside', x: m.def.doorX, y: m.h - 1.3 };
+  }
+  if (g.mode === 'town') {
+    if (t <= 1) return { text: "Visit Bram's shop (blue roof)", x: 5, y: 5.6 };
+    if (t === 2) return { text: 'Enter the Lantern Tower', x: 19.5, y: 16.6 };
+  }
+  if (g.mode === 'dungeon' && t === 3) {
+    const seen = m.stairs && g.seen[m.stairs.y * m.w + m.stairs.x];
+    return { text: 'Find the stairs down', x: seen ? m.stairs.x : null, y: seen ? m.stairs.y : null };
+  }
+  return null;
+}
+function updateMarker(tt) {
+  if (!marker) return;
+  const o = cut ? null : objective();
+  if (!o || o.x == null) { marker.visible = false; return; }
+  marker.visible = true;
+  marker.position.set(o.x, 0, o.y);
+  marker.userData.arrow.position.y = 1.5 + Math.sin(tt * 4) * 0.15;
+  marker.userData.arrow.rotation.y += 0.04;
+  const s = 1 + Math.sin(tt * 4) * 0.12;
+  marker.userData.ring.scale.set(s, s, s);
+}
+function drawObjective() {
+  const o = objective();
+  if (!o || g.enemies.some((e) => e.boss && S.inView(g, e.x, e.y))) return;
+  const font = 'italic 700 9px "Helvetica Neue", Arial, sans-serif';
+  ctx.font = font;
+  const w = ctx.measureText(o.text).width + 22;
+  const x = 4, y = g.mode === 'dungeon' ? 44 : 44;
+  ctx.fillStyle = 'rgba(10,12,30,0.6)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, 14, 7); ctx.fill();
+  ctx.fillStyle = '#ffe070';
+  ctx.beginPath(); ctx.moveTo(x + 6, y + 3.5); ctx.lineTo(x + 12, y + 7); ctx.lineTo(x + 6, y + 10.5); ctx.fill();
+  outlined(o.text, x + 15, y + 10, font, '#ffffff', 'left', 2);
+}
+function drawBossBar() {
+  const b = g.enemies.find((e) => e.boss);
+  if (!b || !S.inView(g, b.x, b.y)) return;
+  const w = 180, x = (320 - w) / 2, y = 50;
+  outlined(b.name, 160, y - 3, 'italic 900 10px "Arial Black", Arial, sans-serif', '#ffd0a0', 'center', 2.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(x - 1, y - 1, w + 2, 7);
+  const k = Math.max(0, b.hp) / b.maxhp;
+  const gr = ctx.createLinearGradient(x, 0, x + w, 0);
+  gr.addColorStop(0, '#ff3a2a'); gr.addColorStop(1, '#ffb040');
+  ctx.fillStyle = gr; ctx.fillRect(x, y, w * k, 5);
+}
+
 // ------------------------------------------------------------------ main loop
 let started = false;
 let last = performance.now();
@@ -1125,12 +1601,15 @@ function frame(now) {
       if (fn) fn();
       buildLevel(); showCard(); playMusicFor();
       fade.dir = -1;
+      if (fade.post) { const p = fade.post; fade.post = null; p(); }
     }
   } else if (fade.dir === -1) {
     fade.a = Math.max(0, fade.a - dt / 0.45);
     if (fade.a <= 0) fade.dir = 0;
   }
-  if (started) handleInput(dt);
+  if (started && !cut) handleInput(dt);
+  if (cut) updateCut(dt);
+  if (started && !cut && !ui.length && fade.dir === 0 && now >= busyUntil) tutorialTick();
   animate(dt, now);
   if (!started) {
     titleSpin += dt * 0.08;
@@ -1139,8 +1618,9 @@ function frame(now) {
       camera.position.set(c.x + Math.sin(titleSpin) * 9, 6.5, c.z + Math.cos(titleSpin) * 9);
       camera.lookAt(c.x, 1.2, c.z - 2);
     }
-  } else updateCamera(Math.min(1, dt * 9));
-  renderer.render(scene, camera);
+  } else if (cut) applyCutCamera();
+  else updateCamera(Math.min(1, dt * 9));
+  if (settings.bloom) composer.render(); else renderer.render(scene, camera);
   drawHud(now, dt);
   requestAnimationFrame(frame);
 }
@@ -1150,15 +1630,8 @@ function start() {
   started = true;
   unlockAudio();
   $('title').style.display = 'none';
-  showCard();
-  if (!g.save.seen.intro) {
-    g.save.seen.intro = true; persist();
-    setTimeout(() => pushDialog([
-      { who: 'Lumi', text: "Ember! You're awake. The lanterns down in the Hollow went dark again last night." },
-      { who: 'Lumi', text: "If nobody relights them, the whole valley goes cold. ...Guess that's us, huh?" },
-      { who: 'Lumi', text: "Grab supplies from Bram, then step into the Lantern Tower. I'll light the way!" },
-    ]), 700);
-  }
+  if (!g.save.seen.intro) introCut();
+  else showCard();
 }
 $('title').addEventListener('pointerdown', (e) => { e.preventDefault(); start(); });
 

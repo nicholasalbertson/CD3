@@ -1,6 +1,6 @@
 // Ashlantern PSX: every character, enemy, item and prop is modelled here in code.
 // All designs are original to this project.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from 'three';
 
 const matCache = new Map();
 export function mat(color, o = {}) {
@@ -537,9 +537,12 @@ export function makeTower(p, tex) {
   const roof = mesh(new THREE.ConeGeometry(r * 1.15, 2.4, 40), mat(0x34465e, { rough: 0.6 }), 0, 5.4, 0);
   g.add(roof);
   const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: new THREE.Color(0xffa030), emissiveIntensity: 1.6 });
-  g.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 8), lanternGlow, 0, 6.8, 0));
+  const topGlow = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: new THREE.Color(0xffa030), emissiveIntensity: 1.8 });
+  const topLamp = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.5, 8), topGlow, 0, 6.8, 0);
+  g.add(topLamp);
   g.add(mesh(new THREE.ConeGeometry(0.36, 0.4, 8), mat(0x2a2a30, { metal: 0.6, rough: 0.4 }), 0, 7.25, 0));
   const tl = new THREE.PointLight(0xffb050, 6, 10, 1.4); tl.position.set(0, 6.8, 0); g.add(tl);
+  g.userData.lamp = { light: tl, mat: topGlow };
   // arched doorway facing south
   const arch = new THREE.Shape();
   arch.moveTo(-0.7, 0); arch.lineTo(-0.7, 1.4); arch.absarc(0, 1.4, 0.7, Math.PI, 0, true); arch.lineTo(0.7, 0); arch.lineTo(-0.7, 0);

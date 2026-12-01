@@ -38,20 +38,27 @@ export const ITEMS = {
 export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
 
 export const ENEMIES = {
-  cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 5, from: 1, to: 6 },
-  bramble: { name: 'Bramblepod', hp: 13, atk: 5, def: 1, xp: 7, from: 2, to: 8 },
-  mite: { name: 'Kiln Mite', hp: 11, atk: 6, def: 1, xp: 8, from: 3, to: 9 },
-  glint: { name: 'Glint', hp: 15, atk: 7, def: 2, xp: 11, from: 5, to: 12 },
-  shardling: { name: 'Shardling', hp: 22, atk: 8, def: 3, xp: 14, from: 6, to: 12 },
-  ashhorn: { name: 'Ashhorn', hp: 34, atk: 11, def: 4, xp: 22, from: 9, to: 12 },
+  cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 6, from: 1, to: 5 },
+  bramble: { name: 'Bramblepod', hp: 13, atk: 5, def: 1, xp: 8, from: 2, to: 6 },
+  mite: { name: 'Kiln Mite', hp: 11, atk: 6, def: 1, xp: 9, from: 2, to: 7 },
+  glint: { name: 'Glint', hp: 15, atk: 7, def: 2, xp: 12, from: 4, to: 10 },
+  shardling: { name: 'Shardling', hp: 22, atk: 8, def: 3, xp: 15, from: 5, to: 10 },
+  ashhorn: { name: 'Ashhorn', hp: 32, atk: 10, def: 4, xp: 22, from: 7, to: 10 },
+};
+
+export const BOSSES = {
+  3: { kind: 'warden', name: 'Hollow Warden', hp: 60, atk: 8, def: 3, xp: 60 },
+  6: { kind: 'sentinel', name: 'Crystal Sentinel', hp: 95, atk: 10, def: 4, xp: 130 },
+  10: { kind: 'emberking', name: 'Ember Ashhorn', hp: 150, atk: 12, def: 5, xp: 260 },
 };
 
 export const DUNGEON = [
-  { name: 'Lantern Hollow', theme: 'stone', floors: [1, 4] },
-  { name: 'Crystal Depths', theme: 'crystal', floors: [5, 8] },
-  { name: 'Ember Sanctuary', theme: 'ember', floors: [9, 12] },
+  { name: 'Lantern Hollow', theme: 'stone', floors: [1, 3] },
+  { name: 'Crystal Depths', theme: 'crystal', floors: [4, 6] },
+  { name: 'Ember Sanctuary', theme: 'ember', floors: [7, 10] },
 ];
-export const LAST_FLOOR = 12;
+// Nic's call (Dec 1): the first dungeon is 10 floors; each later dungeon adds 5 more.
+export const LAST_FLOOR = 10;
 
 export function areaFor(depth) {
   return DUNGEON.find((d) => depth >= d.floors[0] && depth <= d.floors[1]) || DUNGEON[DUNGEON.length - 1];
@@ -150,6 +157,24 @@ export function genFloor(depth, seed) {
   return map;
 }
 
+export function genBossFloor(depth) {
+  const w = 30, h = 26;
+  const tiles = new Uint8Array(w * h);
+  const roomAt = new Int16Array(w * h).fill(-1);
+  const rooms = [];
+  const room = (x, y, rw, rh) => {
+    const r = { x, y, w: rw, h: rh, id: rooms.length };
+    rooms.push(r);
+    for (let j = y; j < y + rh; j++) for (let i = x; i < x + rw; i++) { tiles[j * w + i] = FLOOR; roomAt[j * w + i] = r.id; }
+  };
+  room(12, 19, 6, 4); // landing
+  room(7, 3, 16, 11); // arena
+  for (let j = 14; j < 19; j++) tiles[j * w + 15] = FLOOR;
+  // a few pillars in the arena
+  for (const [x, y] of [[10, 6], [19, 6], [10, 10], [19, 10]]) tiles[y * w + x] = WALL;
+  return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss: BOSSES[depth] };
+}
+
 export function genTown() {
   const w = 26, h = 20;
   const tiles = new Uint8Array(w * h).fill(FLOOR);
@@ -160,37 +185,101 @@ export function genTown() {
   for (let i = 0; i < w; i++) { tiles[i] = WALL; tiles[(h - 1) * w + i] = WALL; }
   for (let j = 0; j < h; j++) { tiles[j * w] = WALL; tiles[j * w + w - 1] = WALL; }
   const props = [
-    { type: 'house', id: 'shop', x: 3, y: 2, w: 5, h: 4, roof: 0x3d5fb0, label: 'Shop' },
-    { type: 'house', id: 'store', x: 17, y: 2, w: 5, h: 4, roof: 0x5c8a3a, label: 'Storage' },
-    { type: 'house', id: 'elder', x: 2, y: 12, w: 5, h: 4, roof: 0xb0402f, label: "Orrin's hut" },
+    { type: 'house', id: 'shop', x: 3, y: 2, w: 5, h: 4, roof: 0x3d5fb0, label: "Bram's Goods" },
+    { type: 'house', id: 'store', x: 17, y: 2, w: 5, h: 4, roof: 0x5c8a3a, label: 'Storehouse' },
+    { type: 'house', id: 'elder', x: 2, y: 12, w: 5, h: 4, roof: 0xb0402f, label: "Orrin's Hut" },
+    { type: 'house', id: 'home', x: 10, y: 13, w: 4, h: 4, roof: 0xc47a2a, label: 'Home' },
     { type: 'tower', id: 'tower', x: 17, y: 11, w: 6, h: 6 },
     { type: 'rock', x: 11, y: 4, w: 1, h: 1 },
-    { type: 'rock', x: 9, y: 13, w: 1, h: 1 },
+    { type: 'rock', x: 23, y: 15, w: 1, h: 1 },
     { type: 'tree', x: 1, y: 8, w: 1, h: 1 },
     { type: 'tree', x: 24, y: 8, w: 1, h: 1 },
+    { type: 'tree', x: 8, y: 3, w: 1, h: 1 },
+    { type: 'tree', x: 14, y: 3, w: 1, h: 1 },
     { type: 'well', x: 12, y: 9, w: 2, h: 2 },
+    { type: 'lamp', x: 9, y: 6, w: 1, h: 1 }, { type: 'lamp', x: 14, y: 12, w: 1, h: 1 },
+    { type: 'lamp', x: 7, y: 10, w: 1, h: 1 }, { type: 'lamp', x: 23, y: 17, w: 1, h: 1 }, { type: 'lamp', x: 16, y: 6, w: 1, h: 1 },
+    { type: 'bench', x: 14, y: 10, w: 1, h: 1 },
+    { type: 'sign', x: 18, y: 9, w: 1, h: 1, text: 'Lantern Tower' },
   ];
   for (const p of props) block(p.x, p.y, p.w, p.h);
-  // NPCs stand in front of their doors; the tower door is the dungeon entrance
   const npcs = [
-    { id: 'shopkeep', kind: 'hedgehog', name: 'Bram', x: 5, y: 6 },
-    { id: 'elder', kind: 'owl', name: 'Old Orrin', x: 7, y: 14 },
+    { id: 'tilly', kind: 'frog', name: 'Tilly', x: 11, y: 10 },
+    { id: 'marlo', kind: 'rabbit', name: 'Marlo', x: 22, y: 8 },
   ];
+  const door = (id, x, y) => ({ type: 'door', to: id, x, y });
   const triggers = [
-    { type: 'dungeon', x: 19, y: 16 },
-    { type: 'dungeon', x: 20, y: 16 },
-    { type: 'storage', x: 19, y: 5 },
+    door('shop', 5, 5), door('store', 19, 5), door('elder', 4, 15), door('home', 11, 16), door('home', 12, 16),
+    door('tower', 19, 16), door('tower', 20, 16),
   ];
   const paths = [];
   for (let i = 2; i < w - 2; i++) paths.push([i, 7], [i, 8]);
   for (let j = 6; j < 8; j++) paths.push([5, j], [19, j]);
   for (let j = 8; j < 18; j++) paths.push([15, j], [16, j]);
   for (let i = 15; i < 23; i++) paths.push([i, 17], [i, 18]);
-  for (let j = 8; j < 15; j++) paths.push([8, j]);
+  for (let j = 8; j < 17; j++) paths.push([8, j]);
+  for (let i = 4; i < 15; i++) paths.push([i, 17]);
+  for (let j = 16; j < 18; j++) paths.push([4, j]);
   return {
     w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }],
     props, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true,
   };
+}
+
+// Interiors: small rooms with furniture. The south wall holds the exit door.
+export const INTERIORS = {
+  home: { name: 'Home', w: 9, h: 7, floor: 'wood', wall: 0xd8c0a0, doorX: 4, back: { x: 11, y: 17 } },
+  shop: { name: "Bram's Goods", w: 11, h: 7, floor: 'wood', wall: 0xc8d4e8, doorX: 5, back: { x: 5, y: 6 } },
+  store: { name: 'Storehouse', w: 11, h: 7, floor: 'stone', wall: 0xc8c0b0, doorX: 5, back: { x: 19, y: 6 } },
+  elder: { name: "Orrin's Hut", w: 9, h: 7, floor: 'wood', wall: 0xd8b8a0, doorX: 4, back: { x: 4, y: 16 } },
+  tower: { name: 'Lantern Tower', w: 11, h: 9, floor: 'stone', wall: 0xb8a890, doorX: 5, back: { x: 19, y: 17 } },
+};
+
+export function genInterior(id) {
+  const def = INTERIORS[id];
+  const w = def.w, h = def.h;
+  const tiles = new Uint8Array(w * h).fill(FLOOR);
+  const roomAt = new Int16Array(w * h).fill(0);
+  const wall = (x, y) => { tiles[y * w + x] = WALL; };
+  for (let i = 0; i < w; i++) { wall(i, 0); wall(i, h - 1); }
+  for (let j = 0; j < h; j++) { wall(0, j); wall(w - 1, j); }
+  const furn = [];
+  const put = (type, x, y, fw = 1, fh = 1, extra = {}) => {
+    furn.push({ type, x, y, w: fw, h: fh, ...extra });
+    if (!extra.walk) for (let j = y; j < y + fh; j++) for (let i = x; i < x + fw; i++) wall(i, j);
+  };
+  const npcs = [], triggers = [{ type: 'exit', x: def.doorX, y: h - 1 }];
+  let start = { x: def.doorX, y: h - 2 };
+  if (id === 'home') {
+    put('bed', 1, 1, 2, 2); put('table', 5, 2, 2, 1); put('stool', 5, 3, 1, 1, { walk: true }); put('shelf', 4, 1, 2, 1);
+    put('plant', 7, 1); put('rug', 3, 3, 3, 2, { walk: true }); put('stove', 7, 3);
+    put('window', 2, 0, 1, 1, { wallDeco: true }); put('window', 6, 0, 1, 1, { wallDeco: true });
+    triggers.push({ type: 'bed', x: 1, y: 2 }, { type: 'bed', x: 2, y: 2 });
+  } else if (id === 'shop') {
+    for (let i = 2; i < 9; i++) put('counter', i, 3);
+    npcs.push({ id: 'shopkeep', kind: 'hedgehog', name: 'Bram', x: 5, y: 2 });
+    put('shelf', 1, 1, 3, 1); put('shelf', 7, 1, 3, 1); put('barrel', 1, 4); put('barrel', 9, 4); put('crate', 9, 5);
+    put('rug', 4, 4, 3, 2, { walk: true }); put('window', 4, 0, 1, 1, { wallDeco: true }); put('window', 6, 0, 1, 1, { wallDeco: true });
+    for (let i = 2; i < 9; i++) triggers.push({ type: 'talk', npc: 'shopkeep', x: i, y: 3 });
+  } else if (id === 'store') {
+    for (let i = 2; i < 9; i += 2) put('chest', i, 1);
+    put('crate', 1, 3); put('crate', 1, 4); put('barrel', 9, 3); put('barrel', 9, 4); put('rug', 4, 3, 3, 2, { walk: true });
+    for (let i = 2; i < 9; i += 2) triggers.push({ type: 'storage', x: i, y: 1 });
+  } else if (id === 'elder') {
+    put('fireplace', 3, 1, 3, 1); put('bookcase', 1, 1, 1, 2); put('bookcase', 7, 1, 1, 2); put('armchair', 6, 3);
+    put('rug', 2, 3, 4, 2, { walk: true }); put('table', 1, 4, 1, 1); put('plant', 7, 5);
+    npcs.push({ id: 'elder', kind: 'owl', name: 'Old Orrin', x: 5, y: 3 });
+  } else if (id === 'tower') {
+    put('stairwell', 4, 2, 3, 3);
+    for (const [x, y] of [[2, 1], [8, 1], [2, 6], [8, 6]]) put('pillar', x, y);
+    put('banner', 3, 0, 1, 1, { wallDeco: true }); put('banner', 7, 0, 1, 1, { wallDeco: true });
+    for (let i = 4; i < 7; i++) triggers.push({ type: 'dungeon', x: i, y: 4 }, { type: 'dungeon', x: i, y: 2 });
+    triggers.push({ type: 'dungeon', x: 4, y: 3 }, { type: 'dungeon', x: 6, y: 3 });
+    put('rug', 4, 5, 3, 2, { walk: true });
+    start = { x: def.doorX, y: h - 2 };
+  }
+  if (id === 'home') start = { x: 3, y: 3 };
+  return { w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }], props: [], furn, npcs, triggers, paths: [], start, town: true, interior: id, def };
 }
 
 export const isFloor = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h && map.tiles[y * map.w + x] === FLOOR;
@@ -259,7 +348,7 @@ export function enterFloor(g, depth) {
   const first = g.mode === 'town';
   g.mode = 'dungeon';
   g.depth = depth;
-  g.map = genFloor(depth, (g.seed + depth * 7919 + g.runId * 104729) >>> 0);
+  g.map = BOSSES[depth] ? genBossFloor(depth) : genFloor(depth, (g.seed + depth * 7919 + g.runId * 104729) >>> 0);
   if (first) g.hunger = 100;
   const prevHp = first ? g.save.maxhp : g.hero.hp;
   const prevLumiHp = first ? g.save.lumi.maxhp : Math.max(1, g.lumi.hp);
@@ -271,6 +360,14 @@ export function enterFloor(g, depth) {
   g.enemies = [];
   g.items = [];
   const r = g.rng;
+  if (g.map.boss) {
+    const b = g.map.boss;
+    g.enemies.push({ id: nextId++, kind: b.kind, team: 'foe', name: b.name, x: 15, y: 7, hp: b.hp, maxhp: b.hp, atk: b.atk, def: b.def, xp: b.xp, face: [0, 1], boss: true, aware: false, bossTurns: 0 });
+    g.items.push({ x: 13, y: 20, item: 'tonic' }, { x: 17, y: 20, item: 'bun' });
+    g.save.best = Math.max(g.save.best, depth);
+    updateSeen(g);
+    return;
+  }
   const pool = Object.keys(ENEMIES).filter((k) => depth >= ENEMIES[k].from && depth <= ENEMIES[k].to);
   const nEnemies = 4 + Math.floor(depth / 2) + r.int(0, 2);
   for (let i = 0; i < nEnemies; i++) {
@@ -384,6 +481,11 @@ function kill(g, target, ev, by) {
     g.enemies = g.enemies.filter((e) => e !== target);
     ev.push({ t: 'die', id: target.id });
     g.log.push(`${target.name} faded away.`);
+    if (target.boss) {
+      g.map.stairs = g.map.bossStairs;
+      for (const e of [...g.enemies]) { g.enemies = g.enemies.filter((x) => x !== e); ev.push({ t: 'die', id: e.id }); }
+      ev.push({ t: 'bossDown', name: target.name });
+    }
     if (by && by.team === 'ally') gainXp(g, target.xp, ev);
   } else if (target === g.lumi) {
     g.lumi.down = true;
@@ -438,7 +540,8 @@ function townMove(g, dx, dy, ev) {
   if (npc) { ev.push({ t: 'talk', npc: npc.id }); return ev; }
   if (!canStep(g, g.hero, dx, dy)) {
     const trig = g.map.triggers.find((t) => t.x === nx && t.y === ny);
-    if (trig) ev.push({ t: 'trigger', trig: trig.type });
+    if (trig && trig.type === 'talk') ev.push({ t: 'talk', npc: trig.npc });
+    else if (trig) ev.push({ t: 'trigger', trig: trig.type, to: trig.to });
     return ev;
   }
   const ox = g.hero.x, oy = g.hero.y;
@@ -448,8 +551,26 @@ function townMove(g, dx, dy, ev) {
   g.lumi.face = [Math.sign(nx - g.lumi.x), Math.sign(ny - g.lumi.y)];
   ev.push({ t: 'step' });
   const trig = g.map.triggers.find((t) => t.x === nx && t.y === ny);
-  if (trig) ev.push({ t: 'trigger', trig: trig.type });
+  if (trig && trig.type !== 'talk') ev.push({ t: 'trigger', trig: trig.type, to: trig.to });
   return ev;
+}
+
+export function enterInterior(g, id) {
+  g.mode = 'town';
+  g.map = genInterior(id);
+  g.enemies = []; g.items = [];
+  placeHeroAndLumi(g, g.map.start.x, g.map.start.y);
+  g.hero.face = [0, -1];
+  g.seen = new Uint8Array(g.map.w * g.map.h).fill(1);
+}
+
+export function exitInterior(g) {
+  const back = g.map.def.back;
+  g.map = genTown();
+  g.enemies = []; g.items = [];
+  placeHeroAndLumi(g, back.x, back.y);
+  g.hero.face = [0, 1];
+  g.seen = new Uint8Array(g.map.w * g.map.h).fill(1);
 }
 
 export function heroFace(g, dx, dy) { g.hero.face = [dx, dy]; return [{ t: 'face' }]; }
@@ -459,7 +580,10 @@ export function heroAttack(g) {
   if (g.mode === 'town') {
     const [dx, dy] = g.hero.face;
     const npc = g.map.npcs.find((n) => n.x === g.hero.x + dx && n.y === g.hero.y + dy);
+    const trig = g.map.triggers.find((t) => t.x === g.hero.x + dx && t.y === g.hero.y + dy);
     if (npc) ev.push({ t: 'talk', npc: npc.id });
+    else if (trig && trig.type === 'talk') ev.push({ t: 'talk', npc: trig.npc });
+    else if (trig) ev.push({ t: 'trigger', trig: trig.type, to: trig.to });
     else ev.push({ t: 'attack', id: 0, dx, dy });
     return ev;
   }
@@ -572,7 +696,7 @@ export function lumiSkill(g, id) {
 
 export function descend(g) {
   const ev = [];
-  if (g.mode !== 'dungeon' || g.hero.x !== g.map.stairs.x || g.hero.y !== g.map.stairs.y) {
+  if (g.mode !== 'dungeon' || !g.map.stairs || g.hero.x !== g.map.stairs.x || g.hero.y !== g.map.stairs.y) {
     g.log.push('There are no stairs here.');
     return ev;
   }
@@ -663,6 +787,21 @@ function lumiTurn(g, ev) {
 
 function enemyTurn(g, e, ev) {
   if (!g.enemies.includes(e)) return;
+  if (e.boss && e.aware) {
+    e.bossTurns++;
+    if (e.bossTurns % 6 === 0 && g.enemies.length < 3) {
+      const pool = Object.keys(ENEMIES).filter((k) => g.depth >= ENEMIES[k].from && g.depth <= ENEMIES[k].to);
+      const spot = freeNeighbour(g, e.x, e.y);
+      if (spot) {
+        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, g.depth - 1);
+        m.aware = true;
+        g.enemies.push(m);
+        ev.push({ t: 'summon', id: m.id, by: e.id });
+        g.log.push(`${e.name} calls for help!`);
+        return;
+      }
+    }
+  }
   const targets = [g.hero, g.lumi].filter((t) => t && !t.down);
   const seesHero = sees(g, e, g.hero);
   if (seesHero) e.aware = true;
@@ -762,6 +901,6 @@ export function autoDir(g) {
     return false;
   });
   if (s) return s;
-  if (g.hero.x === map.stairs.x && g.hero.y === map.stairs.y) return null;
+  if (!map.stairs || (g.hero.x === map.stairs.x && g.hero.y === map.stairs.y)) return null;
   return bfsStep(g, g.hero, (x, y) => x === map.stairs.x && y === map.stairs.y);
 }

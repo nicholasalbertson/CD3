@@ -2,7 +2,9 @@
 # The older Godot export stays in web-dist/ on this branch for comparison.
 [build]
   publish = "web-psx"
-  command = ""
+  # Fetches the CC BY 4.0 track "Local Forecast - Elevator" by Kevin MacLeod (incompetech.com),
+  # credited in the game's Credits screen. The game falls back to its own tracks if this fails.
+  command = "mkdir -p web-psx/assets/music && (curl -fsSL --max-time 60 -o web-psx/assets/music/local_forecast_elevator.mp3 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3' || rm -f web-psx/assets/music/local_forecast_elevator.mp3; true)"
 
 [[headers]]
   for = "/assets/*"
