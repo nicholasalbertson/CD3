@@ -1731,3 +1731,106 @@ export function fundProject(g, id) {
 export const BAKERY_STOCK = ['bun', 'loaf', 'emberstew', 'berrytart'];
 export const bakeryPrice = (k) => (k === 'bun' ? Math.round(ITEMS.bun.price / 2) : ITEMS[k].price);
 export const SEED_STOCK = { 0: ['seed_emberroot'], 1: ['seed_glowberry', 'seed_sunbloom'], 2: ['seed_emberroot', 'seed_moonpod'], 3: ['seed_frostmint'] };
+
+// ------------------------------------------------------------------ collections: bestiary, item codex, donations, achievements
+export const FOE_LORE = {
+  cinderling: 'A coal that woke up angry when the flame went out. Warm to the touch, warmer to the bite.',
+  bramble: 'Thorny seed pods that drift on cold drafts. Their pollen makes you sleepy.',
+  mite: 'Kiln Mites lived in the tower ovens. Now the ovens are cold and they are hungry.',
+  glint: 'A crystal with a grudge. Its flashes slow you down.',
+  shardling: 'Glints that grew too big. They crack, then keep coming.',
+  ashhorn: 'Stubborn beasts that guard the deep fires. Their horns still glow.',
+  moth: 'Pilfer Moths love shiny things, your bag included. They drop what they took when beaten.',
+  puff: 'A mushroom that spits spores from a distance. Close the gap fast.',
+  wax: 'Old candle wax that crawls. Hit it and it might split in two.',
+  inkling: "Spilled ink from the keepers' pens, still trying to write. It leaves you sluggish.",
+  pagewisp: 'Loose pages that learned to fly. Their edges are sharper than they look.',
+  bookmite: 'It eats books and, given the chance, the things in your bag.',
+  quillknight: 'Guards of the Archive, sworn to keep the books dry. They hit hard.',
+  driftlamp: 'Drowned lantern jellies. Their glow makes your head spin.',
+  barnacle: 'Stone that the sea slowly turned into a guard. Very hard to hurt.',
+  eelstring: 'Eels that lash from a distance in the flooded stacks.',
+  gloomfin: 'A deep fish with a lure. Stare at the light too long and you nod off.',
+  mirrorshade: 'Living reflections. Break one and you may get two.',
+  hollowchoir: 'Three masks singing a song nobody remembers. It scrambles your thoughts.',
+  warden: 'The Hollow Warden kept the first stairway. A lantern crown sits on its coal head.',
+  sentinel: 'The Crystal Sentinel guards the Depths with blades of living glass.',
+  emberking: 'The Ember Ashhorn ruled the flame itself until Ember came.',
+  inkmother: 'Where the Archive\'s ink pools deepest, the Inkmother waits with eight long arms.',
+  colossus: 'A guard so old the sea built a reef on its back.',
+  keeper: 'The last of the old keepers, drowned with the Archive and still holding its lamp.',
+};
+export const BOSS_KINDS = ['warden', 'sentinel', 'emberking', 'inkmother', 'colossus', 'keeper'];
+export const BESTIARY = [...Object.keys(ENEMIES), ...BOSS_KINDS];
+export const codexKey = (k) => wandOf(k) || k;
+export const CODEX = [...new Set(Object.keys(ITEMS).map(codexKey))];
+export function noteFinds(save) {
+  save.found = save.found || {};
+  for (const k of [...save.bag, ...(save.storage || []), save.gear?.claw, save.gear?.amulet]) if (k && ITEMS[k]) save.found[codexKey(k)] = 1;
+}
+export function donate(g, bagIndex) {
+  const s = g.save, k = s.bag[bagIndex];
+  if (!k || !ITEMS[k]) return null;
+  s.donated = s.donated || {};
+  const ck = codexKey(k);
+  if (s.donated[ck]) return { already: true };
+  s.bag.splice(bagIndex, 1);
+  s.donated[ck] = s.day || 1;
+  const n = Object.keys(s.donated).length;
+  const reward = { 5: 'elixir', 15: 'revive', 30: 'emberclaw', 45: 'heartypie' }[n] || null;
+  if (reward) (s.bag.length < 20 ? s.bag : s.storage).push(reward);
+  return { key: ck, count: n, reward };
+}
+const maxHearts = (s) => Math.max(0, ...Object.keys(FRIENDS).map((id) => hearts(s, id)));
+export const ACHIEVEMENTS = [
+  { id: 'f3', name: 'Into the Hollow', desc: 'Reach 3F of the Lantern Tower.', test: (s) => s.best >= 3 },
+  { id: 'warden', name: 'Lantern Crown', desc: 'Beat the Hollow Warden.', test: (s) => (s.kills?.warden || 0) > 0 || (s.chapter || 0) >= 1 },
+  { id: 'sentinel', name: 'Glass Breaker', desc: 'Beat the Crystal Sentinel.', test: (s) => (s.chapter || 0) >= 2 },
+  { id: 'cleared', name: 'Relit', desc: 'Relight the great flame.', test: (s) => !!s.cleared },
+  { id: 'well', name: 'Bottom of the Well', desc: 'Clear the Sunken Well.', test: (s) => (s.sideClear?.well || 0) > 0 },
+  { id: 'arc5', name: 'Ink-Stained', desc: 'Beat the Inkmother.', test: (s) => (s.kills?.inkmother || 0) > 0 },
+  { id: 'arc10', name: 'Reef Breaker', desc: 'Beat the Tide Colossus.', test: (s) => (s.kills?.colossus || 0) > 0 },
+  { id: 'archive', name: 'Keeper of the Keepers', desc: 'Clear the Sunken Archive.', test: (s) => (s.sideClear?.archive || 0) > 0 },
+  { id: 'deep10', name: 'Deep Diver', desc: 'Reach 10F of the Endless Deep.', test: (s) => (s.sideBest?.deep || 0) >= 10 },
+  { id: 'lv10', name: 'Fledgling', desc: 'Reach level 10.', test: (s) => s.level >= 10 },
+  { id: 'lv25', name: 'Full Plumage', desc: 'Reach level 25.', test: (s) => s.level >= 25 },
+  { id: 'k100', name: 'Hundred Fights', desc: 'Beat 100 foes.', test: (s) => Object.values(s.kills || {}).reduce((a, b) => a + b, 0) >= 100 },
+  { id: 'k500', name: 'Five Hundred', desc: 'Beat 500 foes.', test: (s) => Object.values(s.kills || {}).reduce((a, b) => a + b, 0) >= 500 },
+  { id: 'friend4', name: 'Good Neighbour', desc: 'Reach 4 hearts with a villager.', test: (s) => maxHearts(s) >= 4 },
+  { id: 'friend10', name: 'Best Friends', desc: 'Reach 10 hearts with a villager.', test: (s) => maxHearts(s) >= 10 },
+  { id: 'allfriends', name: 'Everyone Knows Ember', desc: 'Reach 3 hearts with every villager.', test: (s) => Object.keys(FRIENDS).every((id) => hearts(s, id) >= 3) },
+  { id: 'harvest', name: 'Green Wings', desc: 'Harvest 20 crops.', test: (s) => (s.harvested || 0) >= 20 },
+  { id: 'harvest100', name: 'Market Garden', desc: 'Harvest 100 crops.', test: (s) => (s.harvested || 0) >= 100 },
+  { id: 'cook', name: 'Home Cooking', desc: 'Cook a dish.', test: (s) => Object.keys(s.cooked || {}).length >= 1 },
+  { id: 'chef', name: 'Ashvale Chef', desc: 'Cook every recipe.', test: (s) => RECIPES.every((r) => s.cooked?.[r.id]) },
+  { id: 'project', name: 'Builder', desc: 'Fund a town project.', test: (s) => Object.keys(s.projects || {}).length >= 1 },
+  { id: 'town', name: 'Ashvale Reborn', desc: 'Fund every town project.', test: (s) => PROJECTS.every((p) => s.projects?.[p.id]) },
+  { id: 'fest', name: 'Festival Goer', desc: 'Celebrate a festival.', test: (s) => Object.keys(s.festDone || {}).length >= 1 },
+  { id: 'year', name: 'A Year in Ashvale', desc: 'See all four festivals.', test: (s) => Object.keys(s.festDone || {}).length >= 4 },
+  { id: 'days28', name: 'Settled In', desc: 'Live 28 days in Ashvale.', test: (s) => (s.day || 1) >= 28 },
+  { id: 'rich', name: 'Nest Egg', desc: 'Hold 10,000 gold at once.', test: (s) => s.gold >= 10000 },
+  { id: 'donate10', name: 'Patron', desc: "Donate 10 finds to Orrin's collection.", test: (s) => Object.keys(s.donated || {}).length >= 10 },
+  { id: 'bestiary', name: 'Naturalist', desc: 'Fill half the bestiary.', test: (s) => BESTIARY.filter((k) => s.kills?.[k]).length >= BESTIARY.length / 2 },
+  { id: 'codex', name: 'Collector', desc: 'Find half of all items.', test: (s) => CODEX.filter((k) => s.found?.[k]).length >= CODEX.length / 2 },
+  { id: 'upgrade', name: 'Sharp as Bram', desc: 'Upgrade a piece of gear to +5.', test: (s) => (s.gearLv?.claw || 0) >= 5 || (s.gearLv?.amulet || 0) >= 5 },
+];
+// Returns the achievements newly earned since the last check.
+export function checkAchievements(save) {
+  save.ach = save.ach || {};
+  const fresh = [];
+  for (const a of ACHIEVEMENTS) if (!save.ach[a.id] && a.test(save)) { save.ach[a.id] = save.day || 1; fresh.push(a); }
+  return fresh;
+}
+export function completion(save) {
+  const part = (n, d) => (d ? Math.min(1, n / d) : 0);
+  const parts = [
+    part(BESTIARY.filter((k) => save.kills?.[k]).length, BESTIARY.length),
+    part(CODEX.filter((k) => save.found?.[k]).length, CODEX.length),
+    part(Object.keys(save.donated || {}).length, 45),
+    part(Object.keys(save.ach || {}).length, ACHIEVEMENTS.length),
+    part(Object.keys(save.projects || {}).length, PROJECTS.length),
+    part(Object.keys(FRIENDS).reduce((a, id) => a + hearts(save, id), 0), Object.keys(FRIENDS).length * 10),
+    part((save.cleared ? 1 : 0) + ((save.sideClear?.archive || 0) ? 1 : 0) + ((save.sideClear?.well || 0) ? 1 : 0), 3),
+  ];
+  return Math.round(parts.reduce((a, b) => a + b, 0) / parts.length * 100);
+}
