@@ -109,25 +109,32 @@ export const LAST_FLOOR = 10;
 // Side dungeons: optional, with their own rules. Ember goes in at level 1 with an empty bag and no gear,
 // and comes back out with everything as it was. Gold found inside is kept. Nic's rule: each later dungeon adds 5 floors.
 export const SIDE = {
-  well: { id: 'well', name: 'Sunken Well', floors: 15, unlock: 4, reward: 1000, rules: 'Start at level 1 with an empty bag and no gear. Gold you find is yours to keep.' },
+  well: { id: 'well', name: 'Sunken Well', floors: 15, unlock: 4, reward: 1000, reset: true, rules: 'Start at level 1 with an empty bag and no gear. Gold you find is yours to keep.' },
+  // Post-game: no bottom. Normal rules (your own level, bag and gear; fainting costs the bag and half your gold).
+  deep: { id: 'deep', name: 'Endless Deep', floors: Infinity, reward: 0, reset: false, rules: 'Bring your own level, bag and gear. It never ends, and it gets tougher every floor.' },
 };
+export const poolDepth = (ed) => Math.min(10, ed);
 const SIDE_THEMES = ['stone', 'crystal', 'ember'];
 export const sideRun = (g) => g.save.sideRun || null;
 export function effDepth(g, depth = g.depth) {
   const run = sideRun(g);
-  return run ? Math.max(1, Math.ceil(depth * 10 / SIDE[run.id].floors)) : depth;
+  if (!run) return depth;
+  if (run.id === 'deep') return 9 + Math.floor(depth / 3);
+  return Math.max(1, Math.ceil(depth * 10 / SIDE[run.id].floors));
 }
 export function areaOf(g) {
   const run = sideRun(g);
   if (!run) return areaFor(g.depth);
   const sd = SIDE[run.id];
-  return { name: sd.name, theme: SIDE_THEMES[Math.min(2, Math.floor((g.depth - 1) / 5))], floors: [1, sd.floors] };
+  const band = Math.floor((g.depth - 1) / 5);
+  return { name: sd.name, theme: SIDE_THEMES[run.id === 'deep' ? band % 3 : Math.min(2, band)], floors: [1, sd.floors] };
 }
 export const lastFloor = (g) => (sideRun(g) ? SIDE[sideRun(g).id].floors : LAST_FLOOR);
 const STASH_KEYS = ['level', 'xp', 'maxhp', 'atk', 'def', 'bag', 'gear', 'gearLv', 'lumi'];
 export function enterSide(g, id) {
   const s = g.save, fresh = newSave();
   if (s.sideRun) restoreSide(g);
+  if (!SIDE[id].reset) { s.sideRun = { id }; enterFloor(g, 1); g.log.push(`Into the ${SIDE[id].name}.`); return; }
   const stash = JSON.parse(JSON.stringify(Object.fromEntries(STASH_KEYS.map((k) => [k, s[k]]))));
   for (const k of STASH_KEYS) s[k] = JSON.parse(JSON.stringify(fresh[k]));
   s.bag = [];
@@ -139,7 +146,7 @@ export function enterSide(g, id) {
 export function restoreSide(g) {
   const s = g.save, run = s.sideRun;
   if (!run) return null;
-  for (const k of STASH_KEYS) s[k] = run.stash[k];
+  if (run.stash) for (const k of STASH_KEYS) s[k] = run.stash[k];
   delete s.sideRun;
   return run.id;
 }
@@ -499,7 +506,7 @@ export function enterFloor(g, depth) {
   g.mode = 'dungeon';
   g.depth = depth;
   const side = sideRun(g), ed = effDepth(g, depth);
-  g.map = !side && BOSSES[depth] ? genBossFloor(depth) : genFloor(ed, (g.seed + depth * 7919 + g.runId * 104729 + (side ? 55331 : 0)) >>> 0);
+  g.map = !side && BOSSES[depth] ? genBossFloor(depth) : genFloor(Math.min(ed, 20), (g.seed + depth * 7919 + g.runId * 104729 + (side ? 55331 : 0)) >>> 0);
   if (first) g.hunger = 100;
   const prevHp = first ? g.save.maxhp : g.hero.hp;
   const prevLumiHp = first ? g.save.lumi.maxhp : Math.max(1, g.lumi.hp);
@@ -519,15 +526,15 @@ export function enterFloor(g, depth) {
     updateSeen(g);
     return;
   }
-  const pool = Object.keys(ENEMIES).filter((k) => ed >= ENEMIES[k].from && ed <= ENEMIES[k].to);
-  const nEnemies = 4 + Math.floor(ed / 2) + r.int(0, 2);
+  const pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+  const nEnemies = 4 + Math.floor(Math.min(ed, 16) / 2) + r.int(0, 2);
   for (let i = 0; i < nEnemies; i++) {
     const p = randomFloorSpot(g, true);
     if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, ed));
   }
   if (g.map.house !== undefined) {
     const rm = g.map.rooms[g.map.house];
-    const n = 5 + Math.floor(ed / 2);
+    const n = 5 + Math.floor(Math.min(ed, 16) / 2);
     for (let i = 0, tries = 0; i < n && tries < 100; tries++) {
       const x = r.int(rm.x, rm.x + rm.w - 1), y = r.int(rm.y, rm.y + rm.h - 1);
       if (occupied(g, x, y)) continue;
@@ -547,7 +554,7 @@ export function enterFloor(g, depth) {
     const p = randomFloorSpot(g, true);
     if (!p) continue;
     if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * ed });
-    else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + ed)))] });
+    else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + Math.min(ed, 16))))] });
   }
   if (side) { g.save.sideBest = g.save.sideBest || {}; g.save.sideBest[side.id] = Math.max(g.save.sideBest[side.id] || 0, depth); }
   else g.save.best = Math.max(g.save.best, depth);
@@ -1088,7 +1095,9 @@ export function descend(g) {
 }
 
 export function faintReset(g) {
-  if (sideRun(g)) { const id = sideRun(g).id; enterTown(g, null); return { lostItems: 0, lostGold: 0, side: id }; }
+  if (sideRun(g) && SIDE[sideRun(g).id].reset) { const id = sideRun(g).id; enterTown(g, null); return { lostItems: 0, lostGold: 0, side: id }; }
+  const deep = sideRun(g) ? g.depth : 0;
+  if (deep) { const lostItems = g.save.bag.length, lostGold = Math.floor(g.save.gold / 2); g.save.bag = []; g.save.gold -= lostGold; enterTown(g, null); return { lostItems, lostGold, side: 'deep', depth: deep }; }
   const lostItems = g.save.bag.length;
   const lostGold = Math.floor(g.save.gold / 2);
   g.save.bag = [];
@@ -1205,7 +1214,7 @@ function enemyTurn(g, e, ev) {
   if (e.boss && e.aware) {
     e.bossTurns++;
     if (e.bossTurns % 6 === 0 && g.enemies.length < 3) {
-      const ed = effDepth(g), pool = Object.keys(ENEMIES).filter((k) => ed >= ENEMIES[k].from && ed <= ENEMIES[k].to);
+      const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
       const spot = freeNeighbour(g, e.x, e.y);
       if (spot) {
         const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, ed - 1);
@@ -1327,7 +1336,7 @@ function endTurn(g, ev) {
   if (g.turn % 7 === 0 && g.save.lumi.sp < g.save.lumi.maxsp) g.save.lumi.sp++;
   // new arrivals now and then
   if (g.turn % 45 === 0 && g.enemies.length < 12) {
-    const ed = effDepth(g), pool = Object.keys(ENEMIES).filter((k) => ed >= ENEMIES[k].from && ed <= ENEMIES[k].to);
+    const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
     const p = randomFloorSpot(g, true);
     if (p) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, ed); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
   }

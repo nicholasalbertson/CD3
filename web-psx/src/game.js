@@ -698,6 +698,7 @@ function faint() {
       fadeTo(() => {
         const r = S.faintReset(g);
         persist();
+        if (r.side === 'deep') { pushDialog([{ who: 'Lumi', text: `We made it out. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold, but we got down to ${r.depth}F. Next time, deeper!` }]); return; }
         if (r.side) { pushDialog([{ who: 'Lumi', text: "We're out of the well. No harm done: your level, bag and gear are just like before. Any gold we found down there is still ours." }]); return; }
         pushDialog([{ who: 'Lumi', text: `We made it back. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold down there... next time we'll pack more Seed Buns.` }]);
       });
@@ -776,6 +777,7 @@ function trigger(type, to) {
     const rows = [{ label: 'Go down to 1F', fn: () => { popUi(); enterDungeon(1); } }];
     if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
+    if (g.save.cleared) rows.push({ label: `The Endless Deep${(g.save.sideBest || {}).deep ? ` (best ${g.save.sideBest.deep}F)` : ''}`, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'deep'); persist(); }, onFloorEnter); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
   } else if (type === 'well') openWell();
@@ -1580,6 +1582,11 @@ function onExitInterior() {
 function onFloorEnter() {
   const d = g.depth, t = g.save.tut;
   if (g.map.boss) return bossIntroCut();
+  if (S.sideRun(g) && S.sideRun(g).id === 'deep') {
+    if (d === 1) setTimeout(() => pushDialog([{ who: 'Lumi', text: "The Endless Deep. No bottom, as far as anyone knows. It gets meaner every floor. Let's see how far we get!" }]), 500);
+    else if (d % 10 === 0) setTimeout(() => pushDialog([{ who: 'Lumi', text: `${d} floors down! Nobody's been this deep before.` }]), 500);
+    return;
+  }
   if (S.sideRun(g)) {
     if (d === 1) setTimeout(() => pushDialog([{ who: 'Lumi', text: "The Sunken Well. Level 1 again and nothing in the bag... we'll have to live off what we find. Stay sharp!" }]), 500);
     else if (d === 6 || d === 11) setTimeout(() => pushDialog([{ who: 'Lumi', text: d === 6 ? 'The walls are turning to crystal down here. Foes are getting tougher.' : "It's getting hot. The bottom can't be far now." }]), 500);
@@ -1656,8 +1663,24 @@ function endingCut() {
       { who: 'Old Orrin', text: "Hoo! I haven't seen the valley this bright in years. Well done, young Ember. Well done, Lumi." },
       { who: 'Lumi', text: 'We make a pretty good team, huh? ...Hey, I bet the Hollow still has a few secrets left.' },
     ] },
+    // credits roll over a slow tour of the relit town
+    { cam: [6, 5, 20], look: [5, 1, 4], dur: 4 },
+    { card: { big: 'Ember & Lumi', small: 'starring' } },
+    { wait: 2.6 },
+    { cam: [20, 5, 14], look: [19.5, 1, 3], dur: 4 },
+    { card: { big: 'Bram · Old Orrin · Tilly', small: 'with' } },
+    { wait: 2.6 },
+    { card: { big: 'Marlo · Dibble · Wren', small: 'and' } },
+    { wait: 2.6 },
+    { cam: [12, 7, 22], look: [12.5, 0.5, 9.5], dur: 4 },
+    { card: { big: 'Full Stack Assets', small: 'made by' } },
+    { wait: 2.6 },
+    { card: { big: 'Local Forecast - Elevator', small: 'music by Kevin MacLeod (CC BY 4.0)' } },
+    { wait: 2.8 },
+    { cam: [19.5, 3.5, 24], look: [19.5, 7, 13.5], dur: 3 },
     { card: { big: 'Thanks for playing', small: 'Ashlantern' } },
-    { wait: 2.4 },
+    { wait: 2.6 },
+    { say: [{ who: 'Lumi', text: "Ember... Orrin says there's a way down past the great flame now. The Endless Deep. Want to see how far it goes?" }] },
     { camFollow: true, dur: 1.2 },
   ], () => openCredits());
 }
