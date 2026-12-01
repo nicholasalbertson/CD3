@@ -4,6 +4,7 @@ import * as S from './sim.js';
 import * as M from './models.js';
 import * as M2 from './models2.js';
 import * as M3 from './models3.js';
+import { createMusic } from './music.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -18,7 +19,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true, quality: 'auto', view: 'full' }, store.get('ashlantern_psx_settings', {}));
+const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true, quality: 'auto', view: 'full', soundtrack: 'score' }, store.get('ashlantern_psx_settings', {}));
 // Graphics tiers. Auto picks High on phones and Ultra on bigger screens.
 const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
 const tier = () => (settings.quality === 'auto' ? (isPhone ? 'high' : 'ultra') : settings.quality);
@@ -326,10 +327,30 @@ function setupMuzak() {
     } else el.volume = 0.5;
   } catch { el.volume = 0.5; }
 }
+// Which piece of the score fits where Ember is right now.
+function scoreTrack() {
+  if (!started) return 'title';
+  if (g.mode === 'dungeon') {
+    if (g.map.boss && g.enemies.some((e) => e.boss)) return 'boss';
+    return S.areaOf(g).theme;
+  }
+  if (g.map.interior) return 'home';
+  const c = S.calendar(g.save);
+  if (g.map.life && g.map.life.festival) return 'festival';
+  if (c.clock === 'evening') return 'night';
+  return ['spring', 'summer', 'autumn', 'winter'][c.season];
+}
 function playMusicFor() {
   if (!audio.unlocked) return;
   const under = g.mode === 'dungeon';
-  if (!settings.music) { if (audio.el) audio.el.pause(); if (audio.music) audio.music.pause(); return; }
+  if (!settings.music) { if (audio.el) audio.el.pause(); if (audio.music) audio.music.pause(); if (audio.score) audio.score.stop(); return; }
+  if (settings.soundtrack !== 'muzak' && audio.ctx) {
+    if (audio.el) audio.el.pause(); if (audio.music) audio.music.pause();
+    if (!audio.score) audio.score = createMusic(audio.ctx, audio.ctx.destination);
+    audio.score.play(scoreTrack());
+    return;
+  }
+  if (audio.score) audio.score.stop();
   if (!audio.muzakFailed) {
     setupMuzak();
     if (audio.filter) {
@@ -387,6 +408,7 @@ function buildLevel() {
   const h = views.get(0);
   camTarget.set(h.x, 0, h.z);
   updateCamera(1);
+  playMusicFor();
 }
 
 // ------------------------------------------------------------------ effects: dust, sparks, hit flash, shake, hit-stop
@@ -1534,7 +1556,7 @@ function openSettings() {
   pushMenu({
     title: 'Settings',
     rows: [
-      tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), { label: 'Graphics', right: () => QUALITY_NAMES[settings.quality] + (settings.quality === 'auto' ? ` (${QUALITY_NAMES[tier()]})` : ''), info: 'Low is fastest. Ultra adds soft contact shadows and full resolution.', fn: () => { const order = ['auto', 'low', 'high', 'ultra']; settings.quality = order[(order.indexOf(settings.quality) + 1) % order.length]; saveSettings(); applySettings(); } },
+      tog('music', 'Music'), { label: 'Soundtrack', right: () => (settings.soundtrack === 'muzak' ? 'Elevator' : 'Ashlantern'), info: 'Ashlantern is the game\'s own score. Elevator is the licensed track you picked first.', fn: () => { settings.soundtrack = settings.soundtrack === 'muzak' ? 'score' : 'muzak'; saveSettings(); applySettings(); } }, tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), { label: 'Graphics', right: () => QUALITY_NAMES[settings.quality] + (settings.quality === 'auto' ? ` (${QUALITY_NAMES[tier()]})` : ''), info: 'Low is fastest. Ultra adds soft contact shadows and full resolution.', fn: () => { const order = ['auto', 'low', 'high', 'ultra']; settings.quality = order[(order.indexOf(settings.quality) + 1) % order.length]; saveSettings(); applySettings(); } },
       { label: 'Screen', right: () => (settings.view === 'classic' ? 'Classic' : 'Full'), info: 'Full fills the screen with see-through buttons. Classic keeps the 4:3 window.', fn: () => { settings.view = settings.view === 'classic' ? 'full' : 'classic'; saveSettings(); applySettings(); buildLevel(); } },
       tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
       { label: 'Save backup', fn: () => openSaveMenu() },
@@ -2207,6 +2229,7 @@ function bossIntroCut() {
 }
 function bossDefeated(e) {
   if (g.map.stairs && !stairsView) placeStairs();
+  setTimeout(playMusicFor, 400);
   sfx('sting_victory', 0.8);
   const last = g.depth >= S.lastFloor(g), arc = S.sideRun(g) && S.sideRun(g).id === 'archive';
   pushDialog([{ who: 'Lumi', text: last && arc ? 'The Keeper is gone. The stairs lead back up into the light. Let\'s go home, Ember!' : last ? "It's down! The great flame is right below us. Take the stairs, Ember!" : `We beat the ${e.name}! Look, the way down just opened up.` }]);
