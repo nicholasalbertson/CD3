@@ -529,3 +529,116 @@ export function makeMarker() {
   g.userData = { arrow, ring };
   return g;
 }
+
+// ------------------------------------------------------------ trickster foes
+export function makeTrickster(kind) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  let baseY = 0.3, float = false;
+  if (kind === 'moth') {
+    const fuzz = mat(0x8a7a9a, { rough: 0.95 });
+    body.add(mesh(S(0.15), fuzz, 0, 0, 0, 1, 1, 1.3));
+    body.add(mesh(S(0.11), fuzz, 0, 0.06, 0.18));
+    for (const s of [-1, 1]) {
+      const e = eye(0.04); e.position.set(s * 0.055, 0.09, 0.27); body.add(e);
+      const ant = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 4), mat(0x3a3040), s * 0.05, 0.22, 0.2); ant.rotation.z = -s * 0.4; ant.rotation.x = 0.4; body.add(ant);
+      body.add(mesh(S(0.02, 8, 6), mat(0xe0c060, { emissive: 0xa08020, ei: 0.5 }), s * 0.09, 0.3, 0.25));
+      const wing = new THREE.Group(); wing.position.set(s * 0.1, 0.05, 0);
+      const wm = new THREE.MeshStandardMaterial({ color: 0xd8c8f0, roughness: 0.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+      const w = mesh(new THREE.CircleGeometry(0.22, 18), wm, s * 0.18, 0.05, 0); w.rotation.y = s * Math.PI / 2; w.scale.set(1, 0.75, 1); wing.add(w);
+      wing.add(mesh(S(0.05, 10, 8), mat(0x6a4a9a, { rough: 0.6 }), s * 0.2, 0.08, 0.01, 0.2, 1, 1));
+      body.add(wing);
+      body.userData['wing' + (s > 0 ? 'R' : 'L')] = wing;
+    }
+    // a little sack for loot
+    body.add(mesh(S(0.07, 12, 8), mat(0xb08a5a, { rough: 0.9 }), 0, -0.14, -0.05, 1, 1.1, 1));
+    baseY = 0.55; float = true;
+  } else if (kind === 'puff') {
+    const cap = mat(0xb04a6a, { rough: 0.7 });
+    body.add(mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.22, 16), mat(0xf0e0c8, { rough: 0.9 }), 0, -0.05, 0));
+    body.add(mesh(new THREE.SphereGeometry(0.26, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), cap, 0, 0.05, 0, 1, 0.75, 1));
+    for (let i = 0; i < 7; i++) body.add(mesh(S(0.035, 8, 6), mat(0xfff0e0), Math.cos(i * 0.9) * 0.16, 0.18 + (i % 2) * 0.03, Math.sin(i * 0.9) * 0.16, 1, 0.5, 1));
+    for (const s of [-1, 1]) { const e = eye(0.035); e.position.set(s * 0.06, 0.0, 0.12); body.add(e); }
+    body.add(mesh(new THREE.TorusGeometry(0.03, 0.01, 6, 12), mat(0x3a1a20), 0, -0.07, 0.13));
+    baseY = 0.17;
+  } else if (kind === 'wax') {
+    const wax = new THREE.MeshStandardMaterial({ color: 0xf0d890, roughness: 0.35, transparent: true, opacity: 0.92, emissive: new THREE.Color(0xc08a20), emissiveIntensity: 0.25 });
+    body.add(mesh(lumpy(0.26, 3, 0.06, 4.4), wax, 0, 0, 0, 1.1, 0.75, 1.1));
+    const wick = mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), mat(0x2a2020), 0, 0.22, 0); body.add(wick);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 8), new THREE.MeshBasicMaterial({ color: 0xffc050 }));
+    fl.position.y = 0.31; fl.userData.noShadow = true; body.add(fl);
+    for (const s of [-1, 1]) { const e = eye(0.04); e.position.set(s * 0.09, 0.04, 0.24); body.add(e); }
+    for (let i = 0; i < 4; i++) body.add(mesh(S(0.04, 8, 6), wax, Math.cos(i * 1.6) * 0.24, -0.12, Math.sin(i * 1.6) * 0.24, 1, 1.6, 1));
+    baseY = 0.2;
+  }
+  body.position.y = baseY;
+  root.add(blob(0.28));
+  root.userData = { kind, body, baseY, float };
+  return shadows(root);
+}
+
+// ------------------------------------------------------------ new items and gear
+export function makeItem2(key) {
+  const g = new THREE.Group();
+  const inner = new THREE.Group();
+  inner.position.y = 0.2;
+  g.add(inner);
+  const orb = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85, emissive: new THREE.Color(c), emissiveIntensity: 0.6 });
+  switch (key) {
+    case 'cureherb':
+      for (let i = 0; i < 5; i++) { const l = mesh(S(0.06, 10, 6), mat(0x6ac04a), Math.cos(i * 1.25) * 0.06, 0.02 + i * 0.01, Math.sin(i * 1.25) * 0.06, 0.6, 0.15, 1.6); l.rotation.y = i * 1.25; inner.add(l); }
+      inner.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 4), mat(0x3a7a2a), 0, -0.04, 0));
+      break;
+    case 'sleepseed': case 'blastseed': {
+      const c = key === 'sleepseed' ? 0x9a7ad8 : 0xe05a2a;
+      inner.add(mesh(S(0.08, 14, 10), mat(c, { rough: 0.5, emissive: c, ei: 0.3 }), 0, 0, 0, 0.8, 1.2, 0.8));
+      inner.add(mesh(new THREE.ConeGeometry(0.02, 0.06, 6), mat(0x4a7a2a), 0, 0.11, 0));
+      break;
+    }
+    case 'sleeporb': case 'sloworb':
+      inner.add(mesh(S(0.11, 20, 14), orb(key === 'sleeporb' ? 0xb08aff : 0x6ae0c0)));
+      inner.add(mesh(S(0.04, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0, 0));
+      break;
+    case 'revive': {
+      const m = new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: new THREE.Color(0xff8a20), emissiveIntensity: 1.2, roughness: 0.3 });
+      inner.add(mesh(new THREE.OctahedronGeometry(0.09, 1), m, 0, 0, 0, 0.8, 1.3, 0.8));
+      inner.add(mesh(new THREE.ConeGeometry(0.04, 0.12, 8), new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), 0, 0.14, 0));
+      break;
+    }
+    case 'ironclaw': case 'emberclaw': {
+      const m = key === 'ironclaw' ? mat(0xb8bcc8, { metal: 0.9, rough: 0.3 }) : new THREE.MeshStandardMaterial({ color: 0xe0703a, metalness: 0.6, roughness: 0.3, emissive: new THREE.Color(0xff4010), emissiveIntensity: 0.5 });
+      inner.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.08), mat(0x5a3a22), 0, -0.04, 0));
+      for (let i = -1; i <= 1; i++) { const c = mesh(new THREE.ConeGeometry(0.025, 0.18, 8), m, i * 0.05, 0.06, 0.02); c.rotation.x = 0.35; inner.add(c); }
+      break;
+    }
+    case 'leafcharm': case 'stonecharm': case 'thriftcharm': {
+      const c = { leafcharm: 0x5ac04a, stonecharm: 0x8a8e9a, thriftcharm: 0xe0b040 }[key];
+      inner.add(mesh(new THREE.TorusGeometry(0.08, 0.008, 6, 24), mat(0xc9a040, { metal: 0.8, rough: 0.3 }), 0, 0.08, 0));
+      inner.add(mesh(new THREE.OctahedronGeometry(0.06, 0), mat(c, { rough: 0.3, emissive: c, ei: 0.3, flat: true }), 0, -0.02, 0, 1, 1.3, 0.5));
+      break;
+    }
+    default: return null;
+  }
+  g.add(blob(0.16));
+  g.userData = { inner, kind: 'item' };
+  return shadows(g);
+}
+
+// ------------------------------------------------------------ traps
+export function makeTrap(type) {
+  const g = new THREE.Group();
+  const plate = mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.03, 20), mat(0x4a4440, { rough: 0.8, metal: 0.3 }), 0, 0.015, 0);
+  g.add(plate);
+  const col = { spike: 0xd0d0d8, doze: 0xb08aff, warp: 0x6ab0ff, grumble: 0xc08a40, tar: 0x2a2a2a }[type] || 0xffffff;
+  if (type === 'spike') {
+    for (let i = 0; i < 7; i++) { const a = i * 0.9; g.add(mesh(new THREE.ConeGeometry(0.03, 0.12, 6), mat(col, { metal: 0.9, rough: 0.3 }), Math.cos(a) * 0.18 * (i % 2 ? 1 : 0.5), 0.08, Math.sin(a) * 0.18 * (i % 2 ? 1 : 0.5))); }
+  } else {
+    const sym = mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color: col }), 0, 0.035, 0);
+    sym.rotation.x = Math.PI / 2; sym.userData.noShadow = true; g.add(sym);
+    const dot = mesh(new THREE.CircleGeometry(0.09, 16), new THREE.MeshBasicMaterial({ color: col }), 0, 0.036, 0);
+    dot.rotation.x = -Math.PI / 2; g.add(dot);
+  }
+  g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+  return g;
+}

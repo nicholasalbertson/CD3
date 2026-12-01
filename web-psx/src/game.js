@@ -180,6 +180,7 @@ function buildLevel() {
   scene.add(level);
   views.clear();
   itemViews.clear();
+  trapViews.clear();
   stairsView = null; lanternSpots = []; particles = null; sky = null; smokes = []; flickers = []; towerLamp = null; stairwellRing = null;
   if (g.map.interior) buildInterior(); else if (g.mode === 'town') buildTown(); else buildDungeon();
   if (g.map.npcs) for (const n of g.map.npcs) {
@@ -189,7 +190,7 @@ function buildLevel() {
   }
   addEntityView(g.hero, M.makeHero());
   addEntityView(g.lumi, M.makeLumi());
-  for (const e of g.enemies) addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind));
+  for (const e of g.enemies) addEntityView(e, foeModel(e));
   marker = M2.makeMarker(); marker.visible = false; level.add(marker);
   syncItems();
   const h = views.get(0);
@@ -415,17 +416,27 @@ function addEntityView(ent, obj) {
   views.set(ent.id, v);
   return v;
 }
+const foeModel = (e) => (e.boss ? M2.makeBoss(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
+const trapViews = new Map();
+function syncTraps() {
+  for (const t of g.map.traps || []) {
+    if (!t.seen || trapViews.has(t)) continue;
+    const o = M2.makeTrap(t.type); o.position.set(t.x, 0, t.y); level.add(o);
+    trapViews.set(t, o);
+  }
+}
 function syncItems() {
+  syncTraps();
   for (const [it, v] of itemViews) if (!g.items.includes(it)) { level.remove(v.obj); itemViews.delete(it); }
   for (const it of g.items) if (!itemViews.has(it)) {
-    const o = M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
+    const o = M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
     itemViews.set(it, { obj: o, phase: Math.random() * 6 });
   }
 }
 
 function syncViews(dur) {
   const live = new Set([0, -1, ...g.enemies.map((e) => e.id)]);
-  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
+  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, foeModel(e)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
   for (const [id, v] of views) {
     if (typeof id === 'string') continue;
     if (!live.has(id)) continue;
@@ -510,6 +521,9 @@ function animate(dt, now) {
       body.position.y = ud.baseY + bob + (moving ? Math.sin(v.t * Math.PI) * 0.08 : 0);
       body.scale.set(1 + Math.sin(tt * 4 + id) * 0.02, 1 - Math.sin(tt * 4 + id) * 0.02, 1);
       if (body.userData.orbit) body.userData.orbit.rotation.y += dt * 2.5;
+      if (body.userData.wingL) { const f = Math.sin(tt * 18) * 0.7; body.userData.wingL.rotation.z = f; body.userData.wingR.rotation.z = -f; }
+      if (v.ent && v.ent.st && v.ent.st.sleep) { body.scale.y *= 0.92; if (Math.floor(tt * 1.2) !== v.zz) { v.zz = Math.floor(tt * 1.2); if (S.inView(g, v.ent.x, v.ent.y)) popup(id, 'z', '#c8d4ff'); } }
+      if (v.ent && v.ent.dormant) body.scale.y *= 0.9;
       if (ud.float) body.rotation.y += dt * 0.8;
       if (v.roarT > 0) { v.roarT -= dt; const k = Math.sin(Math.min(1, 1 - v.roarT / 1.2) * Math.PI * 6) * 0.08 * Math.max(0, v.roarT / 1.2); body.scale.multiplyScalar(1 + Math.abs(k) * 2); }
     }
@@ -569,6 +583,7 @@ let timeline = [];
 let after = [];
 let popups = [];
 let bolts = [];
+let blasts = [];
 function popup(id, text, color) {
   const v = views.get(id);
   if (!v) return;
@@ -604,6 +619,18 @@ function play(ev, moveDur = 0.14) {
       case 'bolt': at(cursor, () => { const a = views.get(0), b = views.get(e.to); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.5, a.z), b: new THREE.Vector3(b.x, 0.4, b.z), t0: performance.now() }); }); cursor += 0.22; break;
       case 'skill': at(cursor, () => { const v = views.get(-1); if (v) v.skillT = 0.6; sfx('sfx_ui', 0.6); }); cursor += 0.3; break;
       case 'pickup': at(cursor, () => sfx('sfx_ui', 0.5)); break;
+      case 'status': at(Math.max(0, cursor - 0.05), () => popup(e.id, S.STATUS_NAMES[e.key] || e.key, { sleep: '#c8b0ff', burn: '#ff9a4a', slow: '#7ae0d0', confuse: '#ffe070', kindle: '#ffb040' }[e.key] || '#fff')); break;
+      case 'snore': at(cursor, () => popup(0, 'z z z', '#c8d4ff')); cursor += 0.25; break;
+      case 'trap': at(cursor, () => { syncTraps(); popup(0, 'Trap!', '#ff8a6a'); sfx('sfx_hurt', 0.5); }); cursor += 0.35; break;
+      case 'trapSeen': at(cursor, () => syncTraps()); break;
+      case 'steal': at(cursor, () => { popup(e.id, 'Snatched!', '#ffd07a'); sfx('sfx_ui', 0.5); }); cursor += 0.25; break;
+      case 'split': at(cursor, () => popup(e.from, 'Split!', '#ffe0a0')); break;
+      case 'spit': at(cursor, () => { const a = views.get(e.from), b = views.get(0); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.4, a.z), b: new THREE.Vector3(b.x, 0.5, b.z), t0: performance.now(), color: 'spore' }); }); cursor += 0.25; break;
+      case 'blast': at(cursor, () => { blasts.push({ x: e.x, z: e.y, t0: performance.now() }); sfx('sfx_hit', 0.9); }); cursor += 0.25; break;
+      case 'orb': at(cursor, () => { blasts.push({ x: g.hero.x, z: g.hero.y, t0: performance.now(), big: true, color: e.key }); sfx('sfx_ui', 0.7); }); cursor += 0.35; break;
+      case 'revive': at(cursor, () => { popup(0, 'Rekindled!', '#ffd060'); sfx('sting_victory', 0.6); }); cursor += 0.4; break;
+      case 'monsterHouse': at(cursor, () => { popup(0, 'Monster House!', '#ff6a5a'); sfx('sfx_hurt', 0.8); }); cursor += 0.5; after.push(e); break;
+      case 'equip': at(cursor, () => sfx('sfx_ui', 0.5)); break;
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
       case 'warp': break;
@@ -629,6 +656,7 @@ function runAfter() {
       case 'escape': return fadeTo(() => { S.enterTown(g, 'Back home, safe and sound.'); persist(); }, 'Home');
       case 'descend': return fadeTo(() => { S.enterFloor(g, g.depth + 1); persist(); }, onFloorEnter);
       case 'bossDown': return bossDefeated(e);
+      case 'monsterHouse': if (!g.save.tut.tips.house) { g.save.tut.tips.house = true; persist(); pushDialog([{ who: 'Lumi', text: "A Monster House! This room is packed with foes. Use an orb or my Flare, or back into the corridor so they come one at a time!" }]); }  continue;
       case 'cleared': return cleared();
       case 'onStairs': if (!dashing && !autoOn) stairsPrompt(); else { stopRun(); stairsPrompt(); } return;
       case 'talk': return talk(e.npc);
@@ -750,9 +778,17 @@ function openBag() {
   if (!bag.length) { pushDialog([{ who: '', text: 'Your bag is empty.' }]); return; }
   pushMenu({
     title: `Bag ${bag.length}/20`,
-    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
+    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, right: S.isGear(k) ? 'gear' : '', info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
     wide: true,
   });
+}
+function openGear() {
+  const s = g.save;
+  const row = (slot, label) => {
+    const k = s.gear[slot];
+    return { label: `${label}: ${k ? S.ITEMS[k].name + (s.gearLv[slot] ? ' +' + s.gearLv[slot] : '') : 'none'}`, info: k ? `${S.ITEMS[k].desc} Tap to take it off (Bram's upgrades on it reset).` : 'Equip one from your BAG.', fn: () => { if (k) { act(() => S.unequip(g, slot)); persist(); } } };
+  };
+  pushMenu({ title: () => `Gear  ATK ${g.hero.atk}  DEF ${g.hero.def}`, rows: () => [row('claw', 'Claw'), row('amulet', 'Charm')], wide: true });
 }
 function itemMenu(i) {
   const k = g.save.bag[i];
@@ -760,7 +796,7 @@ function itemMenu(i) {
   pushMenu({
     title: S.ITEMS[k].name,
     rows: [
-      { label: 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
+      { label: S.isGear(k) ? 'Equip' : 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
       { label: 'Drop', disabled: g.mode === 'town', fn: () => { closeAllUi(); act(() => S.dropItem(g, i)); } },
       { label: 'Back', fn: () => popUi() },
     ],
@@ -771,7 +807,10 @@ function openLumi() {
   pushMenu({
     title: `Lumi  SP ${g.save.lumi.sp}/${g.save.lumi.maxsp}`,
     rows: () => [
-      ...S.SKILLS.map((s) => ({ label: s.name, right: `${s.cost} SP`, info: s.desc, disabled: g.save.lumi.sp < s.cost || g.mode === 'town' || g.lumi.down, fn: () => { closeAllUi(); act(() => S.lumiSkill(g, s.id)); } })),
+      ...S.SKILLS.map((s) => {
+        const ready = S.skillReady(g.save, s);
+        return { label: ready ? s.name : `${s.name} (Lv ${s.lv})`, right: ready ? `${s.cost} SP` : 'locked', info: ready ? s.desc : `Lumi learns this when Ember reaches level ${s.lv}. ${s.desc}`, disabled: !ready || g.save.lumi.sp < s.cost || g.mode === 'town' || g.lumi.down, fn: () => { closeAllUi(); act(() => S.lumiSkill(g, s.id)); } };
+      }),
       { label: 'Talk', info: 'See what Lumi thinks.', fn: () => { popUi(); pushDialog([{ who: 'Lumi', text: lumiChat() }]); } },
     ],
   });
@@ -788,11 +827,17 @@ function lumiChat() {
 function openShop() {
   pushMenu({
     title: () => `Bram's Shop   ${g.save.gold}G`,
-    rows: () => S.SHOP_STOCK.map((k) => ({
-      label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
-      disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
-      fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
-    })),
+    rows: () => [
+      ...['claw', 'amulet'].filter((slot) => g.save.gear[slot]).map((slot) => {
+        const lv = g.save.gearLv[slot] || 0, cost = S.upgradeCost(lv), name = S.ITEMS[g.save.gear[slot]].name;
+        return { label: `${slot === 'claw' ? 'Sharpen' : 'Polish'} ${name}`, right: lv >= S.MAX_UPGRADE ? 'max' : `${cost}G`, info: `Bram adds +1 ${slot === 'claw' ? 'attack' : 'defense'} (now +${lv}, up to +${S.MAX_UPGRADE}).`, disabled: lv >= S.MAX_UPGRADE || g.save.gold < cost, fn: () => { if (S.upgradeGear(g, slot)) { g.log.push(`Bram worked on your ${name}. It's +${lv + 1} now.`); sfx('sting_victory', 0.4); persist(); } } };
+      }),
+      ...S.shopStock(g.save).map((k) => ({
+        label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
+        disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
+        fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
+      })),
+    ],
     wide: true,
   });
 }
@@ -812,6 +857,7 @@ function openMainMenu() {
     title: 'Menu',
     rows: [
       { label: 'Bag', fn: () => { popUi(); openBag(); } },
+      { label: 'Gear', fn: () => { popUi(); openGear(); } },
       { label: 'Lumi', fn: () => { popUi(); openLumi(); } },
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
@@ -827,7 +873,8 @@ function openStatus() {
     rows: [
       { label: `Ember  Lv ${s.level}`, right: `${s.xp}/${S.xpForLevel(s.level)} XP` },
       { label: 'HP', right: `${g.hero.hp}/${g.hero.maxhp}` },
-      { label: 'Attack / Defense', right: `${s.atk} / ${s.def}` },
+      { label: 'Attack / Defense', right: `${g.hero.atk} / ${g.hero.def}` },
+      { label: 'Gear', right: [s.gear.claw, s.gear.amulet].filter(Boolean).map((k) => S.ITEMS[k].name).join(', ') || 'none' },
       { label: 'Belly', right: `${g.hunger}%` },
       { label: 'Gold', right: `${s.gold}G` },
       { label: 'Lumi HP / SP', right: `${g.lumi.hp}/${g.lumi.maxhp}  ${s.lumi.sp}/${s.lumi.maxsp}` },
@@ -1115,6 +1162,16 @@ function drawHud(now, dt) {
   const low = h.hp <= h.maxhp / 4;
   outlined(`${Math.max(0, h.hp)}/${h.maxhp}`, x, gy, BIG, low ? '#ff6a5a' : grad);
   // hp bar
+  let sx0 = 154;
+  for (const k of Object.keys(h.st || {})) {
+    const label = S.STATUS_NAMES[k] || k;
+    ctx.font = '700 7px "Helvetica Neue", Arial, sans-serif';
+    const w = ctx.measureText(label).width + 6;
+    ctx.fillStyle = { sleep: '#6a4ab0', burn: '#c0501a', slow: '#2a8a7a', confuse: '#a08a1a', kindle: '#c07a10' }[k] || '#555';
+    ctx.beginPath(); ctx.roundRect(sx0, 21, w, 9, 3); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, sx0 + 3, 28);
+    sx0 += w + 3;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(30, 24, 120, 3);
   ctx.fillStyle = low ? '#ff5a4a' : '#7aff8a'; ctx.fillRect(30, 24, 120 * Math.max(0, h.hp) / h.maxhp, 3);
   if (g.mode === 'dungeon') {
@@ -1145,10 +1202,23 @@ function drawHud(now, dt) {
     const p = b.a.clone().lerp(b.b, k).project(camera);
     const sx = (p.x + 1) / 2 * 320, sy = (1 - p.y) / 2 * H;
     const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, 9);
-    gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.4, 'rgba(255,200,60,0.8)'); gr.addColorStop(1, 'rgba(255,120,0,0)');
+    if (b.color === 'spore') { gr.addColorStop(0, 'rgba(255,230,255,1)'); gr.addColorStop(0.4, 'rgba(210,120,200,0.8)'); gr.addColorStop(1, 'rgba(160,60,140,0)'); }
+    else { gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.4, 'rgba(255,200,60,0.8)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); }
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.fill();
   }
   bolts = bolts.filter((b) => now - b.t0 < 220);
+  for (const b of blasts) {
+    const k = (now - b.t0) / 450;
+    if (k > 1) continue;
+    const p = new THREE.Vector3(b.x, 0.4, b.z).project(camera);
+    const sx = (p.x + 1) / 2 * 320, sy = (1 - p.y) / 2 * H;
+    const r = (b.big ? 60 : 18) * (0.3 + k);
+    const c = b.color === 'sleep' ? '176,138,255' : b.color === 'slow' ? '106,224,192' : '255,160,60';
+    const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    gr.addColorStop(0, `rgba(255,255,230,${0.9 * (1 - k)})`); gr.addColorStop(0.5, `rgba(${c},${0.6 * (1 - k)})`); gr.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+  }
+  blasts = blasts.filter((b) => now - b.t0 < 450);
   // message bar
   if (g.log.length > logShown) { msg = { lines: g.log.slice(Math.max(logShown, g.log.length - 2)), t0: now }; logShown = g.log.length; if (g.log.length > 200) { g.log.splice(0, 100); logShown = g.log.length; } }
   if (msg && now - msg.t0 < 3800 && !ui.length) {
@@ -1520,6 +1590,10 @@ function tutorialTick() {
   if (g.hunger <= 60 && tip('belly', "See the % at the top right? That's your belly. It drops as you walk. Eat a Seed Bun from your BAG before it hits zero.", ['bBag'])) return;
   if (g.hero.hp < g.hero.maxhp * 0.5 && tip('hurt', "You're hurt! Tap LUMI and pick Glow, or drink an Ember Tonic from your BAG. WAIT heals you slowly too.", ['bLumi', 'bBag'])) return;
   if (S.roomOf(g.map, g.hero.x, g.hero.y) < 0 && tip('corridor', 'Long corridor! Turn on DASH to run, or AUTO to explore until something shows up.', ['bDash', 'bAuto'])) return;
+  if ((g.map.traps || []).some((t) => t.seen) && tip('trap', 'A trap! Traps hide in rooms until someone steps on them. Once you spot one, walk around it. My Beacon shows them all.', ['bLumi'])) return;
+  if (Object.keys(g.hero.st || {}).some((k) => k !== 'kindle') && tip('status', "You've got a status effect, see the tag next to your HP. A Clear Herb from Bram fixes all of them.", ['bBag'])) return;
+  if (vis.some((e) => e.kind === 'moth') && tip('moth', "Careful, a Pilfer Moth! It steals items and flies off. Beat it and it drops what it took.", ['bAtk'])) return;
+  if (g.save.bag.some((k) => S.isGear(k)) && tip('gear', 'You found some gear! Open your BAG and pick Equip. Bram can sharpen claws and polish charms in town.', ['bBag'])) return;
   if (g.depth >= 2 && tip('face', 'Pro tip: tap FACE, then tilt the stick to turn without stepping. 8WAY locks the stick to diagonals.', ['bFace', 'b8'])) return;
   if (g.depth >= 3 && tip('beacon', "Lost? Tap LUMI and use Beacon. I'll light up the whole floor on the map.", ['bLumi'])) return;
 }
