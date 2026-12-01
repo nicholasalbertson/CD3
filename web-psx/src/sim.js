@@ -33,9 +33,50 @@ export const ITEMS = {
   feather: { name: 'Warp Feather', desc: 'Blinks you to a random spot.', kind: 'warp', price: 30 },
   charm: { name: 'Hearth Charm', desc: 'Leaves the dungeon. You keep your bag.', kind: 'escape', price: 80 },
   oil: { name: 'Lamp Oil', desc: "Refills Lumi's SP by 30.", kind: 'sp', price: 35 },
+  cureherb: { name: 'Clear Herb', desc: 'Cures sleep, burn, slow and confusion, and restores 10 HP.', kind: 'heal', price: 25 },
+  sleepseed: { name: 'Doze Seed', desc: 'Throw it: the nearest foe in sight falls asleep.', kind: 'throw', price: 30 },
+  blastseed: { name: 'Blast Seed', desc: 'Throw it at the foe in front of you for 35 damage.', kind: 'throw', price: 45 },
+  sleeporb: { name: 'Lull Orb', desc: 'Every foe in the room falls asleep.', kind: 'orb', price: 80 },
+  sloworb: { name: 'Drag Orb', desc: 'Every foe in the room slows down.', kind: 'orb', price: 60 },
+  revive: { name: 'Rekindle Ember', desc: 'If you faint, you get right back up with full HP. Used up when it saves you.', kind: 'passive', price: 250 },
+  ironclaw: { name: 'Iron Claw', desc: 'Equip: +3 attack. Bram can sharpen it.', kind: 'claw', atk: 3, price: 150 },
+  emberclaw: { name: 'Ember Claw', desc: 'Equip: +6 attack, and hits can set foes burning.', kind: 'claw', atk: 6, burn: 0.25, price: 420 },
+  leafcharm: { name: 'Leaf Charm', desc: 'Equip: +3 defense. Bram can polish it.', kind: 'amulet', def: 3, price: 150 },
+  stonecharm: { name: 'Stone Charm', desc: 'Equip: +6 defense.', kind: 'amulet', def: 6, price: 420 },
+  thriftcharm: { name: 'Thrift Charm', desc: 'Equip: +1 defense, and your belly drains half as fast.', kind: 'amulet', def: 1, thrift: true, price: 300 },
+  pebble: { name: 'Gravel Stone', desc: 'Throw it straight ahead: hits the first foe in line for 10.', kind: 'shot', dmg: 10, price: 8 },
+  ironspike: { name: 'Iron Spike', desc: 'Throw it straight ahead: hits the first foe in line for 22.', kind: 'shot', dmg: 22, price: 24 },
 };
+// Wands: each charge is its own key (gustwand3 -> gustwand2 ...), so the bag stays a plain list.
+export const WANDS = {
+  gustwand: { name: 'Gust Wand', max: 5, price: 150, desc: 'Zaps the first foe in front of you: it flies back up to 5 tiles, and takes 8 if it slams into a wall.' },
+  dozewand: { name: 'Doze Wand', max: 4, price: 180, desc: 'Zaps the first foe in front of you to sleep.' },
+  mirewand: { name: 'Mire Wand', max: 5, price: 120, desc: 'Zaps the first foe in front of you and slows it down.' },
+};
+for (const [id, w] of Object.entries(WANDS)) {
+  for (let n = 1; n <= w.max; n++) ITEMS[id + n] = { name: `${w.name} (${n})`, desc: `${w.desc} ${n} charge${n === 1 ? '' : 's'} left.`, kind: 'wand', wand: id, charges: n, price: Math.round(w.price * n / w.max) };
+}
+export const wandOf = (key) => (ITEMS[key] && ITEMS[key].kind === 'wand' ? ITEMS[key].wand : null);
 
 export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
+export function shopStock(save) {
+  const list = ['bun', 'loaf', 'tonic', 'cureherb', 'spark', 'sleepseed', 'oil', 'charm', 'ironclaw', 'leafcharm'];
+  if (save.best >= 4) list.push('blastseed', 'sloworb', 'sleeporb', 'emberclaw', 'stonecharm');
+  if (save.best >= 7) list.push('thriftcharm', 'revive');
+  return list;
+}
+// Dibble's cart (arrives after the first boss): throwing stones and wands.
+export function dibbleStock(save) {
+  const list = ['pebble', 'ironspike', 'spark', 'mirewand5', 'gustwand5'];
+  if ((save.chapter || 0) >= 2) list.push('dozewand4', 'blastseed');
+  return list;
+}
+export const isGear = (k) => ITEMS[k] && (ITEMS[k].kind === 'claw' || ITEMS[k].kind === 'amulet');
+export const upgradeCost = (lv) => 100 * (lv + 1);
+export const MAX_UPGRADE = 5;
+export function gearAtk(save) { const c = save.gear?.claw; return c ? ITEMS[c].atk + (save.gearLv?.claw || 0) : 0; }
+export function gearDef(save) { const a = save.gear?.amulet; return a ? ITEMS[a].def + (save.gearLv?.amulet || 0) : 0; }
+export const STATUS_NAMES = { sleep: 'Asleep', burn: 'Burning', slow: 'Slowed', confuse: 'Dizzy', kindle: 'Kindled' };
 
 export const ENEMIES = {
   cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 6, from: 1, to: 5 },
@@ -43,8 +84,13 @@ export const ENEMIES = {
   mite: { name: 'Kiln Mite', hp: 11, atk: 6, def: 1, xp: 9, from: 2, to: 7 },
   glint: { name: 'Glint', hp: 15, atk: 7, def: 2, xp: 12, from: 4, to: 10 },
   shardling: { name: 'Shardling', hp: 22, atk: 8, def: 3, xp: 15, from: 5, to: 10 },
-  ashhorn: { name: 'Ashhorn', hp: 32, atk: 10, def: 4, xp: 22, from: 7, to: 10 },
+  ashhorn: { name: 'Ashhorn', hp: 32, atk: 10, def: 4, xp: 22, from: 7, to: 10, inflict: ['burn', 0.2, 4] },
+  moth: { name: 'Pilfer Moth', hp: 12, atk: 3, def: 1, xp: 10, from: 2, to: 10, trick: 'thief' },
+  puff: { name: 'Spore Puff', hp: 14, atk: 5, def: 1, xp: 11, from: 3, to: 10, trick: 'ranged' },
+  wax: { name: 'Wax Slime', hp: 18, atk: 6, def: 2, xp: 12, from: 4, to: 10, trick: 'split' },
 };
+ENEMIES.bramble.inflict = ['sleep', 0.15, 3];
+ENEMIES.glint.inflict = ['slow', 0.2, 5];
 
 export const BOSSES = {
   3: { kind: 'warden', name: 'Hollow Warden', hp: 60, atk: 8, def: 3, xp: 60 },
@@ -60,15 +106,99 @@ export const DUNGEON = [
 // Nic's call (Dec 1): the first dungeon is 10 floors; each later dungeon adds 5 more.
 export const LAST_FLOOR = 10;
 
+// Side dungeons: optional, with their own rules. Ember goes in at level 1 with an empty bag and no gear,
+// and comes back out with everything as it was. Gold found inside is kept. Nic's rule: each later dungeon adds 5 floors.
+export const SIDE = {
+  well: { id: 'well', name: 'Sunken Well', floors: 15, unlock: 4, reward: 1000, reset: true, rules: 'Start at level 1 with an empty bag and no gear. Gold you find is yours to keep.' },
+  // Post-game: no bottom. Normal rules (your own level, bag and gear; fainting costs the bag and half your gold).
+  deep: { id: 'deep', name: 'Endless Deep', floors: Infinity, reward: 0, reset: false, rules: 'Bring your own level, bag and gear. It never ends, and it gets tougher every floor.' },
+};
+export const poolDepth = (ed) => Math.min(10, ed);
+const SIDE_THEMES = ['stone', 'crystal', 'ember'];
+export const sideRun = (g) => g.save.sideRun || null;
+export function effDepth(g, depth = g.depth) {
+  const run = sideRun(g);
+  if (!run) return depth;
+  if (run.id === 'deep') return 9 + Math.floor(depth / 3);
+  return Math.max(1, Math.ceil(depth * 10 / SIDE[run.id].floors));
+}
+export function areaOf(g) {
+  const run = sideRun(g);
+  if (!run) return areaFor(g.depth);
+  const sd = SIDE[run.id];
+  const band = Math.floor((g.depth - 1) / 5);
+  return { name: sd.name, theme: SIDE_THEMES[run.id === 'deep' ? band % 3 : Math.min(2, band)], floors: [1, sd.floors] };
+}
+export const lastFloor = (g) => (sideRun(g) ? SIDE[sideRun(g).id].floors : LAST_FLOOR);
+const STASH_KEYS = ['level', 'xp', 'maxhp', 'atk', 'def', 'bag', 'gear', 'gearLv', 'lumi'];
+export function enterSide(g, id) {
+  const s = g.save, fresh = newSave();
+  if (s.sideRun) restoreSide(g);
+  if (!SIDE[id].reset) { s.sideRun = { id }; enterFloor(g, 1); g.log.push(`Into the ${SIDE[id].name}.`); return; }
+  const stash = JSON.parse(JSON.stringify(Object.fromEntries(STASH_KEYS.map((k) => [k, s[k]]))));
+  for (const k of STASH_KEYS) s[k] = JSON.parse(JSON.stringify(fresh[k]));
+  s.bag = [];
+  s.sideRun = { id, stash };
+  enterFloor(g, 1);
+  g.log.push(`Into the ${SIDE[id].name}. Level 1, empty bag.`);
+}
+// Put Ember's real level, bag and gear back. Safe to call when no side run is going.
+export function restoreSide(g) {
+  const s = g.save, run = s.sideRun;
+  if (!run) return null;
+  if (run.stash) for (const k of STASH_KEYS) s[k] = run.stash[k];
+  delete s.sideRun;
+  return run.id;
+}
+export function clearSide(g) {
+  const run = sideRun(g);
+  if (!run) return 0;
+  const sd = SIDE[run.id];
+  g.save.sideClear = g.save.sideClear || {};
+  g.save.sideClear[run.id] = (g.save.sideClear[run.id] || 0) + 1;
+  g.save.gold += sd.reward;
+  enterTown(g, `You made it through the ${sd.name}! ${sd.reward} gold reward.`);
+  return sd.reward;
+}
+
+// Villager requests: posted on the town board after the first boss. Fetch requests take the item from the bag.
+export const REQUESTS = [
+  { id: 'herb', from: 'Tilly', text: 'Bring me a Clear Herb. My cousin caught a chill down by the well.', fetch: 'cureherb', reward: { gold: 120, item: 'loaf' } },
+  { id: 'deep5', from: 'Marlo', text: 'Reach 5F in the tower so I know the Crystal Depths are safe.', need: (s) => s.best >= 5, reward: { item: 'ironclaw' } },
+  { id: 'cinder', from: 'Bram', text: 'Knock out 12 Cinderlings. They keep singeing my deliveries.', need: (s) => (s.kills?.cinderling || 0) >= 12, reward: { gold: 250 } },
+  { id: 'moths', from: 'Dibble', text: 'Beat 4 Pilfer Moths. They stole my good polishing cloth!', need: (s) => (s.kills?.moth || 0) >= 4, reward: { item: 'gustwand5' } },
+  { id: 'well5', from: 'Old Orrin', text: 'Reach 5F of the Sunken Well and tell me what you see.', need: (s) => (s.sideBest?.well || 0) >= 5, reward: { item: 'revive' } },
+  { id: 'spark', from: 'Wren', text: 'Bring me 2 Spark Stones for my lighthouse model.', fetch: 'spark', count: 2, reward: { gold: 90, item: 'dozewand4' } },
+  { id: 'warden', from: 'Old Orrin', text: 'The Ember Ashhorn still rules the bottom. Relight the great flame.', need: (s) => (s.chapter || 0) >= 3, reward: { gold: 1000 } },
+];
+export function requestState(save, r) {
+  if ((save.reqDone || []).includes(r.id)) return 'done';
+  if (r.fetch) return save.bag.filter((k) => k === r.fetch).length >= (r.count || 1) ? 'ready' : 'open';
+  return r.need(save) ? 'ready' : 'open';
+}
+export function claimRequest(g, id) {
+  const s = g.save, r = REQUESTS.find((x) => x.id === id);
+  if (!r || requestState(s, r) !== 'ready') return null;
+  if (r.fetch) for (let i = 0; i < (r.count || 1); i++) s.bag.splice(s.bag.indexOf(r.fetch), 1);
+  if (r.reward.item && s.bag.length >= 20) { g.log.push('Your bag is full. Make room first.'); return null; }
+  s.reqDone = (s.reqDone || []).concat(r.id);
+  if (r.reward.gold) s.gold += r.reward.gold;
+  if (r.reward.item) s.bag.push(r.reward.item);
+  return r;
+}
+
 export function areaFor(depth) {
   return DUNGEON.find((d) => depth >= d.floors[0] && depth <= d.floors[1]) || DUNGEON[DUNGEON.length - 1];
 }
 
 export const SKILLS = [
-  { id: 'glow', name: 'Glow', cost: 10, desc: 'Lumi heals you for 25 HP.' },
-  { id: 'flare', name: 'Flare', cost: 15, desc: 'Burns every foe next to you or Lumi for 16.' },
-  { id: 'beacon', name: 'Beacon', cost: 20, desc: 'Lights up the whole floor map.' },
+  { id: 'glow', name: 'Glow', cost: 10, lv: 1, desc: 'Lumi heals you for 25 HP.' },
+  { id: 'flare', name: 'Flare', cost: 15, lv: 3, desc: 'Burns every foe next to you or Lumi for 16.' },
+  { id: 'beacon', name: 'Beacon', cost: 20, lv: 5, desc: 'Lights up the whole floor map, traps included.' },
+  { id: 'lullaby', name: 'Lullaby', cost: 18, lv: 7, desc: 'Every foe in sight falls asleep.' },
+  { id: 'kindle', name: 'Kindle', cost: 15, lv: 9, desc: "Ember's attacks hit 50% harder for 12 turns." },
 ];
+export const skillReady = (save, s) => save.level >= s.lv;
 
 // ---------------------------------------------------------------- maps
 
@@ -153,7 +283,20 @@ export function genFloor(depth, seed) {
   const [sx, sy] = floorIn(startRoom);
   let [tx, ty] = floorIn(stairRoom);
   if (tx === sx && ty === sy) tx = stairRoom.x;
-  const map = { w, h, tiles, roomAt, rooms, stairs: { x: tx, y: ty }, start: { x: sx, y: sy }, depth };
+  const map = { w, h, tiles, roomAt, rooms, stairs: { x: tx, y: ty }, start: { x: sx, y: sy }, depth, traps: [] };
+  const trapTypes = ['spike', 'spike', 'doze', 'warp', 'grumble', 'tar'];
+  const nTraps = 2 + Math.floor(depth / 2);
+  for (let i = 0, tries = 0; i < nTraps && tries < 200; tries++) {
+    const rm = r.pick(rooms);
+    const [x, y] = floorIn(rm);
+    if ((x === sx && y === sy) || (x === tx && y === ty) || map.traps.some((t) => t.x === x && t.y === y)) continue;
+    map.traps.push({ x, y, type: trapTypes[Math.min(trapTypes.length - 1, Math.floor(r() * (3 + depth)))], seen: false });
+    i++;
+  }
+  if (depth >= 2 && r() < 0.22) {
+    const cands = rooms.filter((rm) => rm !== startRoom && rm !== stairRoom && rm.w * rm.h >= 20);
+    if (cands.length) map.house = r.pick(cands).id;
+  }
   return map;
 }
 
@@ -175,7 +318,7 @@ export function genBossFloor(depth) {
   return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss: BOSSES[depth] };
 }
 
-export function genTown() {
+export function genTown(chapter = 0) {
   const w = 26, h = 20;
   const tiles = new Uint8Array(w * h).fill(FLOOR);
   const roomAt = new Int16Array(w * h).fill(0);
@@ -202,16 +345,26 @@ export function genTown() {
     { type: 'bench', x: 14, y: 10, w: 1, h: 1 },
     { type: 'sign', x: 18, y: 9, w: 1, h: 1, text: 'Lantern Tower' },
   ];
+  // Story chapters: each boss beaten brings something new to Ashvale.
+  if (chapter >= 1) props.push({ type: 'stall', x: 12, y: 4, w: 2, h: 1 }, { type: 'board', x: 3, y: 9, w: 1, h: 1 });
+  const decor = [];
+  if (chapter >= 1) decor.push({ type: 'bunting', x0: 9, y0: 6, x1: 16, y1: 6, colors: [0xe05a3a, 0xf0c040, 0x4a8ad8] });
+  if (chapter >= 2) decor.push({ type: 'bunting', x0: 7, y0: 10, x1: 14, y1: 12, colors: [0x8ad8ff, 0xc0a0ff, 0xffffff] }, { type: 'crystals', x: 25.7, y: 3 }, { type: 'crystals', x: -0.7, y: 16 });
+  if (chapter >= 3) decor.push({ type: 'bunting', x0: 16, y0: 6, x1: 23, y1: 17, colors: [0xff8a3a, 0xffd060, 0xff5a3a] });
   for (const p of props) block(p.x, p.y, p.w, p.h);
   const npcs = [
     { id: 'tilly', kind: 'frog', name: 'Tilly', x: 11, y: 10 },
     { id: 'marlo', kind: 'rabbit', name: 'Marlo', x: 22, y: 8 },
   ];
+  if (chapter >= 1) npcs.push({ id: 'dibble', kind: 'mole', name: 'Dibble', x: 12, y: 5 });
+  if (chapter >= 2) npcs.push({ id: 'wren', kind: 'duck', name: 'Wren', x: 4, y: 9 });
   const door = (id, x, y) => ({ type: 'door', to: id, x, y });
   const triggers = [
     door('shop', 5, 5), door('store', 19, 5), door('elder', 4, 15), door('home', 11, 16), door('home', 12, 16),
     door('tower', 19, 16), door('tower', 20, 16),
+    { type: 'well', x: 12, y: 9 }, { type: 'well', x: 13, y: 9 }, { type: 'well', x: 12, y: 10 }, { type: 'well', x: 13, y: 10 },
   ];
+  if (chapter >= 1) triggers.push({ type: 'talk', npc: 'dibble', x: 12, y: 4 }, { type: 'talk', npc: 'dibble', x: 13, y: 4 }, { type: 'talk', npc: 'board', x: 3, y: 9 });
   const paths = [];
   for (let i = 2; i < w - 2; i++) paths.push([i, 7], [i, 8]);
   for (let j = 6; j < 8; j++) paths.push([5, j], [19, j]);
@@ -222,7 +375,7 @@ export function genTown() {
   for (let j = 16; j < 18; j++) paths.push([4, j]);
   return {
     w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }],
-    props, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true,
+    props, decor, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true, chapter,
   };
 }
 
@@ -293,6 +446,7 @@ export function newSave() {
     gold: 100, bag: ['bun', 'tonic'], storage: [],
     lumi: { maxhp: 24, atk: 4, def: 2, sp: 30, maxsp: 55 },
     best: 0, seen: { intro: false },
+    gear: { claw: null, amulet: null }, gearLv: { claw: 0, amulet: 0 },
   };
 }
 
@@ -306,16 +460,18 @@ function makeEnemy(kind, x, y, depth) {
   return {
     id: nextId++, kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
     atk: Math.round(d.atk * scale), def: d.def + Math.floor((depth - d.from) / 3),
-    xp: Math.round(d.xp * scale), face: [0, 1], asleep: false,
+    xp: Math.round(d.xp * scale), face: [0, 1], st: {},
   };
 }
 
 export function createGame(save, seed = Date.now()) {
   const g = {
     save, seed, rng: makeRng(seed), mode: 'town', depth: 0, turn: 0,
-    map: genTown(), log: [], enemies: [], items: [], seen: null,
+    map: genTown(save.chapter || 0), log: [], enemies: [], items: [], seen: null,
     hero: null, lumi: null, hunger: 100, runId: 0,
   };
+  if (save.sideRun) restoreSide(g);
+  save.chapter = Math.max(save.chapter || 0, save.cleared ? 3 : save.best >= 7 ? 2 : save.best >= 4 ? 1 : 0);
   enterTown(g, null);
   return g;
 }
@@ -323,16 +479,17 @@ export function createGame(save, seed = Date.now()) {
 function placeHeroAndLumi(g, x, y) {
   const s = g.save;
   const keepHp = g.hero && g.mode === 'dungeon' && g.depth > 1 ? g.hero.hp : s.maxhp;
-  g.hero = { id: 0, kind: 'hero', team: 'ally', name: 'Ember', x, y, hp: Math.min(keepHp, s.maxhp), maxhp: s.maxhp, atk: s.atk, def: s.def, face: [0, 1] };
+  g.hero = { id: 0, kind: 'hero', team: 'ally', name: 'Ember', x, y, hp: Math.min(keepHp, s.maxhp), maxhp: s.maxhp, atk: s.atk + gearAtk(s), def: s.def + gearDef(s), face: [0, 1], st: {} };
   const lhp = g.lumi && g.mode === 'dungeon' && g.depth > 1 ? Math.max(1, g.lumi.hp) : s.lumi.maxhp;
   const spot = freeNeighbour(g, x, y) || { x, y };
-  g.lumi = { id: -1, kind: 'lumi', team: 'ally', name: 'Lumi', x: spot.x, y: spot.y, hp: lhp, maxhp: s.lumi.maxhp, atk: s.lumi.atk, def: s.lumi.def, face: [0, 1], down: false };
+  g.lumi = { id: -1, kind: 'lumi', team: 'ally', name: 'Lumi', x: spot.x, y: spot.y, hp: lhp, maxhp: s.lumi.maxhp, atk: s.lumi.atk, def: s.lumi.def, face: [0, 1], down: false, st: {} };
 }
 
 export function enterTown(g, reason) {
+  restoreSide(g);
   g.mode = 'town';
   g.depth = 0;
-  g.map = genTown();
+  g.map = genTown(g.save.chapter || 0);
   g.enemies = [];
   g.items = [];
   g.hunger = 100;
@@ -348,7 +505,8 @@ export function enterFloor(g, depth) {
   const first = g.mode === 'town';
   g.mode = 'dungeon';
   g.depth = depth;
-  g.map = BOSSES[depth] ? genBossFloor(depth) : genFloor(depth, (g.seed + depth * 7919 + g.runId * 104729) >>> 0);
+  const side = sideRun(g), ed = effDepth(g, depth);
+  g.map = !side && BOSSES[depth] ? genBossFloor(depth) : genFloor(Math.min(ed, 20), (g.seed + depth * 7919 + g.runId * 104729 + (side ? 55331 : 0)) >>> 0);
   if (first) g.hunger = 100;
   const prevHp = first ? g.save.maxhp : g.hero.hp;
   const prevLumiHp = first ? g.save.lumi.maxhp : Math.max(1, g.lumi.hp);
@@ -364,25 +522,42 @@ export function enterFloor(g, depth) {
     const b = g.map.boss;
     g.enemies.push({ id: nextId++, kind: b.kind, team: 'foe', name: b.name, x: 15, y: 7, hp: b.hp, maxhp: b.hp, atk: b.atk, def: b.def, xp: b.xp, face: [0, 1], boss: true, aware: false, bossTurns: 0 });
     g.items.push({ x: 13, y: 20, item: 'tonic' }, { x: 17, y: 20, item: 'bun' });
-    g.save.best = Math.max(g.save.best, depth);
+    if (!side) g.save.best = Math.max(g.save.best, depth);
     updateSeen(g);
     return;
   }
-  const pool = Object.keys(ENEMIES).filter((k) => depth >= ENEMIES[k].from && depth <= ENEMIES[k].to);
-  const nEnemies = 4 + Math.floor(depth / 2) + r.int(0, 2);
+  const pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+  const nEnemies = 4 + Math.floor(Math.min(ed, 16) / 2) + r.int(0, 2);
   for (let i = 0; i < nEnemies; i++) {
     const p = randomFloorSpot(g, true);
-    if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, depth));
+    if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, ed));
+  }
+  if (g.map.house !== undefined) {
+    const rm = g.map.rooms[g.map.house];
+    const n = 5 + Math.floor(Math.min(ed, 16) / 2);
+    for (let i = 0, tries = 0; i < n && tries < 100; tries++) {
+      const x = r.int(rm.x, rm.x + rm.w - 1), y = r.int(rm.y, rm.y + rm.h - 1);
+      if (occupied(g, x, y)) continue;
+      const e = makeEnemy(r.pick(pool), x, y, ed);
+      e.dormant = true;
+      g.enemies.push(e);
+      i++;
+    }
+    for (let i = 0; i < 3; i++) {
+      const x = r.int(rm.x, rm.x + rm.w - 1), y = r.int(rm.y, rm.y + rm.h - 1);
+      if (!g.items.some((it) => it.x === x && it.y === y)) g.items.push({ x, y, item: r.pick(['elixir', 'sleeporb', 'blastseed', 'revive', 'gold']), amount: 30 * ed });
+    }
   }
   const nItems = 4 + r.int(0, 3);
-  const loot = ['bun', 'bun', 'tonic', 'spark', 'feather', 'oil', 'loaf', 'tonic', 'charm', 'elixir'];
+  const loot = ['bun', 'pebble', 'bun', 'tonic', 'pebble', 'spark', 'cureherb', 'feather', 'sleepseed', 'ironspike', 'oil', 'loaf', 'tonic', 'mirewand3', 'blastseed', 'sloworb', 'gustwand3', 'charm', 'ironclaw', 'leafcharm', 'dozewand2', 'sleeporb', 'elixir', 'revive'];
   for (let i = 0; i < nItems; i++) {
     const p = randomFloorSpot(g, true);
     if (!p) continue;
-    if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * depth });
-    else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (6 + depth / 2)))] });
+    if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * ed });
+    else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + Math.min(ed, 16))))] });
   }
-  g.save.best = Math.max(g.save.best, depth);
+  if (side) { g.save.sideBest = g.save.sideBest || {}; g.save.sideBest[side.id] = Math.max(g.save.sideBest[side.id] || 0, depth); }
+  else g.save.best = Math.max(g.save.best, depth);
   updateSeen(g);
 }
 
@@ -464,6 +639,19 @@ function hit(g, atk, def, ev, a, b, mult = 1) {
   return dmg;
 }
 
+export function applyStatus(g, ent, key, turns, ev) {
+  if (!ent || ent.down || ent.boss && key === 'sleep') return;
+  ent.st = ent.st || {};
+  const fresh = !ent.st[key];
+  ent.st[key] = Math.max(ent.st[key] || 0, turns);
+  ev.push({ t: 'status', id: ent.id, key });
+  if (fresh) {
+    const who = ent.name;
+    const msg = { sleep: `${who} fell asleep!`, burn: `${who} caught fire!`, slow: `${who} slowed down!`, confuse: `${who} is dizzy!`, kindle: `${who} is fired up!` }[key];
+    if (msg) g.log.push(msg);
+  }
+}
+
 function attackTile(g, att, x, y, ev) {
   const target = occupied(g, x, y);
   ev.push({ t: 'attack', id: att.id, dx: x - att.x, dy: y - att.y });
@@ -471,9 +659,59 @@ function attackTile(g, att, x, y, ev) {
     if (att === g.hero) g.log.push('You swing at the air.');
     return;
   }
-  const dmg = hit(g, att.atk, target.def, ev, att, target);
-  if (dmg) g.log.push(`${att.name} hits ${target.name} for ${dmg}.`);
+  // a thief grabs instead of hitting
+  if (att.team === 'foe' && ENEMIES[att.kind]?.trick === 'thief' && target === g.hero && !att.loot && g.rng() < 0.45) {
+    const choices = g.save.bag.map((k, i) => i);
+    if (choices.length) {
+      const i = g.rng.pick(choices);
+      att.loot = g.save.bag.splice(i, 1)[0];
+      g.log.push(`${att.name} snatched your ${ITEMS[att.loot].name}!`);
+      const p = randomFloorSpot(g, true);
+      if (p) { att.x = p.x; att.y = p.y; }
+      att.aware = false; att.goal = null;
+      ev.push({ t: 'steal', id: att.id });
+      return;
+    }
+  }
+  const mult = att === g.hero && g.hero.st?.kindle ? 1.5 : 1;
+  const dmg = hit(g, att.atk, target.def, ev, att, target, mult);
+  if (dmg) {
+    g.log.push(`${att.name} hits ${target.name} for ${dmg}.`);
+    if (target.st?.sleep) target.st.sleep = 0;
+    if (target.dormant) target.dormant = false;
+  }
+  if (dmg && att === g.hero && g.save.gear?.claw && ITEMS[g.save.gear.claw].burn && g.rng() < ITEMS[g.save.gear.claw].burn && target.hp > 0) applyStatus(g, target, 'burn', 4, ev);
+  if (dmg && att.team === 'foe' && ENEMIES[att.kind]?.inflict && target.hp > 0) {
+    const [key, chance, turns] = ENEMIES[att.kind].inflict;
+    if (g.rng() < chance) applyStatus(g, target, key, turns, ev);
+  }
   if (target.hp <= 0) kill(g, target, ev, att);
+  else if (dmg && target.team === 'foe' && ENEMIES[target.kind]?.trick === 'split' && target.hp >= 6 && g.enemies.length < 12 && g.rng() < 0.4) {
+    const spot = freeNeighbour(g, target.x, target.y);
+    if (spot) {
+      const half = Math.floor(target.hp / 2);
+      target.hp -= half;
+      const twin = { ...target, id: nextId++, x: spot.x, y: spot.y, hp: half, maxhp: target.maxhp, st: {}, xp: Math.ceil(target.xp / 2) };
+      g.enemies.push(twin);
+      ev.push({ t: 'split', id: twin.id, from: target.id });
+      g.log.push(`${target.name} split in two!`);
+    }
+  }
+}
+
+function heroDown(g, ev) {
+  const i = g.save.bag.indexOf('revive');
+  if (i >= 0) {
+    g.save.bag.splice(i, 1);
+    g.hero.hp = g.hero.maxhp;
+    g.hero.st = {};
+    ev.push({ t: 'revive' });
+    ev.push({ t: 'heal', id: 0, amount: g.hero.maxhp });
+    g.log.push('The Rekindle Ember flares up. Ember is back on their feet!');
+    return false;
+  }
+  ev.push({ t: 'faint', id: 0 });
+  return true;
 }
 
 function kill(g, target, ev, by) {
@@ -485,7 +723,10 @@ function kill(g, target, ev, by) {
       g.map.stairs = g.map.bossStairs;
       for (const e of [...g.enemies]) { g.enemies = g.enemies.filter((x) => x !== e); ev.push({ t: 'die', id: e.id }); }
       ev.push({ t: 'bossDown', name: target.name });
+      if (!sideRun(g)) g.save.chapter = Math.max(g.save.chapter || 0, { 3: 1, 6: 2, 10: 3 }[g.depth] || 0);
     }
+    if (by && by.team === 'ally') { g.save.kills = g.save.kills || {}; g.save.kills[target.kind] = (g.save.kills[target.kind] || 0) + 1; }
+    if (target.loot) { g.items.push({ x: target.x, y: target.y, item: target.loot }); g.log.push(`${target.name} dropped your ${ITEMS[target.loot].name}.`); }
     if (by && by.team === 'ally') gainXp(g, target.xp, ev);
   } else if (target === g.lumi) {
     g.lumi.down = true;
@@ -493,7 +734,7 @@ function kill(g, target, ev, by) {
     ev.push({ t: 'down', id: g.lumi.id });
     g.log.push("Lumi's flame went out! She'll relight on the next floor.");
   } else if (target === g.hero) {
-    ev.push({ t: 'faint', id: 0 });
+    heroDown(g, ev);
   }
 }
 
@@ -507,7 +748,7 @@ function gainXp(g, xp, ev) {
     if (s.level % 2) s.def++; else s.atk++;
     s.lumi.maxhp += 4;
     if (s.level % 3 === 0) s.lumi.atk++;
-    g.hero.maxhp = s.maxhp; g.hero.atk = s.atk; g.hero.def = s.def;
+    g.hero.maxhp = s.maxhp; g.hero.atk = s.atk + gearAtk(s); g.hero.def = s.def + gearDef(s);
     g.hero.hp = Math.min(g.hero.maxhp, g.hero.hp + 6);
     g.lumi.maxhp = s.lumi.maxhp; g.lumi.atk = s.lumi.atk;
     ev.push({ t: 'levelup', level: s.level });
@@ -518,8 +759,15 @@ function gainXp(g, xp, ev) {
 // ---------------------------------------------------------------- actions
 // Every action returns a list of events for the renderer to play.
 
+function sleepTurn(g) {
+  g.log.push('Ember is fast asleep...');
+  return endTurn(g, [{ t: 'snore', id: 0 }]);
+}
+
 export function heroMove(g, dx, dy) {
   const ev = [];
+  if (g.mode !== 'town' && g.hero.st?.sleep) return sleepTurn(g);
+  if (g.mode !== 'town' && g.hero.st?.confuse && g.rng() < 0.5) { [dx, dy] = g.rng.pick(DIRS8); g.log.push('Ember stumbles around, dizzy.'); }
   g.hero.face = [dx, dy];
   if (g.mode === 'town') return townMove(g, dx, dy, ev);
   const nx = g.hero.x + dx, ny = g.hero.y + dy;
@@ -530,6 +778,8 @@ export function heroMove(g, dx, dy) {
   g.hero.x = nx; g.hero.y = ny;
   ev.push({ t: 'step' });
   pickup(g, ev);
+  stepTrap(g, ev);
+  checkHouse(g, ev);
   if (g.map.stairs && nx === g.map.stairs.x && ny === g.map.stairs.y) ev.push({ t: 'onStairs' });
   return endTurn(g, ev);
 }
@@ -566,7 +816,7 @@ export function enterInterior(g, id) {
 
 export function exitInterior(g) {
   const back = g.map.def.back;
-  g.map = genTown();
+  g.map = genTown(g.save.chapter || 0);
   g.enemies = []; g.items = [];
   placeHeroAndLumi(g, back.x, back.y);
   g.hero.face = [0, 1];
@@ -587,15 +837,84 @@ export function heroAttack(g) {
     else ev.push({ t: 'attack', id: 0, dx, dy });
     return ev;
   }
+  if (g.hero.st?.sleep) return sleepTurn(g);
   const [dx, dy] = g.hero.face;
   attackTile(g, g.hero, g.hero.x + dx, g.hero.y + dy, ev);
   return endTurn(g, ev);
 }
 
+function stepTrap(g, ev) {
+  const tr = g.map.traps?.find((t) => t.x === g.hero.x && t.y === g.hero.y);
+  if (!tr) return;
+  tr.seen = true;
+  if (g.rng() > 0.85) { g.log.push('Ember stepped around a trap.'); ev.push({ t: 'trapSeen', x: tr.x, y: tr.y }); return; }
+  ev.push({ t: 'trap', type: tr.type, x: tr.x, y: tr.y });
+  const h = g.hero;
+  switch (tr.type) {
+    case 'spike': { const d = 6 + effDepth(g); h.hp -= d; ev.push({ t: 'damage', id: 0, amount: d }); g.log.push(`Spikes! Ember takes ${d} damage.`); if (h.hp <= 0) heroDown(g, ev); break; }
+    case 'doze': applyStatus(g, h, 'sleep', 4, ev); g.log.push('A puff of sleepy dust!'); break;
+    case 'tar': applyStatus(g, h, 'slow', 8, ev); g.log.push('Sticky tar!'); break;
+    case 'grumble': g.hunger = Math.max(0, g.hunger - 15); g.log.push('A Grumble trap! Your belly drops by 15%.'); break;
+    case 'warp': {
+      const p = randomFloorSpot(g, false);
+      if (p) { h.x = p.x; h.y = p.y; }
+      ev.push({ t: 'warp' }); g.log.push('A warp trap whisks Ember away!');
+      break;
+    }
+  }
+}
+
+function checkHouse(g, ev) {
+  if (g.map.house === undefined || g.map.houseAwake) return;
+  if (roomOf(g.map, g.hero.x, g.hero.y) !== g.map.house) return;
+  g.map.houseAwake = true;
+  for (const e of g.enemies) if (e.dormant) { e.dormant = false; e.aware = true; }
+  ev.push({ t: 'monsterHouse' });
+  g.log.push("It's a Monster House!");
+}
+
 export function heroWait(g) {
   if (g.mode === 'town') return [];
+  if (g.hero.st?.sleep) return sleepTurn(g);
   const ev = [{ t: 'wait' }];
   return endTurn(g, ev);
+}
+
+export function equipItem(g, idx) {
+  const key = g.save.bag[idx];
+  if (!isGear(key)) return [];
+  const slot = ITEMS[key].kind;
+  const prev = g.save.gear[slot];
+  g.save.bag.splice(idx, 1);
+  if (prev) g.save.bag.push(prev);
+  g.save.gear[slot] = key;
+  g.save.gearLv[slot] = 0;
+  refreshHeroStats(g);
+  g.log.push(`Ember equipped the ${ITEMS[key].name}.`);
+  return [{ t: 'equip' }];
+}
+export function unequip(g, slot) {
+  const key = g.save.gear[slot];
+  if (!key) return [];
+  if (g.save.bag.length >= 20) { g.log.push('Your bag is full.'); return []; }
+  g.save.gear[slot] = null; g.save.gearLv[slot] = 0;
+  g.save.bag.push(key);
+  refreshHeroStats(g);
+  g.log.push(`Ember took off the ${ITEMS[key].name}.`);
+  return [{ t: 'equip' }];
+}
+export function upgradeGear(g, slot) {
+  const lv = g.save.gearLv[slot] || 0;
+  const cost = upgradeCost(lv);
+  if (!g.save.gear[slot] || lv >= MAX_UPGRADE || g.save.gold < cost) return false;
+  g.save.gold -= cost;
+  g.save.gearLv[slot] = lv + 1;
+  refreshHeroStats(g);
+  return true;
+}
+export function refreshHeroStats(g) {
+  g.hero.atk = g.save.atk + gearAtk(g.save);
+  g.hero.def = g.save.def + gearDef(g.save);
 }
 
 function pickup(g, ev) {
@@ -620,12 +939,45 @@ export function useItem(g, idx) {
   const key = g.save.bag[idx];
   if (!key) return ev;
   const it = ITEMS[key];
+  if (isGear(key)) return equipItem(g, idx);
+  if (g.mode !== 'town' && g.hero.st?.sleep) return sleepTurn(g);
   if (g.mode === 'town' && it.kind !== 'food' && it.kind !== 'heal') {
     g.log.push(`Save the ${it.name} for the dungeon.`);
     return ev;
   }
   g.save.bag.splice(idx, 1);
   const h = g.hero;
+  if (it.kind === 'shot' || it.kind === 'wand') {
+    const shot = lineShot(g);
+    ev.push({ t: 'shot', x0: h.x, y0: h.y, x1: shot.x, y1: shot.y, kind: it.kind === 'wand' ? it.wand : key });
+    if (it.kind === 'wand' && it.charges > 1) g.save.bag.splice(idx, 0, it.wand + (it.charges - 1));
+    else if (it.kind === 'wand') g.log.push(`The ${WANDS[it.wand].name} crumbles to dust.`);
+    const t = shot.e;
+    if (!t) { g.log.push(it.kind === 'wand' ? 'The zap fizzles out. Nothing there.' : `The ${it.name} clatters away.`); return endTurn(g, ev); }
+    if (it.kind === 'shot') {
+      t.hp -= it.dmg; ev.push({ t: 'damage', id: t.id, amount: it.dmg });
+      g.log.push(`The ${it.name} hits ${t.name} for ${it.dmg}.`);
+      if (t.hp <= 0) kill(g, t, ev, h);
+    } else if (it.wand === 'dozewand') {
+      if (t.boss) g.log.push(`${t.name} shrugs off the zap!`); else applyStatus(g, t, 'sleep', 10, ev);
+    } else if (it.wand === 'mirewand') applyStatus(g, t, 'slow', 14, ev);
+    else if (it.wand === 'gustwand') {
+      if (t.boss) g.log.push(`${t.name} is too heavy to budge!`);
+      else {
+        const [dx, dy] = h.face;
+        let moved = 0, hit = false;
+        while (moved < 5) {
+          const nx = t.x + dx, ny = t.y + dy;
+          if (!isFloor(g.map, nx, ny) || occupied(g, nx, ny)) { hit = true; break; }
+          t.x = nx; t.y = ny; moved++;
+        }
+        t.dormant = false;
+        g.log.push(`${t.name} is blown back${hit ? ' and slams into something' : ''}!`);
+        if (hit) { t.hp -= 8; ev.push({ t: 'damage', id: t.id, amount: 8 }); if (t.hp <= 0) kill(g, t, ev, h); }
+      }
+    }
+    return endTurn(g, ev);
+  }
   switch (key) {
     case 'bun': g.hunger = Math.min(100, g.hunger + 40); g.log.push('Ember ate a Seed Bun. Much better.'); break;
     case 'loaf': g.hunger = 100; g.log.push('Ember ate a Honey Loaf. Belly full!'); break;
@@ -650,6 +1002,35 @@ export function useItem(g, idx) {
       break;
     }
     case 'charm': ev.push({ t: 'escape' }); g.log.push('The Hearth Charm carries you home.'); return ev;
+    case 'cureherb': { h.st = {}; const a = Math.min(10, h.maxhp - h.hp); h.hp += a; ev.push({ t: 'heal', id: 0, amount: a }); g.log.push('Ember feels clear-headed again.'); break; }
+    case 'sleepseed': {
+      const t = visibleEnemies(g).filter((e) => dist(e, h) <= 6).sort((a, b) => dist(a, h) - dist(b, h))[0];
+      if (!t) { g.log.push('The Doze Seed rolls away. No foe in sight.'); break; }
+      ev.push({ t: 'bolt', from: 0, to: t.id, kind: 'seed' });
+      if (t.boss) g.log.push(`${t.name} shrugs off the Doze Seed!`); else applyStatus(g, t, 'sleep', 8, ev);
+      break;
+    }
+    case 'blastseed': {
+      const [fx, fy] = h.face;
+      const t = g.enemies.find((e) => e.x === h.x + fx && e.y === h.y + fy);
+      if (!t) { g.log.push('The Blast Seed pops harmlessly.'); ev.push({ t: 'blast', x: h.x + fx, y: h.y + fy }); break; }
+      ev.push({ t: 'blast', x: t.x, y: t.y });
+      t.hp -= 35; ev.push({ t: 'damage', id: t.id, amount: 35 });
+      g.log.push(`Boom! ${t.name} takes 35.`);
+      if (t.hp <= 0) kill(g, t, ev, h);
+      break;
+    }
+    case 'sleeporb': case 'sloworb': {
+      const key2 = key === 'sleeporb' ? 'sleep' : 'slow';
+      const targets = visibleEnemies(g);
+      ev.push({ t: 'orb', key: key2 });
+      if (!targets.length) g.log.push('The orb glows, but no foe is near.');
+      for (const e of targets) if (!(e.boss && key2 === 'sleep')) applyStatus(g, e, key2, key2 === 'sleep' ? 8 : 12, ev);
+      break;
+    }
+    case 'revive': g.save.bag.push('revive'); g.log.push('The Rekindle Ember works on its own. Keep it in your bag.'); return [];
+    default:
+      if (isGear(key)) { g.save.bag.splice(idx, 0, key); return equipItem(g, idx); }
   }
   if (g.mode === 'town') return ev;
   return endTurn(g, ev);
@@ -670,6 +1051,7 @@ export function lumiSkill(g, id) {
   const s = SKILLS.find((k) => k.id === id);
   if (g.mode === 'town') { g.log.push('Lumi saves her flame for the dungeon.'); return ev; }
   if (g.lumi.down) { g.log.push("Lumi's flame is out."); return ev; }
+  if (!skillReady(g.save, s)) { g.log.push(`Lumi learns ${s.name} when Ember reaches level ${s.lv}.`); return ev; }
   if (g.save.lumi.sp < s.cost) { g.log.push('Lumi needs more SP.'); return ev; }
   g.save.lumi.sp -= s.cost;
   ev.push({ t: 'skill', id: s.id });
@@ -688,8 +1070,15 @@ export function lumiSkill(g, id) {
     if (near.length) g.log.push(`Flare scorches ${near.length} foe${near.length > 1 ? 's' : ''}.`);
   } else if (id === 'beacon') {
     for (let i = 0; i < g.seen.length; i++) if (g.map.tiles[i] === FLOOR) g.seen[i] = 1;
+    for (const t of g.map.traps || []) t.seen = true;
     g.map.beacon = true;
     g.log.push('The whole floor glows on your map.');
+  } else if (id === 'lullaby') {
+    const targets = visibleEnemies(g).filter((e) => !e.boss);
+    if (!targets.length) g.log.push('Lumi hums a lullaby to nobody in particular.');
+    for (const e of targets) applyStatus(g, e, 'sleep', 6, ev);
+  } else if (id === 'kindle') {
+    applyStatus(g, g.hero, 'kindle', 12, ev);
   }
   return endTurn(g, ev);
 }
@@ -700,12 +1089,15 @@ export function descend(g) {
     g.log.push('There are no stairs here.');
     return ev;
   }
-  if (g.depth >= LAST_FLOOR) { ev.push({ t: 'cleared' }); return ev; }
+  if (g.depth >= lastFloor(g)) { ev.push({ t: sideRun(g) ? 'sideCleared' : 'cleared' }); return ev; }
   ev.push({ t: 'descend' });
   return ev;
 }
 
 export function faintReset(g) {
+  if (sideRun(g) && SIDE[sideRun(g).id].reset) { const id = sideRun(g).id; enterTown(g, null); return { lostItems: 0, lostGold: 0, side: id }; }
+  const deep = sideRun(g) ? g.depth : 0;
+  if (deep) { const lostItems = g.save.bag.length, lostGold = Math.floor(g.save.gold / 2); g.save.bag = []; g.save.gold -= lostGold; enterTown(g, null); return { lostItems, lostGold, side: 'deep', depth: deep }; }
   const lostItems = g.save.bag.length;
   const lostGold = Math.floor(g.save.gold / 2);
   g.save.bag = [];
@@ -768,7 +1160,7 @@ export function bfsStep(g, ent, goal, maxN = 4000, ignoreOcc = false) {
 
 function lumiTurn(g, ev) {
   const L = g.lumi;
-  if (L.down) return;
+  if (L.down || L.st?.sleep) return;
   L.swapped = false;
   const adj = g.enemies.filter((e) => dist(e, L) === 1 && canStep(g, L, e.x - L.x, e.y - L.y) !== false);
   if (adj.length) {
@@ -787,13 +1179,45 @@ function lumiTurn(g, ev) {
 
 function enemyTurn(g, e, ev) {
   if (!g.enemies.includes(e)) return;
+  if (e.dormant) return;
+  if (e.st?.sleep) return;
+  if (e.st?.slow && g.turn % 2) return;
+  if (e.st?.confuse && g.rng() < 0.5) {
+    const [dx, dy] = g.rng.pick(DIRS8);
+    if (canStep(g, e, dx, dy) && !occupied(g, e.x + dx, e.y + dy)) { e.x += dx; e.y += dy; e.face = [dx, dy]; }
+    return;
+  }
+  if (e.loot) {
+    // a thief with loot runs from Ember
+    let best = null, bd = -1;
+    for (const [dx, dy] of DIRS8) {
+      if (!canStep(g, e, dx, dy) || occupied(g, e.x + dx, e.y + dy)) continue;
+      const d = dist({ x: e.x + dx, y: e.y + dy }, g.hero);
+      if (d > bd) { bd = d; best = [dx, dy]; }
+    }
+    if (best && dist(e, g.hero) < 8) { e.x += best[0]; e.y += best[1]; e.face = best; }
+    return;
+  }
+  if (ENEMIES[e.kind]?.trick === 'ranged' && e.aware !== false && sees(g, e, g.hero)) {
+    const dx = g.hero.x - e.x, dy = g.hero.y - e.y;
+    const d = Math.max(Math.abs(dx), Math.abs(dy));
+    const straight = dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy);
+    if (straight && d >= 2 && d <= 4 && clearLine(g, e, g.hero) && g.rng() < 0.45) {
+      e.aware = true;
+      e.face = [Math.sign(dx), Math.sign(dy)];
+      ev.push({ t: 'spit', from: e.id, to: 0 });
+      if (g.rng() < 0.5) applyStatus(g, g.hero, 'confuse', 4, ev);
+      else { const dmg = Math.max(1, e.atk - Math.floor(g.hero.def / 2)); g.hero.hp -= dmg; ev.push({ t: 'damage', id: 0, amount: dmg }); g.log.push(`${e.name} spits spores for ${dmg}!`); if (g.hero.hp <= 0 && heroDown(g, ev)) return 'faint'; }
+      return;
+    }
+  }
   if (e.boss && e.aware) {
     e.bossTurns++;
     if (e.bossTurns % 6 === 0 && g.enemies.length < 3) {
-      const pool = Object.keys(ENEMIES).filter((k) => g.depth >= ENEMIES[k].from && g.depth <= ENEMIES[k].to);
+      const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
       const spot = freeNeighbour(g, e.x, e.y);
       if (spot) {
-        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, g.depth - 1);
+        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, ed - 1);
         m.aware = true;
         g.enemies.push(m);
         ev.push({ t: 'summon', id: m.id, by: e.id });
@@ -830,20 +1254,74 @@ function enemyTurn(g, e, ev) {
   if (s) { e.x += s[0]; e.y += s[1]; e.face = s; }
 }
 
+// First foe straight ahead of Ember, up to 10 tiles; Lumi is passed over.
+function lineShot(g, range = 10) {
+  const h = g.hero, [dx, dy] = h.face;
+  let x = h.x, y = h.y;
+  for (let i = 0; i < range; i++) {
+    const nx = x + dx, ny = y + dy;
+    if (!isFloor(g.map, nx, ny)) break;
+    if (dx && dy && (!isFloor(g.map, x + dx, y) || !isFloor(g.map, x, y + dy))) break;
+    x = nx; y = ny;
+    const e = g.enemies.find((en) => en.x === x && en.y === y);
+    if (e) return { e, x, y };
+  }
+  return { e: null, x, y };
+}
+
+function clearLine(g, a, b) {
+  const sx = Math.sign(b.x - a.x), sy = Math.sign(b.y - a.y);
+  let x = a.x + sx, y = a.y + sy;
+  while (x !== b.x || y !== b.y) {
+    if (!isFloor(g.map, x, y) || occupied(g, x, y)) return false;
+    x += sx; y += sy;
+  }
+  return true;
+}
+
 function sees(g, e, t) {
   const re = roomOf(g.map, e.x, e.y), rt = roomOf(g.map, t.x, t.y);
   if (re >= 0 && re === rt) return true;
   return dist(e, t) <= 2;
 }
 
+function tickStatus(g, ent, ev) {
+  if (!ent || !ent.st) return;
+  if (ent.st.burn > 0 && ent.hp > 0) {
+    ent.hp -= 2;
+    ev.push({ t: 'damage', id: ent.id, amount: 2, burn: true });
+    if (ent.hp <= 0) {
+      if (ent === g.hero) heroDown(g, ev);
+      else kill(g, ent, ev, g.hero);
+    }
+  }
+  for (const k of Object.keys(ent.st)) {
+    if (ent.st[k] > 0) ent.st[k]--;
+    if (ent.st[k] <= 0) {
+      delete ent.st[k];
+      const m = { sleep: 'Ember woke up.', burn: 'The flames went out.', slow: 'Ember can move freely again.', confuse: "Ember's head cleared.", kindle: "Ember's fire settled down." }[k];
+      if (ent === g.hero && m) g.log.push(m);
+    }
+  }
+}
+
 function endTurn(g, ev) {
   g.turn++;
   lumiTurn(g, ev);
-  for (const e of [...g.enemies]) {
-    if (enemyTurn(g, e, ev) === 'faint') { ev.push({ t: 'faint', id: 0 }); break; }
+  const rounds = g.hero.st?.slow ? 2 : 1;
+  outer: for (let r = 0; r < rounds; r++) {
+    for (const e of [...g.enemies]) {
+      if (enemyTurn(g, e, ev) === 'faint') { if (!ev.some((x) => x.t === 'faint')) ev.push({ t: 'faint', id: 0 }); break outer; }
+    }
+  }
+  if (!ev.some((x) => x.t === 'faint')) {
+    tickStatus(g, g.hero, ev);
+    tickStatus(g, g.lumi, ev);
+    for (const e of [...g.enemies]) tickStatus(g, e, ev);
   }
   // belly and regen
-  if (g.turn % 10 === 0) {
+  const thrift = g.save.gear?.amulet && ITEMS[g.save.gear.amulet].thrift;
+  if (g.turn % (thrift ? 20 : 10) === 0) {
     const before = g.hunger;
     g.hunger = Math.max(0, g.hunger - 1);
     if (before > 20 && g.hunger <= 20) { g.log.push("Ember's tummy is rumbling..."); ev.push({ t: 'hungry' }); }
@@ -852,15 +1330,15 @@ function endTurn(g, ev) {
   if (g.hunger === 0) {
     g.hero.hp -= 1;
     ev.push({ t: 'damage', id: 0, amount: 1, quiet: true });
-    if (g.hero.hp <= 0 && !ev.some((x) => x.t === 'faint')) ev.push({ t: 'faint', id: 0 });
+    if (g.hero.hp <= 0 && !ev.some((x) => x.t === 'faint')) heroDown(g, ev);
   } else if (g.turn % 5 === 0 && g.hero.hp < g.hero.maxhp) g.hero.hp++;
   if (g.turn % 6 === 0 && !g.lumi.down && g.lumi.hp < g.lumi.maxhp) g.lumi.hp++;
   if (g.turn % 7 === 0 && g.save.lumi.sp < g.save.lumi.maxsp) g.save.lumi.sp++;
   // new arrivals now and then
   if (g.turn % 45 === 0 && g.enemies.length < 12) {
-    const pool = Object.keys(ENEMIES).filter((k) => g.depth >= ENEMIES[k].from && g.depth <= ENEMIES[k].to);
+    const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
     const p = randomFloorSpot(g, true);
-    if (p) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, g.depth); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
+    if (p) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, ed); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
   }
   updateSeen(g);
   return ev;

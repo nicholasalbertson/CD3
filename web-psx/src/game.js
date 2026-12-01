@@ -153,7 +153,7 @@ function playMusicFor() {
     return;
   }
   // fallback to the older generated tracks if the muzak file is missing
-  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaFor(g.depth).theme]}`;
+  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaOf(g).theme]}`;
   if (audio.track === track && audio.music && !audio.music.paused) return;
   if (audio.music) audio.music.pause();
   audio.music = new Audio(`assets/audio/${track}.mp3`);
@@ -180,6 +180,7 @@ function buildLevel() {
   scene.add(level);
   views.clear();
   itemViews.clear();
+  trapViews.clear();
   stairsView = null; lanternSpots = []; particles = null; sky = null; smokes = []; flickers = []; towerLamp = null; stairwellRing = null;
   if (g.map.interior) buildInterior(); else if (g.mode === 'town') buildTown(); else buildDungeon();
   if (g.map.npcs) for (const n of g.map.npcs) {
@@ -189,7 +190,7 @@ function buildLevel() {
   }
   addEntityView(g.hero, M.makeHero());
   addEntityView(g.lumi, M.makeLumi());
-  for (const e of g.enemies) addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind));
+  for (const e of g.enemies) addEntityView(e, foeModel(e));
   marker = M2.makeMarker(); marker.visible = false; level.add(marker);
   syncItems();
   const h = views.get(0);
@@ -205,7 +206,7 @@ const THEMES = {
 
 function buildDungeon() {
   const map = g.map;
-  const th = THEMES[S.areaFor(g.depth).theme];
+  const th = THEMES[S.areaOf(g).theme];
   scene.background = new THREE.Color(th.fog);
   scene.fog = new THREE.Fog(th.fog, 12, 26);
   hemi.color.set(th.hemiSky); hemi.groundColor.set(th.hemiGround); hemi.intensity = 0.65;
@@ -244,7 +245,7 @@ function buildDungeon() {
       level.add(l);
       lanternSpots.push(new THREE.Vector3(x, 0.9, rm.y - 0.25));
     }
-    if (S.areaFor(g.depth).theme === 'crystal') {
+    if (S.areaOf(g).theme === 'crystal') {
       for (let k = 0; k < 2; k++) {
         const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
         const c = M.makeCrystalCluster(k + rm.id);
@@ -262,7 +263,7 @@ function buildDungeon() {
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 18; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = (Math.random() - 0.5) * 18; }
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   particles = new THREE.Points(pg, new THREE.PointsMaterial({ color: th.dust, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-  particles.userData.rise = S.areaFor(g.depth).theme === 'ember' ? 0.5 : 0.06;
+  particles.userData.rise = S.areaOf(g).theme === 'ember' ? 0.5 : 0.06;
   level.add(particles);
 }
 
@@ -273,7 +274,7 @@ function placeStairs() {
 }
 
 function addDungeonDecor(map, floors) {
-  const theme = S.areaFor(g.depth).theme;
+  const theme = S.areaOf(g).theme;
   const rr = S.makeRng(g.depth * 97 + g.runId * 13);
   for (const rm of map.rooms) {
     for (const [cx, cy] of [[rm.x - 1, rm.y - 1], [rm.x + rm.w, rm.y - 1], [rm.x - 1, rm.y + rm.h], [rm.x + rm.w, rm.y + rm.h]]) {
@@ -334,6 +335,8 @@ function buildTown() {
     else if (p.type === 'rock') { o = M.makeRock(seed++, 1.2); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'tree') { o = M.makeTree(seed++); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'well') { o = M.makeWell(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'stall') { o = M2.makeStall(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'board') { o = M2.makeBoard(); o.position.set(p.x, 0, p.y); }
     if (o) level.add(o);
   }
   // a ring of trees around the plaza, outside the walkable border
@@ -366,6 +369,10 @@ function addTownDetail(map) {
   level.add(M2.makeClouds(rr));
   sky = M2.makeSky(g.save.cleared ? 0x4a88e0 : 0x3a5aa8, g.save.cleared ? 0xd8ecff : 0xffbc88);
   level.add(sky);
+  for (const d of map.decor || []) {
+    if (d.type === 'bunting') level.add(M2.makeBunting(d.x0, d.y0, d.x1, d.y1, d.colors));
+    if (d.type === 'crystals') { const c = M.makeCrystalCluster(d.x + d.y); c.position.set(d.x, 0, d.y); c.scale.setScalar(1.6); level.add(c); }
+  }
   for (const p of map.props) {
     if (p.type === 'lamp') { const o = M2.makeLampPost(); o.position.set(p.x, 0, p.y); level.add(o); }
     if (p.type === 'bench') { const o = M2.makeBench(); o.position.set(p.x, 0, p.y); level.add(o); }
@@ -415,17 +422,27 @@ function addEntityView(ent, obj) {
   views.set(ent.id, v);
   return v;
 }
+const foeModel = (e) => (e.boss ? M2.makeBoss(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
+const trapViews = new Map();
+function syncTraps() {
+  for (const t of g.map.traps || []) {
+    if (!t.seen || trapViews.has(t)) continue;
+    const o = M2.makeTrap(t.type); o.position.set(t.x, 0, t.y); level.add(o);
+    trapViews.set(t, o);
+  }
+}
 function syncItems() {
+  syncTraps();
   for (const [it, v] of itemViews) if (!g.items.includes(it)) { level.remove(v.obj); itemViews.delete(it); }
   for (const it of g.items) if (!itemViews.has(it)) {
-    const o = M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
+    const o = M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
     itemViews.set(it, { obj: o, phase: Math.random() * 6 });
   }
 }
 
 function syncViews(dur) {
   const live = new Set([0, -1, ...g.enemies.map((e) => e.id)]);
-  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, e.boss ? M2.makeBoss(e.kind) : M.makeEnemy(e.kind)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
+  for (const e of g.enemies) if (!views.has(e.id)) { const v = addEntityView(e, foeModel(e)); v.obj.scale.setScalar(0.01); v.spawnT = 0; }
   for (const [id, v] of views) {
     if (typeof id === 'string') continue;
     if (!live.has(id)) continue;
@@ -510,6 +527,9 @@ function animate(dt, now) {
       body.position.y = ud.baseY + bob + (moving ? Math.sin(v.t * Math.PI) * 0.08 : 0);
       body.scale.set(1 + Math.sin(tt * 4 + id) * 0.02, 1 - Math.sin(tt * 4 + id) * 0.02, 1);
       if (body.userData.orbit) body.userData.orbit.rotation.y += dt * 2.5;
+      if (body.userData.wingL) { const f = Math.sin(tt * 18) * 0.7; body.userData.wingL.rotation.z = f; body.userData.wingR.rotation.z = -f; }
+      if (v.ent && v.ent.st && v.ent.st.sleep) { body.scale.y *= 0.92; if (Math.floor(tt * 1.2) !== v.zz) { v.zz = Math.floor(tt * 1.2); if (S.inView(g, v.ent.x, v.ent.y)) popup(id, 'z', '#c8d4ff'); } }
+      if (v.ent && v.ent.dormant) body.scale.y *= 0.9;
       if (ud.float) body.rotation.y += dt * 0.8;
       if (v.roarT > 0) { v.roarT -= dt; const k = Math.sin(Math.min(1, 1 - v.roarT / 1.2) * Math.PI * 6) * 0.08 * Math.max(0, v.roarT / 1.2); body.scale.multiplyScalar(1 + Math.abs(k) * 2); }
     }
@@ -569,6 +589,7 @@ let timeline = [];
 let after = [];
 let popups = [];
 let bolts = [];
+let blasts = [];
 function popup(id, text, color) {
   const v = views.get(id);
   if (!v) return;
@@ -604,6 +625,19 @@ function play(ev, moveDur = 0.14) {
       case 'bolt': at(cursor, () => { const a = views.get(0), b = views.get(e.to); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.5, a.z), b: new THREE.Vector3(b.x, 0.4, b.z), t0: performance.now() }); }); cursor += 0.22; break;
       case 'skill': at(cursor, () => { const v = views.get(-1); if (v) v.skillT = 0.6; sfx('sfx_ui', 0.6); }); cursor += 0.3; break;
       case 'pickup': at(cursor, () => sfx('sfx_ui', 0.5)); break;
+      case 'status': at(Math.max(0, cursor - 0.05), () => popup(e.id, S.STATUS_NAMES[e.key] || e.key, { sleep: '#c8b0ff', burn: '#ff9a4a', slow: '#7ae0d0', confuse: '#ffe070', kindle: '#ffb040' }[e.key] || '#fff')); break;
+      case 'snore': at(cursor, () => popup(0, 'z z z', '#c8d4ff')); cursor += 0.25; break;
+      case 'trap': at(cursor, () => { syncTraps(); popup(0, 'Trap!', '#ff8a6a'); sfx('sfx_hurt', 0.5); }); cursor += 0.35; break;
+      case 'trapSeen': at(cursor, () => syncTraps()); break;
+      case 'steal': at(cursor, () => { popup(e.id, 'Snatched!', '#ffd07a'); sfx('sfx_ui', 0.5); }); cursor += 0.25; break;
+      case 'split': at(cursor, () => popup(e.from, 'Split!', '#ffe0a0')); break;
+      case 'spit': at(cursor, () => { const a = views.get(e.from), b = views.get(0); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.4, a.z), b: new THREE.Vector3(b.x, 0.5, b.z), t0: performance.now(), color: 'spore' }); }); cursor += 0.25; break;
+      case 'blast': at(cursor, () => { blasts.push({ x: e.x, z: e.y, t0: performance.now() }); sfx('sfx_hit', 0.9); }); cursor += 0.25; break;
+      case 'orb': at(cursor, () => { blasts.push({ x: g.hero.x, z: g.hero.y, t0: performance.now(), big: true, color: e.key }); sfx('sfx_ui', 0.7); }); cursor += 0.35; break;
+      case 'revive': at(cursor, () => { popup(0, 'Rekindled!', '#ffd060'); sfx('sting_victory', 0.6); }); cursor += 0.4; break;
+      case 'monsterHouse': at(cursor, () => { popup(0, 'Monster House!', '#ff6a5a'); sfx('sfx_hurt', 0.8); }); cursor += 0.5; after.push(e); break;
+      case 'equip': at(cursor, () => sfx('sfx_ui', 0.5)); break;
+      case 'shot': at(cursor, () => { bolts.push({ a: new THREE.Vector3(e.x0, 0.5, e.y0), b: new THREE.Vector3(e.x1, 0.4, e.y1), t0: performance.now(), color: e.kind === 'pebble' || e.kind === 'ironspike' ? 'stone' : e.kind }); sfx('sfx_ui', 0.4); }); cursor += 0.22; break;
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
       case 'warp': break;
@@ -629,7 +663,12 @@ function runAfter() {
       case 'escape': return fadeTo(() => { S.enterTown(g, 'Back home, safe and sound.'); persist(); }, 'Home');
       case 'descend': return fadeTo(() => { S.enterFloor(g, g.depth + 1); persist(); }, onFloorEnter);
       case 'bossDown': return bossDefeated(e);
+      case 'monsterHouse': if (!g.save.tut.tips.house) { g.save.tut.tips.house = true; persist(); pushDialog([{ who: 'Lumi', text: "A Monster House! This room is packed with foes. Use an orb or my Flare, or back into the corridor so they come one at a time!" }]); }  continue;
       case 'cleared': return cleared();
+      case 'sideCleared': {
+        let reward = 0;
+        return fadeTo(() => { reward = S.clearSide(g); persist(); }, () => { sfx('sting_victory', 0.8); pushDialog([{ who: 'Lumi', text: `We did it, all ${S.SIDE.well.floors} floors of the Sunken Well! Bram's going to love this: ${reward} gold. And look, your gear and bag are right where we left them.` }]); });
+      }
       case 'onStairs': if (!dashing && !autoOn) stairsPrompt(); else { stopRun(); stairsPrompt(); } return;
       case 'talk': return talk(e.npc);
       case 'trigger': return trigger(e.trig, e.to);
@@ -648,7 +687,7 @@ function fadeTo(fn, post) {
 function showCard() {
   if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
   else if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
-  else titleCard = { big: S.areaFor(g.depth).name, small: `${g.depth}F`, t0: performance.now() };
+  else titleCard = { big: S.areaOf(g).name, small: `${g.depth}F`, t0: performance.now() };
 }
 
 function faint() {
@@ -659,6 +698,8 @@ function faint() {
       fadeTo(() => {
         const r = S.faintReset(g);
         persist();
+        if (r.side === 'deep') { pushDialog([{ who: 'Lumi', text: `We made it out. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold, but we got down to ${r.depth}F. Next time, deeper!` }]); return; }
+        if (r.side) { pushDialog([{ who: 'Lumi', text: "We're out of the well. No harm done: your level, bag and gear are just like before. Any gold we found down there is still ours." }]); return; }
         pushDialog([{ who: 'Lumi', text: `We made it back. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold down there... next time we'll pack more Seed Buns.` }]);
       });
     });
@@ -671,9 +712,9 @@ function cleared() {
 }
 
 function stairsPrompt() {
-  const last = g.depth >= S.LAST_FLOOR;
+  const last = g.depth >= S.lastFloor(g);
   pushMenu({
-    title: last ? 'Relight the great lantern?' : `Go down to ${g.depth + 1}F?`,
+    title: last ? (S.sideRun(g) ? 'Climb out of the well?' : 'Relight the great lantern?') : `Go down to ${g.depth + 1}F?`,
     rows: [
       { label: 'Yes', fn: () => { popUi(); play(S.descend(g)); } },
       { label: 'No', fn: () => popUi() },
@@ -689,10 +730,13 @@ const ORRIN_TIPS = [
   'Faint below and you lose your bag and half your gold. A Hearth Charm brings you home safe.',
   'Tap FACE, then tilt the stick to turn without taking a step. 8WAY locks you to diagonals.',
   'Foes in a room can see you anywhere in that room. In corridors they only notice you up close.',
+  "The old well in the square goes much deeper than it looks. Folk say you go down it with nothing but your wits.",
 ];
 let orrinTip = 0;
 const VILLAGER_LINES = {
   tilly: ["Ribbit! Ever since the big flame went out, the well water's been freezing my toes.", "Mom says the lanterns used to glow so bright you could read at midnight. Can you make them glow again?", "I'm practicing my hops for when you come back a hero!"],
+  dibble: ["I dig up stones and old wands down in the Hollow, then polish 'em up. Have a look at the cart!", "Wands only hold so many charges. When it's empty, it crumbles. Buy a spare!", "Face a foe before you zap. Wands only fly straight."],
+  wren: ["I saw your tower's light from the coast and had to come see. Ashvale's prettier than they said.", "Folk pin requests on the board by Orrin's hut. Help them out and they'll pay you back.", "Back home I kept a lighthouse. A lantern tower is the same idea, just inland."],
   marlo: ["My carrots won't grow without the lantern warmth. Bring it back and I'll name a carrot after you.", "Orrin knows every tunnel in the Hollow. Pop into his hut if you get stuck.", "Bram's buns are the best thing to have in your bag down there. Trust me."],
 };
 const talkCount = {};
@@ -710,12 +754,16 @@ function talk(id) {
       return;
     }
     pushDialog([{ who: 'Bram', text: 'Buns, tonics, stones that go zap! Take a look.' }], openShop);
+  } else if (id === 'board') {
+    openRequests();
   } else if (id === 'elder') {
     pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }]);
   } else if (VILLAGER_LINES[id]) {
     const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
-    const name = id === 'tilly' ? 'Tilly' : 'Marlo';
-    const lines = g.save.cleared ? [`${name === 'Tilly' ? "The well's warm again! Thank you, Ember!" : 'My carrots are huge now. This one is called Ember.'}`] : VILLAGER_LINES[id];
+    const name = { tilly: 'Tilly', marlo: 'Marlo', dibble: 'Dibble', wren: 'Wren' }[id];
+    const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
+    const lines = g.save.cleared && done ? [done] : VILLAGER_LINES[id];
+    if (id === 'dibble') { pushDialog([{ who: name, text: lines[n % lines.length] }], openCart); return; }
     pushDialog([{ who: name, text: lines[n % lines.length] }]);
   }
 }
@@ -729,12 +777,33 @@ function trigger(type, to) {
     const rows = [{ label: 'Go down to 1F', fn: () => { popUi(); enterDungeon(1); } }];
     if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
+    if (g.save.cleared) rows.push({ label: `The Endless Deep${(g.save.sideBest || {}).deep ? ` (best ${g.save.sideBest.deep}F)` : ''}`, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'deep'); persist(); }, onFloorEnter); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
-  } else if (type === 'storage') openStorage();
+  } else if (type === 'well') openWell();
+  else if (type === 'storage') openStorage();
   else if (type === 'bed') {
     pushDialog([{ who: '', text: 'Your bed. Still warm. Your progress saves on its own, so no need to sleep yet.' }]);
   }
+}
+
+function openWell() {
+  const sd = S.SIDE.well;
+  if (g.save.best < sd.unlock) {
+    pushDialog([{ who: 'Lumi', text: "Cold air is coming up out of the well... it goes way deeper than it looks. Let's get further into the tower before we try it." }]);
+    return;
+  }
+  const best = (g.save.sideBest || {}).well || 0, clears = (g.save.sideClear || {}).well || 0;
+  pushMenu({
+    title: `${sd.name}: ${sd.floors} floors`,
+    wide: true,
+    rows: [
+      { label: 'Climb down', info: sd.rules, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'well'); persist(); }, onFloorEnter); } },
+      { label: 'The rules', info: sd.rules, fn: () => pushDialog([{ who: 'Lumi', text: `Down the well it's just us. ${sd.rules} Clear all ${sd.floors} floors for ${sd.reward} gold.` }, { who: 'Lumi', text: "If we faint or leave, nothing's lost. We just come back up as we were." }]) },
+      { label: 'Record', right: clears ? `cleared x${clears}` : best ? `best ${best}F` : 'none yet', info: 'Your deepest floor and how many times you cleared it.' },
+      { label: 'Not now', fn: () => popUi() },
+    ],
+  });
 }
 
 function enterDungeon(depth) {
@@ -754,9 +823,17 @@ function openBag() {
   if (!bag.length) { pushDialog([{ who: '', text: 'Your bag is empty.' }]); return; }
   pushMenu({
     title: `Bag ${bag.length}/20`,
-    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
+    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, right: S.isGear(k) ? 'gear' : '', info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
     wide: true,
   });
+}
+function openGear() {
+  const s = g.save;
+  const row = (slot, label) => {
+    const k = s.gear[slot];
+    return { label: `${label}: ${k ? S.ITEMS[k].name + (s.gearLv[slot] ? ' +' + s.gearLv[slot] : '') : 'none'}`, info: k ? `${S.ITEMS[k].desc} Tap to take it off (Bram's upgrades on it reset).` : 'Equip one from your BAG.', fn: () => { if (k) { act(() => S.unequip(g, slot)); persist(); } } };
+  };
+  pushMenu({ title: () => `Gear  ATK ${g.hero.atk}  DEF ${g.hero.def}`, rows: () => [row('claw', 'Claw'), row('amulet', 'Charm')], wide: true });
 }
 function itemMenu(i) {
   const k = g.save.bag[i];
@@ -764,7 +841,7 @@ function itemMenu(i) {
   pushMenu({
     title: S.ITEMS[k].name,
     rows: [
-      { label: 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
+      { label: S.isGear(k) ? 'Equip' : S.ITEMS[k].kind === 'shot' ? 'Throw' : S.ITEMS[k].kind === 'wand' ? 'Zap' : 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
       { label: 'Drop', disabled: g.mode === 'town', fn: () => { closeAllUi(); act(() => S.dropItem(g, i)); } },
       { label: 'Back', fn: () => popUi() },
     ],
@@ -775,7 +852,10 @@ function openLumi() {
   pushMenu({
     title: `Lumi  SP ${g.save.lumi.sp}/${g.save.lumi.maxsp}`,
     rows: () => [
-      ...S.SKILLS.map((s) => ({ label: s.name, right: `${s.cost} SP`, info: s.desc, disabled: g.save.lumi.sp < s.cost || g.mode === 'town' || g.lumi.down, fn: () => { closeAllUi(); act(() => S.lumiSkill(g, s.id)); } })),
+      ...S.SKILLS.map((s) => {
+        const ready = S.skillReady(g.save, s);
+        return { label: ready ? s.name : `${s.name} (Lv ${s.lv})`, right: ready ? `${s.cost} SP` : 'locked', info: ready ? s.desc : `Lumi learns this when Ember reaches level ${s.lv}. ${s.desc}`, disabled: !ready || g.save.lumi.sp < s.cost || g.mode === 'town' || g.lumi.down, fn: () => { closeAllUi(); act(() => S.lumiSkill(g, s.id)); } };
+      }),
       { label: 'Talk', info: 'See what Lumi thinks.', fn: () => { popUi(); pushDialog([{ who: 'Lumi', text: lumiChat() }]); } },
     ],
   });
@@ -792,7 +872,24 @@ function lumiChat() {
 function openShop() {
   pushMenu({
     title: () => `Bram's Shop   ${g.save.gold}G`,
-    rows: () => S.SHOP_STOCK.map((k) => ({
+    rows: () => [
+      ...['claw', 'amulet'].filter((slot) => g.save.gear[slot]).map((slot) => {
+        const lv = g.save.gearLv[slot] || 0, cost = S.upgradeCost(lv), name = S.ITEMS[g.save.gear[slot]].name;
+        return { label: `${slot === 'claw' ? 'Sharpen' : 'Polish'} ${name}`, right: lv >= S.MAX_UPGRADE ? 'max' : `${cost}G`, info: `Bram adds +1 ${slot === 'claw' ? 'attack' : 'defense'} (now +${lv}, up to +${S.MAX_UPGRADE}).`, disabled: lv >= S.MAX_UPGRADE || g.save.gold < cost, fn: () => { if (S.upgradeGear(g, slot)) { g.log.push(`Bram worked on your ${name}. It's +${lv + 1} now.`); sfx('sting_victory', 0.4); persist(); } } };
+      }),
+      ...S.shopStock(g.save).map((k) => ({
+        label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
+        disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
+        fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
+      })),
+    ],
+    wide: true,
+  });
+}
+function openCart() {
+  pushMenu({
+    title: () => `Dibble's Cart ${g.save.gold}G`,
+    rows: () => S.dibbleStock(g.save).map((k) => ({
       label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
       disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
       fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
@@ -800,6 +897,43 @@ function openShop() {
     wide: true,
   });
 }
+function openRequests() {
+  const rewardText = (r) => [r.reward.gold ? `${r.reward.gold}G` : '', r.reward.item ? S.ITEMS[r.reward.item].name : ''].filter(Boolean).join(' + ');
+  pushMenu({
+    title: 'Ashvale Requests',
+    wide: true,
+    rows: () => S.REQUESTS.map((r) => {
+      const st = S.requestState(g.save, r);
+      return {
+        label: `${r.from}`, right: st === 'done' ? 'done' : st === 'ready' ? 'claim!' : 'open',
+        info: `${r.text} Reward: ${rewardText(r)}.`,
+        fn: () => {
+          if (st !== 'ready') { pushDialog([{ who: r.from, text: r.text }, { who: '', text: st === 'done' ? 'You already helped with this one.' : `Reward: ${rewardText(r)}.` }]); return; }
+          const got = S.claimRequest(g, r.id);
+          if (!got) { pushDialog([{ who: 'Lumi', text: 'Our bag is full. Let\'s make some room first.' }]); return; }
+          persist(); sfx('sting_victory', 0.5);
+          pushDialog([{ who: r.from, text: `Thank you, Ember! Here, take this: ${rewardText(r)}.` }]);
+        },
+      };
+    }),
+  });
+}
+function checkChapter() {
+  const c = g.save.chapter || 0, seen = g.save.chapterSeen || 0;
+  if (g.mode !== 'town' || g.map.interior || c <= seen || ui.length || cut) return;
+  g.save.chapterSeen = c; persist();
+  if (c === 1) pushDialog([
+    { who: 'Lumi', text: 'Ember, look! Flags across the square! Word got around that we beat the Hollow Warden.' },
+    { who: 'Dibble', text: "Name's Dibble. I dig up throwing stones and old wands down in the Hollow. My cart's up by the north path." },
+    { who: 'Old Orrin', text: 'Hoo, and folk have started pinning requests on the board by my hut. Help where you can.' },
+  ]);
+  else if (c === 2) pushDialog([
+    { who: 'Lumi', text: 'More flags, and crystals growing at the edge of town. The Depths are waking up the valley.' },
+    { who: 'Wren', text: "Hello! I'm Wren. I kept a lighthouse on the coast, and I saw your tower glow from there. I had to come see." },
+    { who: 'Dibble', text: 'And I found Doze Wands down in the Depths. Fresh stock on the cart!' },
+  ]);
+}
+
 function openStorage() {
   pushMenu({
     title: () => `Storage  ${g.save.storage.length} kept`,
@@ -816,6 +950,7 @@ function openMainMenu() {
     title: 'Menu',
     rows: [
       { label: 'Bag', fn: () => { popUi(); openBag(); } },
+      { label: 'Gear', fn: () => { popUi(); openGear(); } },
       { label: 'Lumi', fn: () => { popUi(); openLumi(); } },
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
@@ -831,7 +966,8 @@ function openStatus() {
     rows: [
       { label: `Ember  Lv ${s.level}`, right: `${s.xp}/${S.xpForLevel(s.level)} XP` },
       { label: 'HP', right: `${g.hero.hp}/${g.hero.maxhp}` },
-      { label: 'Attack / Defense', right: `${s.atk} / ${s.def}` },
+      { label: 'Attack / Defense', right: `${g.hero.atk} / ${g.hero.def}` },
+      { label: 'Gear', right: [s.gear.claw, s.gear.amulet].filter(Boolean).map((k) => S.ITEMS[k].name).join(', ') || 'none' },
       { label: 'Belly', right: `${g.hunger}%` },
       { label: 'Gold', right: `${s.gold}G` },
       { label: 'Lumi HP / SP', right: `${g.lumi.hp}/${g.lumi.maxhp}  ${s.lumi.sp}/${s.lumi.maxsp}` },
@@ -1119,6 +1255,16 @@ function drawHud(now, dt) {
   const low = h.hp <= h.maxhp / 4;
   outlined(`${Math.max(0, h.hp)}/${h.maxhp}`, x, gy, BIG, low ? '#ff6a5a' : grad);
   // hp bar
+  let sx0 = 154;
+  for (const k of Object.keys(h.st || {})) {
+    const label = S.STATUS_NAMES[k] || k;
+    ctx.font = '700 7px "Helvetica Neue", Arial, sans-serif';
+    const w = ctx.measureText(label).width + 6;
+    ctx.fillStyle = { sleep: '#6a4ab0', burn: '#c0501a', slow: '#2a8a7a', confuse: '#a08a1a', kindle: '#c07a10' }[k] || '#555';
+    ctx.beginPath(); ctx.roundRect(sx0, 21, w, 9, 3); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, sx0 + 3, 28);
+    sx0 += w + 3;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(30, 24, 120, 3);
   ctx.fillStyle = low ? '#ff5a4a' : '#7aff8a'; ctx.fillRect(30, 24, 120 * Math.max(0, h.hp) / h.maxhp, 3);
   if (g.mode === 'dungeon') {
@@ -1149,10 +1295,25 @@ function drawHud(now, dt) {
     const p = b.a.clone().lerp(b.b, k).project(camera);
     const sx = (p.x + 1) / 2 * 320, sy = (1 - p.y) / 2 * H;
     const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, 9);
-    gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.4, 'rgba(255,200,60,0.8)'); gr.addColorStop(1, 'rgba(255,120,0,0)');
+    const tint = { stone: ['235,230,220', '170,160,150'], gustwand: ['220,245,255', '120,200,255'], dozewand: ['240,225,255', '170,130,255'], mirewand: ['225,255,235', '100,220,160'] }[b.color];
+    if (tint) { gr.addColorStop(0, `rgba(${tint[0]},1)`); gr.addColorStop(0.4, `rgba(${tint[1]},0.8)`); gr.addColorStop(1, `rgba(${tint[1]},0)`); }
+    else if (b.color === 'spore') { gr.addColorStop(0, 'rgba(255,230,255,1)'); gr.addColorStop(0.4, 'rgba(210,120,200,0.8)'); gr.addColorStop(1, 'rgba(160,60,140,0)'); }
+    else { gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(0.4, 'rgba(255,200,60,0.8)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); }
     ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.fill();
   }
   bolts = bolts.filter((b) => now - b.t0 < 220);
+  for (const b of blasts) {
+    const k = (now - b.t0) / 450;
+    if (k > 1) continue;
+    const p = new THREE.Vector3(b.x, 0.4, b.z).project(camera);
+    const sx = (p.x + 1) / 2 * 320, sy = (1 - p.y) / 2 * H;
+    const r = (b.big ? 60 : 18) * (0.3 + k);
+    const c = b.color === 'sleep' ? '176,138,255' : b.color === 'slow' ? '106,224,192' : '255,160,60';
+    const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    gr.addColorStop(0, `rgba(255,255,230,${0.9 * (1 - k)})`); gr.addColorStop(0.5, `rgba(${c},${0.6 * (1 - k)})`); gr.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+  }
+  blasts = blasts.filter((b) => now - b.t0 < 450);
   // message bar
   if (g.log.length > logShown) { msg = { lines: g.log.slice(Math.max(logShown, g.log.length - 2)), t0: now }; logShown = g.log.length; if (g.log.length > 200) { g.log.splice(0, 100); logShown = g.log.length; } }
   if (msg && now - msg.t0 < 3800 && !ui.length) {
@@ -1421,6 +1582,16 @@ function onExitInterior() {
 function onFloorEnter() {
   const d = g.depth, t = g.save.tut;
   if (g.map.boss) return bossIntroCut();
+  if (S.sideRun(g) && S.sideRun(g).id === 'deep') {
+    if (d === 1) setTimeout(() => pushDialog([{ who: 'Lumi', text: "The Endless Deep. No bottom, as far as anyone knows. It gets meaner every floor. Let's see how far we get!" }]), 500);
+    else if (d % 10 === 0) setTimeout(() => pushDialog([{ who: 'Lumi', text: `${d} floors down! Nobody's been this deep before.` }]), 500);
+    return;
+  }
+  if (S.sideRun(g)) {
+    if (d === 1) setTimeout(() => pushDialog([{ who: 'Lumi', text: "The Sunken Well. Level 1 again and nothing in the bag... we'll have to live off what we find. Stay sharp!" }]), 500);
+    else if (d === 6 || d === 11) setTimeout(() => pushDialog([{ who: 'Lumi', text: d === 6 ? 'The walls are turning to crystal down here. Foes are getting tougher.' : "It's getting hot. The bottom can't be far now." }]), 500);
+    return;
+  }
   if (d === 1 && t.step === 2) {
     t.step = 3; persist();
     setTimeout(() => pushDialog([
@@ -1480,7 +1651,7 @@ function bossDefeated(e) {
 function endingCut() {
   runCut([
     { fade: 'out', dur: 1.2 },
-    { fn: () => { g.save.cleared = true; S.enterTown(g, null); persist(); buildLevel(); playMusicFor(); setTowerLamp(false); }, keep: true },
+    { fn: () => { g.save.cleared = true; g.save.chapterSeen = 3; S.enterTown(g, null); persist(); buildLevel(); playMusicFor(); setTowerLamp(false); }, keep: true },
     { cam: [19.5, 4, 26], look: [19.5, 6.5, 13.5], dur: 0 },
     { fade: 'in', dur: 1.2 },
     { wait: 1.0 },
@@ -1492,8 +1663,24 @@ function endingCut() {
       { who: 'Old Orrin', text: "Hoo! I haven't seen the valley this bright in years. Well done, young Ember. Well done, Lumi." },
       { who: 'Lumi', text: 'We make a pretty good team, huh? ...Hey, I bet the Hollow still has a few secrets left.' },
     ] },
+    // credits roll over a slow tour of the relit town
+    { cam: [6, 5, 20], look: [5, 1, 4], dur: 4 },
+    { card: { big: 'Ember & Lumi', small: 'starring' } },
+    { wait: 2.6 },
+    { cam: [20, 5, 14], look: [19.5, 1, 3], dur: 4 },
+    { card: { big: 'Bram · Old Orrin · Tilly', small: 'with' } },
+    { wait: 2.6 },
+    { card: { big: 'Marlo · Dibble · Wren', small: 'and' } },
+    { wait: 2.6 },
+    { cam: [12, 7, 22], look: [12.5, 0.5, 9.5], dur: 4 },
+    { card: { big: 'Full Stack Assets', small: 'made by' } },
+    { wait: 2.6 },
+    { card: { big: 'Local Forecast - Elevator', small: 'music by Kevin MacLeod (CC BY 4.0)' } },
+    { wait: 2.8 },
+    { cam: [19.5, 3.5, 24], look: [19.5, 7, 13.5], dur: 3 },
     { card: { big: 'Thanks for playing', small: 'Ashlantern' } },
-    { wait: 2.4 },
+    { wait: 2.6 },
+    { say: [{ who: 'Lumi', text: "Ember... Orrin says there's a way down past the great flame now. The Endless Deep. Want to see how far it goes?" }] },
     { camFollow: true, dur: 1.2 },
   ], () => openCredits());
 }
@@ -1524,6 +1711,11 @@ function tutorialTick() {
   if (g.hunger <= 60 && tip('belly', "See the % at the top right? That's your belly. It drops as you walk. Eat a Seed Bun from your BAG before it hits zero.", ['bBag'])) return;
   if (g.hero.hp < g.hero.maxhp * 0.5 && tip('hurt', "You're hurt! Tap LUMI and pick Glow, or drink an Ember Tonic from your BAG. WAIT heals you slowly too.", ['bLumi', 'bBag'])) return;
   if (S.roomOf(g.map, g.hero.x, g.hero.y) < 0 && tip('corridor', 'Long corridor! Turn on DASH to run, or AUTO to explore until something shows up.', ['bDash', 'bAuto'])) return;
+  if ((g.map.traps || []).some((t) => t.seen) && tip('trap', 'A trap! Traps hide in rooms until someone steps on them. Once you spot one, walk around it. My Beacon shows them all.', ['bLumi'])) return;
+  if (Object.keys(g.hero.st || {}).some((k) => k !== 'kindle') && tip('status', "You've got a status effect, see the tag next to your HP. A Clear Herb from Bram fixes all of them.", ['bBag'])) return;
+  if (vis.some((e) => e.kind === 'moth') && tip('moth', "Careful, a Pilfer Moth! It steals items and flies off. Beat it and it drops what it took.", ['bAtk'])) return;
+  if (g.save.bag.some((k) => S.ITEMS[k].kind === 'shot' || S.ITEMS[k].kind === 'wand') && tip('aim', 'Stones and wands fly straight ahead, so face the foe first. Tap FACE, then tilt the stick to aim without moving.', ['bFace'])) return;
+  if (g.save.bag.some((k) => S.isGear(k)) && tip('gear', 'You found some gear! Open your BAG and pick Equip. Bram can sharpen claws and polish charms in town.', ['bBag'])) return;
   if (g.depth >= 2 && tip('face', 'Pro tip: tap FACE, then tilt the stick to turn without stepping. 8WAY locks the stick to diagonals.', ['bFace', 'b8'])) return;
   if (g.depth >= 3 && tip('beacon', "Lost? Tap LUMI and use Beacon. I'll light up the whole floor on the map.", ['bLumi'])) return;
 }
@@ -1605,6 +1797,7 @@ function frame(now) {
       timeline = []; after = []; busyUntil = 0;
       if (fn) fn();
       buildLevel(); showCard(); playMusicFor();
+      if (g.mode === 'town' && !g.map.interior) setTimeout(checkChapter, 1100);
       fade.dir = -1;
       if (fade.post) { const p = fade.post; fade.post = null; p(); }
     }
