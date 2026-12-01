@@ -765,6 +765,10 @@ function trigger(type, to) {
   }
 }
 
+function enterDungeon(depth) {
+  fadeTo(() => { S.enterFloor(g, depth); persist(); }, onFloorEnter);
+}
+
 // ------------------------------------------------------------------ UI stack (dialogs and menus)
 const ui = [];
 const topUi = () => ui[ui.length - 1];
