@@ -545,7 +545,7 @@ export function makeChimneySmoke() {
 // ------------------------------------------------------------ dungeon decor
 export function makePillar(theme) {
   const g = new THREE.Group();
-  const c = theme === 'crystal' ? 0x7a8aa8 : theme === 'ember' ? 0x6a4a3a : 0xa89a84;
+  const c = { crystal: 0x7a8aa8, ember: 0x6a4a3a, archive: 0x6a4a34, tide: 0x4a6a6a, abyss: 0x3a3258 }[theme] || 0xa89a84;
   g.add(mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.9, 12), mat(c, { rough: 0.9 }), 0, 0.95, 0));
   g.add(mesh(new THREE.BoxGeometry(0.7, 0.14, 0.7), mat(new THREE.Color(c).multiplyScalar(0.8).getHex()), 0, 0.07, 0));
   g.add(mesh(new THREE.BoxGeometry(0.7, 0.14, 0.7), mat(new THREE.Color(c).multiplyScalar(0.8).getHex()), 0, 1.86, 0));
@@ -553,7 +553,7 @@ export function makePillar(theme) {
 }
 export function makeRubble(seed, theme) {
   const g = new THREE.Group();
-  const c = theme === 'crystal' ? 0x6a7890 : theme === 'ember' ? 0x4a3028 : 0x8a8070;
+  const c = { crystal: 0x6a7890, ember: 0x4a3028, archive: 0x5a4030, tide: 0x3a5a5a, abyss: 0x2a2448 }[theme] || 0x8a8070;
   for (let i = 0; i < 5; i++) {
     const s = 0.08 + ((seed * (i + 1) * 7) % 10) / 70;
     g.add(mesh(lumpy(s, 0, 0.2, seed + i), mat(c, { rough: 0.95, flat: true }), Math.cos(i * 2.4 + seed) * 0.25, s * 0.6, Math.sin(i * 2.4 + seed) * 0.25));

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as S from './sim.js';
 import * as M from './models.js';
 import * as M2 from './models2.js';
+import * as M3 from './models3.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -406,7 +407,7 @@ function spawnFx(x, y, z, o = {}) {
 }
 function dustPuff(x, z, n = 3) {
   if (tier() === 'low') n = 1;
-  const col = g.mode === 'dungeon' ? ({ stone: 0x9a8c78, crystal: 0x8aa0c8, ember: 0x6a4a3a }[S.areaOf(g).theme]) : 0xb8a888;
+  const col = g.mode === 'dungeon' ? ({ stone: 0x9a8c78, crystal: 0x8aa0c8, ember: 0x6a4a3a, archive: 0x8a7a68, tide: 0x7aa0a0, abyss: 0x6a5a98 }[S.areaOf(g).theme]) : 0xb8a888;
   for (let i = 0; i < n; i++) spawnFx(x + (Math.random() - 0.5) * 0.3, 0.06, z + (Math.random() - 0.5) * 0.3, { color: col, opacity: 0.35, size: 0.18, vx: (Math.random() - 0.5) * 0.4, vy: 0.15 + Math.random() * 0.2, vz: (Math.random() - 0.5) * 0.4, grow: 0.9, life: 0.55 });
 }
 function sparks(x, z, color = 0xffc070, n = 10) {
@@ -497,6 +498,9 @@ function ownMaterials(v) {
 const THEMES = {
   stone: { hdFloor: 'stone', hdWall: 'wall', glow: 0, hdTint: 0xf4ece0, hdWallTint: 0xe8dccc, floor: 'stone_atlas', wall: 'wall', cap: 'cap_stone', floorTint: 0xc9bca8, wallTint: 0xb8a690, capTint: 0x8a8278, fog: 0x0b0a0e, hemiSky: 0x8f9bb8, hemiGround: 0x2a2018, key: 0xffe8cc, dust: 0xffd9a0 },
   crystal: { hdFloor: 'crystal', hdWall: 'cliff', glow: 0.9, hdTint: 0xe8f0ff, hdWallTint: 0xd8e4ff, floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0xa8b8d8, wallTint: 0x8fa3c4, capTint: 0x6a7a90, fog: 0x070c18, hemiSky: 0x7aa0e0, hemiGround: 0x101828, key: 0xd8e8ff, dust: 0x9fdcff },
+  archive: { hdFloor: 'wood', hdWall: 'wall', glow: 0, hdTint: 0xb89878, hdWallTint: 0x9a8070, floor: 'stone_atlas', wall: 'wall', cap: 'cap_stone', floorTint: 0x9a8a78, wallTint: 0x8a7868, capTint: 0x4a3a30, fog: 0x0e0a08, hemiSky: 0xc0a080, hemiGround: 0x20160e, key: 0xffd8a0, dust: 0xffe0b0 },
+  tide: { hdFloor: 'cobble', hdWall: 'cliff', glow: 0.4, hdTint: 0x88b0b0, hdWallTint: 0x6a9a9a, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x7a9a9a, wallTint: 0x5a8080, capTint: 0x2a4a4a, fog: 0x04121a, hemiSky: 0x60b0c8, hemiGround: 0x081a20, key: 0xa0e0ff, dust: 0x9affe8 },
+  abyss: { hdFloor: 'crystal', hdWall: 'cliff', glow: 1.1, hdTint: 0x9a80d0, hdWallTint: 0x6a5a98, floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x7a6aa8, wallTint: 0x5a4a88, capTint: 0x2a2048, fog: 0x07041a, hemiSky: 0x8070e0, hemiGround: 0x100828, key: 0xc8b0ff, dust: 0xc8a0ff },
   ember: { hdFloor: 'lava', hdWall: 'cliffember', glow: 1.8, hdTint: 0xfff0e8, hdWallTint: 0xffe4d8, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_crust', floorTint: 0x9a7a6a, wallTint: 0x8a5a48, capTint: 0x5a3a30, fog: 0x120705, hemiSky: 0xc08070, hemiGround: 0x2a0a04, key: 0xffc8a0, dust: 0xff8a40 },
 };
 
@@ -538,7 +542,20 @@ function buildDungeon() {
       level.add(l);
       lanternSpots.push(new THREE.Vector3(x, 0.9, rm.y - 0.25));
     }
-    if (S.areaOf(g).theme === 'crystal') {
+    const thm = S.areaOf(g).theme;
+    if (thm === 'archive') {
+      // bookcases along the north wall of each room
+      for (let x = rm.x; x < rm.x + rm.w; x += 2) { if (S.isFloor(map, x, rm.y - 1) || rng() < 0.35) continue; const b = M2.makeFurniture('bookcase', tex); b.position.set(x, 0, rm.y - 0.35); M2.shadows(b); level.add(b); }
+    }
+    if (thm === 'tide' || thm === 'abyss') {
+      for (let k = 0; k < 2; k++) {
+        const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
+        const c = M.makeCrystalCluster(k + rm.id * 3);
+        c.traverse((o) => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.set(thm === 'tide' ? 0x6affd8 : 0xb07aff); if (o.material.emissive) o.material.emissive.set(thm === 'tide' ? 0x20a080 : 0x6a30c0); } if (o.isPointLight) o.color.set(thm === 'tide' ? 0x6affd8 : 0xb07aff); });
+        c.position.set(cx + (k ? 0.35 : -0.35), 0, cy); level.add(c);
+      }
+    }
+    if (thm === 'crystal') {
       for (let k = 0; k < 2; k++) {
         const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
         const c = M.makeCrystalCluster(k + rm.id);
@@ -556,7 +573,7 @@ function buildDungeon() {
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 18; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = (Math.random() - 0.5) * 18; }
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   particles = new THREE.Points(pg, new THREE.PointsMaterial({ color: th.dust, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-  particles.userData.rise = S.areaOf(g).theme === 'ember' ? 0.5 : 0.06;
+  particles.userData.rise = S.areaOf(g).theme === 'ember' ? 0.5 : S.areaOf(g).theme === 'tide' ? 0.25 : 0.06;
   level.add(particles);
 }
 
@@ -583,7 +600,7 @@ function addDungeonDecor(map, floors) {
       const rb = M2.makeRubble(x + k * 5, theme); rb.position.set(x + (rr() - 0.5) * 0.4, 0, rm.y - 0.32); level.add(rb);
     }
   }
-  const kinds = theme === 'stone' ? [['moss', 0x9ab070], ['crack', 0x6a6050], ['puddle', 0x8aa0b8]] : theme === 'crystal' ? [['crack', 0x5a6a80], ['glow', 0x5ab8ff, true], ['puddle', 0x8ab0e0]] : [['crack', 0x3a2018], ['glow', 0xff6a20, true], ['growth', 0x8a4a2a]];
+  const kinds = theme === 'archive' ? [['crack', 0x5a4030], ['puddle', 0x3a3050], ['moss', 0x8a8a60]] : theme === 'tide' ? [['puddle', 0x6ad0e0], ['moss', 0x4a9a7a], ['glow', 0x5affd8, true]] : theme === 'abyss' ? [['glow', 0xb07aff, true], ['crack', 0x3a2a60], ['puddle', 0x5a4aa0]] : theme === 'stone' ? [['moss', 0x9ab070], ['crack', 0x6a6050], ['puddle', 0x8aa0b8]] : theme === 'crystal' ? [['crack', 0x5a6a80], ['glow', 0x5ab8ff, true], ['puddle', 0x8ab0e0]] : [['crack', 0x3a2018], ['glow', 0xff6a20, true], ['growth', 0x8a4a2a]];
   for (const [x, y] of floors) {
     if (rr() > 0.13) continue;
     const [k, tint, em] = kinds[Math.floor(rr() * kinds.length)];
@@ -771,7 +788,7 @@ function addEntityView(ent, obj) {
   views.set(ent.id, v);
   return v;
 }
-const foeModel = (e) => (e.boss ? M2.makeBoss(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
+const foeModel = (e) => (e.boss ? (['inkmother', 'colossus', 'keeper'].includes(e.kind) ? M3.makeArchiveBoss(e.kind) : M2.makeBoss(e.kind)) : S.ENEMIES[e.kind] && S.ENEMIES[e.kind].arc ? M3.makeArchiveFoe(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
 const trapViews = new Map();
 function syncTraps() {
   for (const t of g.map.traps || []) {
@@ -1040,8 +1057,12 @@ function runAfter() {
       case 'monsterHouse': if (!g.save.tut.tips.house) { g.save.tut.tips.house = true; persist(); pushDialog([{ who: 'Lumi', text: "A Monster House! This room is packed with foes. Use an orb or my Flare, or back into the corridor so they come one at a time!" }]); }  continue;
       case 'cleared': return cleared();
       case 'sideCleared': {
-        let reward = 0;
-        return fadeTo(() => { reward = S.clearSide(g); persist(); }, () => { sfx('sting_victory', 0.8); pushDialog([{ who: 'Lumi', text: `We did it, all ${S.SIDE.well.floors} floors of the Sunken Well! Bram's going to love this: ${reward} gold. And look, your gear and bag are right where we left them.` }]); });
+        let reward = 0; const which = S.sideRun(g).id;
+        return fadeTo(() => { reward = S.clearSide(g); persist(); }, () => {
+          sfx('sting_victory', 0.8);
+          if (which === 'archive') pushDialog([{ who: 'Lumi', text: `The Drowned Keeper is at rest, and the whole Sunken Archive is ours to read. ${reward} gold, too!` }, { who: 'Old Orrin', text: "Hoo. So the old keepers wrote it all down after all. Bring me any pages you find, little finch. There's more below than either of us knew." }]);
+          else pushDialog([{ who: 'Lumi', text: `We did it, all ${S.SIDE.well.floors} floors of the Sunken Well! Bram's going to love this: ${reward} gold. And look, your gear and bag are right where we left them.` }]);
+        });
       }
       case 'onStairs': if (!dashing && !autoOn) stairsPrompt(); else { stopRun(); stairsPrompt(); } return;
       case 'talk': return talk(e.npc);
@@ -1273,6 +1294,7 @@ function trigger(type, to) {
     const rows = [{ label: 'Go down to 1F', fn: () => { popUi(); enterDungeon(1); } }];
     if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
+    if (g.save.cleared) rows.push({ label: `The Sunken Archive${(g.save.sideClear || {}).archive ? ' (cleared)' : (g.save.sideBest || {}).archive ? ` (best ${g.save.sideBest.archive}F)` : ''}`, fn: () => { closeAllUi(); openArchive(); } });
     if (g.save.cleared) rows.push({ label: `The Endless Deep${(g.save.sideBest || {}).deep ? ` (best ${g.save.sideBest.deep}F)` : ''}`, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'deep'); persist(); }, onFloorEnter); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
@@ -1286,6 +1308,22 @@ function trigger(type, to) {
   }
 }
 
+function openArchive() {
+  const go = () => fadeTo(() => { S.enterSide(g, 'archive'); persist(); }, onFloorEnter);
+  if (!g.save.seen.archive) {
+    g.save.seen.archive = true; persist();
+    pushDialog([
+      { who: 'Lumi', text: 'Ember, look! Where the great flame burns, the floor has cracked open. There are stairs going down... and they smell like old paper and the sea.' },
+      { who: 'Lumi', text: 'Orrin always said the first keepers wrote everything down. Maybe this is where they kept it: a whole archive, sunk under the tower.' },
+      { who: 'Lumi', text: 'Fifteen floors, by the sound of the water. Bring your best gear and plenty of buns!' },
+    ], go);
+    return;
+  }
+  pushMenu({ title: 'The Sunken Archive: 15 floors', wide: true, rows: [
+    { label: 'Go down', info: S.SIDE.archive.rules, fn: () => { closeAllUi(); go(); } },
+    { label: 'Not now', fn: () => popUi() },
+  ] });
+}
 function openWell() {
   const sd = S.SIDE.well;
   if (g.save.best < sd.unlock) {
@@ -2170,8 +2208,8 @@ function bossIntroCut() {
 function bossDefeated(e) {
   if (g.map.stairs && !stairsView) placeStairs();
   sfx('sting_victory', 0.8);
-  const last = g.depth >= S.LAST_FLOOR;
-  pushDialog([{ who: 'Lumi', text: last ? "It's down! The great flame is right below us. Take the stairs, Ember!" : `We beat the ${e.name}! Look, the way down just opened up.` }]);
+  const last = g.depth >= S.lastFloor(g), arc = S.sideRun(g) && S.sideRun(g).id === 'archive';
+  pushDialog([{ who: 'Lumi', text: last && arc ? 'The Keeper is gone. The stairs lead back up into the light. Let\'s go home, Ember!' : last ? "It's down! The great flame is right below us. Take the stairs, Ember!" : `We beat the ${e.name}! Look, the way down just opened up.` }]);
 }
 function endingCut() {
   runCut([

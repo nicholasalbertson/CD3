@@ -90,6 +90,19 @@ export const ENEMIES = {
   wax: { name: 'Wax Slime', hp: 18, atk: 6, def: 2, xp: 12, from: 4, to: 10, trick: 'split' },
 };
 ENEMIES.bramble.inflict = ['sleep', 0.15, 3];
+// The Sunken Archive's own foes. arc is the range of Archive floors they live on; the tower never uses them.
+Object.assign(ENEMIES, {
+  inkling: { name: 'Inkling', hp: 39, atk: 12, def: 5, xp: 34, from: 99, to: 0, arc: [1, 6], inflict: ['slow', 0.25, 5] },
+  pagewisp: { name: 'Page Wisp', hp: 32, atk: 11, def: 4, xp: 32, from: 99, to: 0, arc: [1, 7], trick: 'ranged', shot: 'flings a sharp page' },
+  bookmite: { name: 'Bookmite', hp: 44, atk: 12, def: 7, xp: 36, from: 99, to: 0, arc: [2, 8], trick: 'thief' },
+  quillknight: { name: 'Quill Knight', hp: 56, atk: 15, def: 9, xp: 48, from: 99, to: 0, arc: [3, 9] },
+  driftlamp: { name: 'Drift Lantern', hp: 51, atk: 14, def: 7, xp: 46, from: 99, to: 0, arc: [6, 12], inflict: ['confuse', 0.25, 4] },
+  barnacle: { name: 'Barnacle Golem', hp: 84, atk: 16, def: 13, xp: 62, from: 99, to: 0, arc: [6, 13] },
+  eelstring: { name: 'Eelstring', hp: 48, atk: 17, def: 7, xp: 50, from: 99, to: 0, arc: [7, 14], trick: 'ranged', shot: 'lashes out' },
+  gloomfin: { name: 'Gloomfin', hp: 65, atk: 19, def: 9, xp: 60, from: 99, to: 0, arc: [11, 15], inflict: ['sleep', 0.2, 3] },
+  mirrorshade: { name: 'Mirror Shade', hp: 74, atk: 19, def: 11, xp: 66, from: 99, to: 0, arc: [11, 15], trick: 'split' },
+  hollowchoir: { name: 'Hollow Choir', hp: 69, atk: 21, def: 12, xp: 70, from: 99, to: 0, arc: [12, 15], inflict: ['confuse', 0.3, 4] },
+});
 ENEMIES.glint.inflict = ['slow', 0.2, 5];
 
 export const BOSSES = {
@@ -112,7 +125,22 @@ export const SIDE = {
   well: { id: 'well', name: 'Sunken Well', floors: 15, unlock: 4, reward: 1000, reset: true, rules: 'Start at level 1 with an empty bag and no gear. Gold you find is yours to keep.' },
   // Post-game: no bottom. Normal rules (your own level, bag and gear; fainting costs the bag and half your gold).
   deep: { id: 'deep', name: 'Endless Deep', floors: Infinity, reward: 0, reset: false, rules: 'Bring your own level, bag and gear. It never ends, and it gets tougher every floor.' },
+  // The second dungeon: 15 floors under the relit flame, opened once the tower is cleared.
+  archive: { id: 'archive', name: 'Sunken Archive', floors: 15, reward: 1500, reset: false, own: true,
+    rules: 'Bring your own level, bag and gear. Fainting costs your bag and half your gold.',
+    areas: [{ name: 'Sunken Archive', theme: 'archive' }, { name: 'Drowned Stacks', theme: 'tide' }, { name: 'Abyssal Index', theme: 'abyss' }],
+    bosses: {
+      5: { kind: 'inkmother', name: 'Inkmother', hp: 240, atk: 19, def: 8, xp: 520 },
+      10: { kind: 'colossus', name: 'Tide Colossus', hp: 360, atk: 22, def: 12, xp: 900 },
+      15: { kind: 'keeper', name: 'The Drowned Keeper', hp: 500, atk: 25, def: 14, xp: 1600 },
+    } },
 };
+export function foePool(g, ed = effDepth(g)) {
+  const run = sideRun(g);
+  if (run && SIDE[run.id].own) return Object.keys(ENEMIES).filter((k) => ENEMIES[k].arc && g.depth >= ENEMIES[k].arc[0] && g.depth <= ENEMIES[k].arc[1]);
+  const pd = poolDepth(ed);
+  return Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+}
 export const poolDepth = (ed) => Math.min(10, ed);
 const SIDE_THEMES = ['stone', 'crystal', 'ember'];
 export const sideRun = (g) => g.save.sideRun || null;
@@ -120,6 +148,7 @@ export function effDepth(g, depth = g.depth) {
   const run = sideRun(g);
   if (!run) return depth;
   if (run.id === 'deep') return 9 + Math.floor(depth / 3);
+  if (SIDE[run.id].own) return 10 + depth;
   return Math.max(1, Math.ceil(depth * 10 / SIDE[run.id].floors));
 }
 export function areaOf(g) {
@@ -127,6 +156,7 @@ export function areaOf(g) {
   if (!run) return areaFor(g.depth);
   const sd = SIDE[run.id];
   const band = Math.floor((g.depth - 1) / 5);
+  if (sd.areas) { const a = sd.areas[Math.min(sd.areas.length - 1, band)]; return { name: a.name, theme: a.theme, floors: [band * 5 + 1, band * 5 + 5] }; }
   return { name: sd.name, theme: SIDE_THEMES[run.id === 'deep' ? band % 3 : Math.min(2, band)], floors: [1, sd.floors] };
 }
 export const lastFloor = (g) => (sideRun(g) ? SIDE[sideRun(g).id].floors : LAST_FLOOR);
@@ -300,7 +330,7 @@ export function genFloor(depth, seed) {
   return map;
 }
 
-export function genBossFloor(depth) {
+export function genBossFloor(depth, boss = BOSSES[depth]) {
   const w = 30, h = 26;
   const tiles = new Uint8Array(w * h);
   const roomAt = new Int16Array(w * h).fill(-1);
@@ -315,7 +345,7 @@ export function genBossFloor(depth) {
   for (let j = 14; j < 19; j++) tiles[j * w + 15] = FLOOR;
   // a few pillars in the arena
   for (const [x, y] of [[10, 6], [19, 6], [10, 10], [19, 10]]) tiles[y * w + x] = WALL;
-  return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss: BOSSES[depth] };
+  return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss };
 }
 
 export function genTown(chapter = 0, life = null) {
@@ -473,7 +503,7 @@ export function xpForLevel(lv) { return Math.floor(12 * lv * (lv + 1) / 2); }
 let nextId = 1;
 function makeEnemy(kind, x, y, depth) {
   const d = ENEMIES[kind];
-  const scale = 1 + Math.max(0, depth - d.from) * 0.12;
+  const scale = 1 + Math.max(0, depth - (d.arc ? d.arc[0] : d.from)) * (d.arc ? 0.07 : 0.12);
   const hp = Math.round(d.hp * scale);
   return {
     id: nextId++, kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
@@ -528,7 +558,8 @@ export function enterFloor(g, depth) {
   g.mode = 'dungeon';
   g.depth = depth;
   const side = sideRun(g), ed = effDepth(g, depth);
-  g.map = !side && BOSSES[depth] ? genBossFloor(depth) : genFloor(Math.min(ed, 20), (g.seed + depth * 7919 + g.runId * 104729 + (side ? 55331 : 0)) >>> 0);
+  const bossDef = side ? (SIDE[side.id].bosses || {})[depth] : BOSSES[depth];
+  g.map = bossDef ? genBossFloor(depth, bossDef) : genFloor(Math.min(ed, 20), (g.seed + depth * 7919 + g.runId * 104729 + (side ? 55331 : 0)) >>> 0);
   if (first) g.hunger = 100;
   const prevHp = first ? g.save.maxhp : g.hero.hp;
   const prevLumiHp = first ? g.save.lumi.maxhp : Math.max(1, g.lumi.hp);
@@ -548,11 +579,11 @@ export function enterFloor(g, depth) {
     updateSeen(g);
     return;
   }
-  const pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+  const pool = foePool(g, ed);
   const nEnemies = 4 + Math.floor(Math.min(ed, 16) / 2) + r.int(0, 2);
   for (let i = 0; i < nEnemies; i++) {
     const p = randomFloorSpot(g, true);
-    if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, ed));
+    if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, sideRun(g) && SIDE[sideRun(g).id].own ? depth : ed));
   }
   if (g.map.house !== undefined) {
     const rm = g.map.rooms[g.map.house];
@@ -560,7 +591,7 @@ export function enterFloor(g, depth) {
     for (let i = 0, tries = 0; i < n && tries < 100; tries++) {
       const x = r.int(rm.x, rm.x + rm.w - 1), y = r.int(rm.y, rm.y + rm.h - 1);
       if (occupied(g, x, y)) continue;
-      const e = makeEnemy(r.pick(pool), x, y, ed);
+      const e = makeEnemy(r.pick(pool), x, y, sideRun(g) && SIDE[sideRun(g).id].own ? depth : ed);
       e.dormant = true;
       g.enemies.push(e);
       i++;
@@ -576,6 +607,7 @@ export function enterFloor(g, depth) {
     const p = randomFloorSpot(g, true);
     if (!p) continue;
     if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * ed });
+    else if (side && SIDE[side.id].own && r() < 0.3) g.items.push({ x: p.x, y: p.y, item: r() < 0.7 ? 'bun' : 'loaf' });
     else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + Math.min(ed, 16))))] });
   }
   if (side) { g.save.sideBest = g.save.sideBest || {}; g.save.sideBest[side.id] = Math.max(g.save.sideBest[side.id] || 0, depth); }
@@ -1229,17 +1261,18 @@ function enemyTurn(g, e, ev) {
       e.face = [Math.sign(dx), Math.sign(dy)];
       ev.push({ t: 'spit', from: e.id, to: 0 });
       if (g.rng() < 0.5) applyStatus(g, g.hero, 'confuse', 4, ev);
-      else { const dmg = Math.max(1, e.atk - Math.floor(g.hero.def / 2)); g.hero.hp -= dmg; ev.push({ t: 'damage', id: 0, amount: dmg }); g.log.push(`${e.name} spits spores for ${dmg}!`); if (g.hero.hp <= 0 && heroDown(g, ev)) return 'faint'; }
+      else { const dmg = Math.max(1, e.atk - Math.floor(g.hero.def / 2)); g.hero.hp -= dmg; ev.push({ t: 'damage', id: 0, amount: dmg }); g.log.push(`${e.name} ${ENEMIES[e.kind].shot || 'spits spores'} for ${dmg}!`); if (g.hero.hp <= 0 && heroDown(g, ev)) return 'faint'; }
       return;
     }
   }
   if (e.boss && e.aware) {
     e.bossTurns++;
     if (e.bossTurns % 6 === 0 && g.enemies.length < 3) {
-      const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+      const ed = effDepth(g), pool = foePool(g, ed);
       const spot = freeNeighbour(g, e.x, e.y);
-      if (spot) {
-        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, ed - 1);
+      if (spot && pool.length) {
+        const own = sideRun(g) && SIDE[sideRun(g).id].own;
+        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, own ? g.depth - 1 : ed - 1);
         m.aware = true;
         g.enemies.push(m);
         ev.push({ t: 'summon', id: m.id, by: e.id });
@@ -1358,9 +1391,9 @@ function endTurn(g, ev) {
   if (g.turn % 7 === 0 && g.save.lumi.sp < g.save.lumi.maxsp) g.save.lumi.sp++;
   // new arrivals now and then
   if (g.turn % 45 === 0 && g.enemies.length < 12) {
-    const ed = effDepth(g), pd = poolDepth(ed), pool = Object.keys(ENEMIES).filter((k) => pd >= ENEMIES[k].from && pd <= ENEMIES[k].to);
+    const ed = effDepth(g), pool = foePool(g, ed), own = sideRun(g) && SIDE[sideRun(g).id].own;
     const p = randomFloorSpot(g, true);
-    if (p) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, ed); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
+    if (p && pool.length && !g.map.boss) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, own ? g.depth : ed); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
   }
   updateSeen(g);
   return ev;
