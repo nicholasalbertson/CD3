@@ -212,3 +212,92 @@ export function makeArchiveBoss(kind) {
   root.userData = { kind, body, baseY, boss: true, float };
   return shadows(root);
 }
+
+// ------------------------------------------------------------ garden, crops and town projects
+const CROP_LOOK = { emberroot: [0xff6a2a, 0x4a8a3a], glowberry: [0x7ad8ff, 0x3a7a3a], frostmint: [0xc8f0ff, 0x5aa08a], sunbloom: [0xffd040, 0x4a8a3a], moonpod: [0xd8d0ff, 0x4a6a5a] };
+// state: { empty, crop, growth, days, ready, watered, wilted }
+export function makePlot(state) {
+  const g = new THREE.Group();
+  const soil = std(state.watered ? 0x3a2618 : 0x6a4a30, { rough: 1 });
+  const bed = mesh(new THREE.BoxGeometry(0.86, 0.12, 0.86), soil, 0, 0.06, 0); bed.receiveShadow = true; g.add(bed);
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(0.8, 0.04, 0.08), std(state.watered ? 0x2a1a10 : 0x5a3a24, { rough: 1 }), 0, 0.13, -0.28 + i * 0.28));
+  const rim = std(0x7a5232, { rough: 0.9 });
+  for (const [x, z, w, d] of [[0, 0.45, 0.94, 0.06], [0, -0.45, 0.94, 0.06], [0.45, 0, 0.06, 0.94], [-0.45, 0, 0.06, 0.94]]) g.add(mesh(new THREE.BoxGeometry(w, 0.16, d), rim, x, 0.08, z));
+  if (state.empty) return shadows(g);
+  const [fruit, leafC] = CROP_LOOK[state.crop] || [0xffffff, 0x4a8a3a];
+  const leaf = std(state.wilted ? 0x7a6a3a : leafC, { rough: 0.7 });
+  const k = state.wilted ? 0.6 : Math.min(1, (state.growth + 1) / (state.days + 1));
+  for (let i = 0; i < 3; i++) {
+    const p = new THREE.Group(); p.position.set(-0.26 + i * 0.26, 0.13, 0);
+    const n = 2 + Math.round(k * 4);
+    for (let j = 0; j < n; j++) { const l = mesh(S(0.07, 8, 6), leaf, Math.cos(j * 2.4) * 0.05 * k, 0.05 + k * 0.12 + j * 0.02, Math.sin(j * 2.4) * 0.05 * k, 0.5, 1.4 * (0.5 + k), 0.25); l.rotation.z = Math.cos(j * 2.4) * 0.7; l.rotation.x = Math.sin(j * 2.4) * 0.7; if (state.wilted) l.rotation.z += 1.2; p.add(l); }
+    if (state.ready) { const f = mesh(S(0.06, 10, 8), state.crop === 'sunbloom' ? glow(fruit, 0.5) : std(fruit, { rough: 0.4 }), 0, 0.3, 0.03); p.add(f); if (state.crop === 'sunbloom') for (let q = 0; q < 6; q++) p.add(mesh(S(0.04, 8, 6), std(0xffe060), Math.cos(q) * 0.07, 0.3, Math.sin(q) * 0.07 + 0.03, 1, 0.4, 1)); }
+    g.add(p);
+  }
+  if (state.ready) { const sp = mesh(S(0.05, 8, 6), glow(0xffe8a0, 2), 0, 0.6, 0); sp.userData.noShadow = true; sp.userData.twinkle = true; g.add(sp); }
+  return shadows(g);
+}
+export function makeScarecrow() {
+  const g = new THREE.Group();
+  const wood = std(0x6a4a2a, { rough: 0.9 }), cloth = std(0x8a3a2a, { rough: 0.95 }), straw = std(0xd8b860, { rough: 1 });
+  g.add(mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.5, 6), wood, 0, 0.75, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), wood, 0, 1.1, 0).rotateZ(Math.PI / 2));
+  g.add(mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.5, 10), cloth, 0, 1.0, 0));
+  g.add(mesh(S(0.14, 14, 10), std(0xe8d8b0), 0, 1.42, 0));
+  g.add(mesh(new THREE.ConeGeometry(0.24, 0.22, 14), straw, 0, 1.6, 0));
+  for (const s of [-1, 1]) g.add(mesh(new THREE.ConeGeometry(0.05, 0.16, 6), straw, s * 0.48, 1.08, 0).rotateZ(s * Math.PI / 2));
+  for (const s of [-1, 1]) g.add(mesh(S(0.02, 6, 4), std(0x1a1a1a), s * 0.05, 1.45, 0.13));
+  return shadows(g);
+}
+export function makeLookout() {
+  const g = new THREE.Group();
+  const stone = std(0xd8d0c0, { rough: 0.85 }), red = std(0xb03a2a, { rough: 0.6 });
+  g.add(mesh(new THREE.CylinderGeometry(0.34, 0.44, 2.4, 16), stone, 0, 1.2, 0));
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.CylinderGeometry(0.4 - i * 0.03, 0.41 - i * 0.03, 0.2, 16), red, 0, 0.5 + i * 0.75, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.4, 12, 1, true), std(0xc8e8ff, { opacity: 0.5 }), 0, 2.6, 0));
+  const lamp = mesh(S(0.14, 12, 8), glow(0xfff0b0, 2.2), 0, 2.6, 0); lamp.userData.noShadow = true; g.add(lamp);
+  g.add(mesh(new THREE.ConeGeometry(0.38, 0.4, 16), red, 0, 3.0, 0));
+  return shadows(g);
+}
+export function makeFountain() {
+  const g = new THREE.Group();
+  const stone = std(0xc8c0b0, { rough: 0.8 });
+  g.add(mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.4, 28), stone, 0.5, 0.2, 0.5));
+  const water = new THREE.MeshPhysicalMaterial({ color: 0x5aa8d8, roughness: 0.05, transmission: 0.3, clearcoat: 1 });
+  const pool = mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.05, 28), water, 0.5, 0.38, 0.5); g.add(pool);
+  g.add(mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.9, 12), stone, 0.5, 0.65, 0.5));
+  g.add(mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.12, 20), stone, 0.5, 1.1, 0.5));
+  const spout = mesh(new THREE.ConeGeometry(0.12, 0.4, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8ecff, transparent: true, opacity: 0.55, emissive: new THREE.Color(0x4a8ab0), emissiveIntensity: 0.3 }), 0.5, 1.35, 0.5);
+  spout.rotation.x = Math.PI; spout.userData.noShadow = true; g.add(spout);
+  return shadows(g);
+}
+
+// ------------------------------------------------------------ items: seeds, crops, dishes, materials
+export function makeItem3(key) {
+  const g = new THREE.Group();
+  const inner = new THREE.Group(); inner.position.y = 0.2; g.add(inner);
+  if (key.startsWith('seed_')) {
+    const crop = key.slice(5), [c] = CROP_LOOK[crop] || [0xffffff];
+    inner.add(mesh(S(0.09, 12, 8), std(0xc8a878, { rough: 0.95 }), 0, 0, 0, 1, 1.1, 1));
+    inner.add(mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.05, 8), std(0xa88858), 0, 0.1, 0));
+    inner.add(mesh(S(0.035, 8, 6), std(c, { rough: 0.5 }), 0, 0.01, 0.08, 1, 1, 0.3));
+  } else if (CROP_LOOK[key]) {
+    const [c, l] = CROP_LOOK[key];
+    if (key === 'emberroot') { const r = mesh(new THREE.ConeGeometry(0.06, 0.22, 10), std(c, { rough: 0.6 }), 0, 0, 0); r.rotation.z = Math.PI; inner.add(r); }
+    else inner.add(mesh(S(0.08, 14, 10), key === 'glowberry' || key === 'sunbloom' ? glow(c, 0.6) : std(c, { rough: 0.4 }), 0, 0, 0, key === 'moonpod' ? 0.7 : 1, 1, 1));
+    for (const s of [-1, 1]) inner.add(mesh(S(0.04, 8, 6), std(l), s * 0.03, 0.1, 0, 0.5, 1.4, 0.25));
+  } else if (['emberstew', 'berrytart', 'minttea', 'sunsalad', 'moonsoup', 'heartypie'].includes(key)) {
+    const col = { emberstew: 0xc05a2a, berrytart: 0x5ab0e0, minttea: 0x9ae0c0, sunsalad: 0xf0c040, moonsoup: 0xd0c8f0, heartypie: 0xd89a50 }[key];
+    if (key === 'minttea') { inner.add(mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.1, 14), std(0xf0ece4, { rough: 0.3 }))); inner.add(mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.01, 14), std(col, { rough: 0.1 }), 0, 0.045, 0)); }
+    else if (key === 'heartypie' || key === 'berrytart') { inner.add(mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.06, 18), std(0xd8a060, { rough: 0.7 }))); inner.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.02, 18), std(col, { rough: 0.4 }), 0, 0.035, 0)); }
+    else { inner.add(mesh(new THREE.SphereGeometry(0.11, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), std(0xf0ece4, { rough: 0.3, side: THREE.DoubleSide }))); inner.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 18), std(col, { rough: 0.3 }), 0, -0.02, 0)); }
+    const steam = mesh(S(0.03, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 }), 0, 0.12, 0, 1, 2, 1); steam.userData.noShadow = true; inner.add(steam);
+  } else if (key === 'oldtimber') {
+    for (let i = 0; i < 3; i++) inner.add(mesh(new THREE.BoxGeometry(0.28, 0.05, 0.06), std(0x6a4a2a, { rough: 0.9 }), 0, -0.04 + i * 0.05, (i - 1) * 0.07));
+  } else if (key === 'lanternglass') {
+    inner.add(mesh(new THREE.BoxGeometry(0.16, 0.2, 0.02), new THREE.MeshPhysicalMaterial({ color: 0xd8f0ff, transmission: 0.7, roughness: 0.05, emissive: new THREE.Color(0x6ab0ff), emissiveIntensity: 0.4 })));
+  } else return null;
+  g.add(blob(0.16));
+  g.userData = { inner, kind: 'item' };
+  return shadows(g);
+}

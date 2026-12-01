@@ -383,6 +383,7 @@ function disposeGroup(grp) {
 }
 
 function buildLevel() {
+  occluders = [];
   scene.remove(level);
   disposeGroup(level);
   level = new THREE.Group();
@@ -648,6 +649,34 @@ function townLook() {
   return { L, c, eve, w, life };
 }
 let weatherFx = null, flash = 0;
+const plotObjs = [];
+// Buildings between the camera and Ember fade out, so Ember is never hidden behind a roof or the tower.
+let occluders = [];
+function addOccluder(o) {
+  const mats = [];
+  o.traverse((m) => { if (m.isMesh && m.material && !m.material.isShaderMaterial) { m.material = m.material.clone(); mats.push(m.material); } });
+  o.updateMatrixWorld(true);
+  occluders.push({ box: new THREE.Box3().setFromObject(o), mats, k: 1 });
+}
+const _ray = new THREE.Ray(), _hit = new THREE.Vector3();
+function updateOccluders(dt) {
+  const h = views.get(0); if (!h || !occluders.length) return;
+  const target = new THREE.Vector3(h.x, 0.45, h.z);
+  _ray.origin.copy(camera.position); _ray.direction.copy(target).sub(camera.position);
+  const dist = _ray.direction.length(); _ray.direction.normalize();
+  for (const oc of occluders) {
+    const hit = _ray.intersectBox(oc.box, _hit) && camera.position.distanceTo(_hit) < dist - 0.3;
+    const want = hit ? 0.28 : 1;
+    if (Math.abs(oc.k - want) < 0.01) continue;
+    oc.k += (want - oc.k) * Math.min(1, dt * 8);
+    if (Math.abs(oc.k - want) < 0.01) oc.k = want;
+    for (const m of oc.mats) { const tr = oc.k < 0.999; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = oc.k; m.depthWrite = !tr; }
+  }
+}
+function refreshPlot(i) {
+  const old = plotObjs[i]; if (!old) return;
+  const o = M3.makePlot(S.plotState(g.save, i)); o.position.copy(old.position); level.remove(old); level.add(o); plotObjs[i] = o;
+}
 function makeWeather() {
   weatherFx = null;
   const w = S.calendar(g.save).weather;
@@ -712,12 +741,17 @@ function buildTown() {
     let o;
     if (p.type === 'house') o = M.makeHouse(p, tex);
     else if (p.type === 'tower') o = M.makeTower(p, tex);
+    else if (p.type === 'plot') { o = M3.makePlot(S.plotState(g.save, p.i)); o.position.set(p.x, 0, p.y); plotObjs[p.i] = o; }
+    else if (p.type === 'scarecrow') { o = M3.makeScarecrow(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'lookout') { o = M3.makeLookout(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'fountain') { o = M3.makeFountain(); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'rock') { o = M.makeRock(seed++, 1.2); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'tree') { o = M.makeTree(seed++); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'well') { o = M.makeWell(); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'stall') { o = M2.makeStall(); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'board') { o = M2.makeBoard(); o.position.set(p.x, 0, p.y); }
     if (o) level.add(o);
+    if (o && (p.type === 'house' || p.type === 'tower' || p.type === 'lookout')) addOccluder(o);
   }
   // a ring of trees around the plaza, outside the walkable border
   const rr = S.makeRng(9);
@@ -823,7 +857,7 @@ function syncItems() {
   syncTraps();
   for (const [it, v] of itemViews) if (!g.items.includes(it)) { level.remove(v.obj); itemViews.delete(it); }
   for (const it of g.items) if (!itemViews.has(it)) {
-    const o = M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
+    const o = M3.makeItem3(it.item) || M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
     itemViews.set(it, { obj: o, phase: Math.random() * 6 });
   }
 }
@@ -957,6 +991,7 @@ function animate(dt, now) {
   for (const f of flickers) f.intensity = 2.6 + Math.sin(tt * 13) * 0.4 + Math.sin(tt * 7.7) * 0.3;
   M.foliageTime.value = tt;
   updateWeather(dt);
+  if (g.mode === 'town' && !g.map.interior) updateOccluders(dt);
   if (sky) sky.position.copy(camera.position);
   for (const sm of smokes) {
     const p = sm.geometry.attributes.position;
@@ -1107,6 +1142,9 @@ function morningSummary() {
   const pages = [];
   if (c.sday === 1) pages.push({ who: '', text: `${c.seasonName} has come to Ashvale.` });
   pages.push({ who: '', text: `${c.weekday}, ${c.seasonName} ${c.sday}. ${WEATHER_LINES[c.weather]}` });
+  if (S.hasProject(g.save, 'lookout')) pages.push({ who: 'Wren', text: `From the lookout: tomorrow looks like ${FORECAST[S.weatherFor((g.save.day || 1) + 1)]}.` });
+  const garden = S.gardenOf(g.save).map((_, i) => S.plotState(g.save, i)).filter((p) => p.ready).length;
+  if (garden) pages.push({ who: 'Lumi', text: `${garden} garden plot${garden === 1 ? ' is' : 's are'} ready to harvest!` });
   const sp = S.dailySpecial(g.save);
   pages.push({ who: 'Lumi', text: `Bram's special today is ${S.article(S.ITEMS[sp].name)}, a quarter off.` });
   if (c.festival) pages.push({ who: 'Lumi', text: `Today is the ${c.festival.name}! Everyone's gathering by the well. ${c.festival.text}` });
@@ -1299,11 +1337,15 @@ function talk(id) {
     }
     villagerMenu('shopkeep', { label: 'Shop', fn: () => { popUi(); openShop(); } });
   } else if (id === 'board') {
-    openRequests();
+    pushMenu({ title: 'Town board', rows: [
+      { label: 'Requests', fn: () => { popUi(); openRequests(); } },
+      { label: 'Town projects', right: `${S.PROJECTS.filter((p) => S.hasProject(g.save, p.id)).length}/${S.PROJECTS.length}`, fn: () => { popUi(); openProjects(); } },
+      { label: 'Back', fn: () => popUi() },
+    ] });
   } else if (id === 'elder') {
     villagerMenu('elder', { label: 'Ask for a tip', fn: () => { popUi(); pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }], () => villagerMenu('elder', null)); } });
   } else if (VILLAGER_LINES[id]) {
-    villagerMenu(id, id === 'dibble' ? { label: 'Browse the cart', fn: () => { popUi(); openCart(); } } : null);
+    villagerMenu(id, id === 'dibble' ? { label: 'Browse the cart', fn: () => { popUi(); openCart(); } } : id === 'marlo' ? { label: 'Buy seeds', fn: () => { popUi(); openSeeds(); } } : null);
   }
 }
 
@@ -1320,7 +1362,12 @@ function trigger(type, to) {
     if (g.save.cleared) rows.push({ label: `The Endless Deep${(g.save.sideBest || {}).deep ? ` (best ${g.save.sideBest.deep}F)` : ''}`, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'deep'); persist(); }, onFloorEnter); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
-  } else if (type === 'well') openWell();
+  } else if (type === 'garden') openPlot(to);
+  else if (type === 'stove') openStove();
+  else if (type === 'bakery') openBakery();
+  else if (type === 'lookout') pushDialog([{ who: 'Wren', text: `From up here I can see the weather coming. Tomorrow looks like ${FORECAST[S.weatherFor((g.save.day || 1) + 1)]}.` }]);
+  else if (type === 'fountain') pushDialog([{ who: '', text: 'The fountain splashes softly. Someone has tossed a few coins in for luck.' }]);
+  else if (type === 'well') openWell();
   else if (type === 'storage') openStorage();
   else if (type === 'bed') {
     pushMenu({ title: 'Sleep until morning?', rows: [
@@ -1330,6 +1377,76 @@ function trigger(type, to) {
   }
 }
 
+const FORECAST = { clear: 'clear skies', rain: 'rain', storm: 'a storm', fog: 'fog', snow: 'snow' };
+function openPlot(i) {
+  const st = S.plotState(g.save, i);
+  if (st.empty) {
+    const seeds = g.save.bag.map((k, bi) => [k, bi]).filter(([k]) => S.ITEMS[k].kind === 'seed');
+    if (!seeds.length) { pushDialog([{ who: '', text: 'An empty garden plot. Marlo sells seeds, and you can find them down in the tower too.' }]); return; }
+    pushMenu({ title: 'Plant what?', wide: true, rows: seeds.map(([k, bi]) => ({ label: S.ITEMS[k].name, info: S.ITEMS[k].desc, fn: () => {
+      const r = S.plant(g, i, bi);
+      closeAllUi();
+      if (r && r.refused) { pushDialog([{ who: '', text: r.refused }]); return; }
+      if (r) { sfx('sfx_step', 0.5); dustPuff(plotObjs[i].position.x, plotObjs[i].position.z, 4); g.log.push(`Planted ${S.ITEMS[k].name}. Water it every day it doesn't rain.`); persist(); refreshPlot(i); }
+    } })) });
+    return;
+  }
+  if (st.wilted) { pushMenu({ title: `The ${st.name} wilted`, rows: [{ label: 'Clear the plot', fn: () => { closeAllUi(); S.harvest(g, i); persist(); refreshPlot(i); } }, { label: 'Leave it', fn: () => popUi() }] }); return; }
+  if (st.ready) { const r = S.harvest(g, i); persist(); refreshPlot(i); sfx('sting_victory', 0.4); pushDialog([{ who: '', text: `Harvested ${r.count} ${S.ITEMS[r.crop].name}!` }]); return; }
+  pushMenu({
+    title: `${st.name}: day ${st.growth} of ${st.days}`,
+    info: st.watered ? 'Watered today. It grows overnight.' : 'Thirsty! Water it so it grows tonight.',
+    rows: [
+      { label: st.watered ? 'Watered' : 'Water it', disabled: st.watered, fn: () => { closeAllUi(); S.water(g, i); persist(); refreshPlot(i); sfx('sfx_step', 0.4); g.log.push(`Watered the ${st.name}.`); } },
+      { label: 'Back', fn: () => popUi() },
+    ],
+  });
+}
+function openStove() {
+  pushMenu({
+    title: 'Cook something?',
+    wide: true,
+    info: 'Dishes are better than raw crops. Ingredients come from your garden and Bram.',
+    rows: () => S.RECIPES.map((r) => {
+      const need = Object.entries(r.needs).map(([k, n]) => `${n} ${S.ITEMS[k].name}`).join(', ');
+      const can = S.canCook(g.save, r);
+      return { label: S.ITEMS[r.id].name, right: can ? 'cook' : '', disabled: !can, info: `Needs ${need}. ${S.ITEMS[r.id].desc}`, fn: () => { if (S.cook(g, r.id)) { sfx('sting_victory', 0.4); g.log.push(`You cooked ${S.article(S.ITEMS[r.id].name)}!`); persist(); } } };
+    }),
+  });
+}
+function openBakery() {
+  pushMenu({
+    title: () => `The Bakery   ${g.save.gold}G`,
+    wide: true,
+    rows: () => S.BAKERY_STOCK.map((k) => ({ label: S.ITEMS[k].name, right: `${S.bakeryPrice(k)}G`, info: S.ITEMS[k].desc, disabled: g.save.gold < S.bakeryPrice(k) || g.save.bag.length >= 20, fn: () => { g.save.gold -= S.bakeryPrice(k); g.save.bag.push(k); sfx('sfx_ui', 0.6); persist(); } })),
+  });
+}
+function openSeeds() {
+  const stock = S.SEED_STOCK[S.calendar(g.save).season];
+  pushMenu({
+    title: () => `Marlo's seeds   ${g.save.gold}G`,
+    wide: true,
+    info: 'Marlo only sells what grows this season.',
+    rows: () => stock.map((k) => ({ label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc, disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20, fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); sfx('sfx_ui', 0.6); persist(); } })),
+  });
+}
+function openProjects() {
+  pushMenu({
+    title: () => `Town projects   ${g.save.gold}G`,
+    wide: true,
+    rows: () => S.PROJECTS.map((p) => {
+      const done = S.hasProject(g.save, p.id), ready = S.projectReady(g.save, p);
+      const need = [`${p.gold}G`, ...Object.entries(p.items).map(([k, n]) => `${n} ${S.ITEMS[k].name}`)].join(', ');
+      return { label: p.name, right: done ? 'built' : ready ? 'fund' : '', disabled: done, info: done ? p.desc : `${p.desc} Needs ${need}.`, fn: () => {
+        if (done || !ready) { if (!done) pushDialog([{ who: '', text: `Still needed: ${need}.` }]); return; }
+        pushMenu({ title: `Fund the ${p.name.toLowerCase()}?`, rows: [
+          { label: `Yes, pay ${p.gold}G`, fn: () => { closeAllUi(); const r = S.fundProject(g, p.id); if (!r) return; persist(); fadeTo(() => { g.map = S.genTown(g.save.chapter || 0, S.lifeOf(g.save)); }, () => { buildLevel(); sfx('sting_victory', 0.8); pushDialog([{ who: 'Lumi', text: `The whole town pitched in. The ${p.name.toLowerCase()} is done!` }, { who: '', text: p.desc }]); }); } },
+          { label: 'Not yet', fn: () => popUi() },
+        ] });
+      } };
+    }),
+  });
+}
 function openArchive() {
   const go = () => fadeTo(() => { S.enterSide(g, 'archive'); persist(); }, onFloorEnter);
   if (!g.save.seen.archive) {
