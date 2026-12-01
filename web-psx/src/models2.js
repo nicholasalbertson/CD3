@@ -493,12 +493,12 @@ export function makeFlora(map, rng) {
 
 export function makeHills() {
   const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color: 0x5a8a48, roughness: 1, flatShading: true });
-  const far = new THREE.MeshStandardMaterial({ color: 0x6a88a0, roughness: 1, flatShading: true });
+  const m = new THREE.MeshStandardMaterial({ color: 0x5a8a48, roughness: 1 });
+  const far = new THREE.MeshStandardMaterial({ color: 0x7a96aa, roughness: 1, fog: true });
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;
     const r = 34 + (i % 3) * 6;
-    const h = mesh(lumpy(6 + (i % 4) * 2, 1, 0.15, i), i % 2 ? far : m, 13 + Math.cos(a) * r, -2, 10 + Math.sin(a) * r, 1.6, 0.7, 1.2);
+    const h = mesh(lumpy(6 + (i % 4) * 2, 4, 0.08, i), i % 2 ? far : m, 13 + Math.cos(a) * r, -2, 10 + Math.sin(a) * r, 1.6, 0.7, 1.2);
     g.add(h);
   }
   return g;

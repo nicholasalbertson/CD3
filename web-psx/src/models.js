@@ -57,8 +57,8 @@ export function makeHero() {
   const slate = mat(0x5d7394, { rough: 0.8 });
   body.add(mesh(S(0.3), soot, 0, 0, 0, 1, 0.95, 1.05));
   body.add(mesh(S(0.25), soot, 0, 0.24, 0.04, 1, 0.95, 1));
-  body.add(mesh(S(0.22), ember, 0, -0.01, 0.13, 1.05, 0.95, 0.62));
-  body.add(mesh(S(0.15), cream, 0, -0.13, 0.15, 1.05, 0.7, 0.55));
+  body.add(mesh(S(0.22), ember, 0, -0.01, 0.195, 1.05, 0.95, 0.66));
+  body.add(mesh(S(0.15), cream, 0, -0.13, 0.235, 1.05, 0.7, 0.6));
   // face
   const face = new THREE.Group();
   face.position.set(0, 0.27, 0.225);
@@ -570,15 +570,123 @@ export function makeTower(p, tex) {
   return shadows(g);
 }
 
+// Trees: bark trunk with branches, and a crown of hundreds of leaf cards that catch light like real foliage
+// and sway in the wind. Four shapes are built once and shared, so a whole forest stays cheap.
+export const foliageTime = { value: 0 };
+function mergeGeos(list) {
+  const pos = [], nrm = [], uv = [], col = [];
+  for (const { geo, m, color } of list) {
+    const g2 = geo.index ? geo.toNonIndexed() : geo;
+    g2.applyMatrix4(m);
+    const P = g2.attributes.position, N = g2.attributes.normal, U = g2.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      pos.push(P.getX(i), P.getY(i), P.getZ(i)); nrm.push(N.getX(i), N.getY(i), N.getZ(i)); uv.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0);
+      const c = typeof color === 'function' ? color(P.getX(i), P.getY(i), P.getZ(i)) : color; col.push(c.r, c.g, c.b);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.computeBoundingSphere();
+  return out;
+}
+let treeKit = null;
+function makeTreeKit() {
+  // leaf texture: a spray of small leaves on a clear background
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  for (let i = 0; i < 34; i++) {
+    const lx = 30 + rnd() * 196, ly = 30 + rnd() * 196, a = rnd() * Math.PI * 2, L = 22 + rnd() * 18, W = L * 0.42;
+    x.save(); x.translate(lx, ly); x.rotate(a);
+    const h = 92 + rnd() * 26, l = 26 + rnd() * 16;
+    x.fillStyle = `hsl(${h},${42 + rnd() * 20}%,${l}%)`;
+    x.beginPath(); x.moveTo(-L / 2, 0); x.quadraticCurveTo(0, -W, L / 2, 0); x.quadraticCurveTo(0, W, -L / 2, 0); x.fill();
+    x.strokeStyle = `hsla(${h},40%,${l + 18}%,0.7)`; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke();
+    x.restore();
+  }
+  const leafTex = new THREE.CanvasTexture(c); leafTex.colorSpace = THREE.SRGBColorSpace; leafTex.anisotropy = 4;
+  // bark texture: vertical furrows
+  const bc = document.createElement('canvas'); bc.width = 64; bc.height = 128; const bx = bc.getContext('2d');
+  bx.fillStyle = '#5a4030'; bx.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 70; i++) { bx.fillStyle = `rgba(${20 + rnd() * 40},${14 + rnd() * 26},${10 + rnd() * 16},${0.35 + rnd() * 0.4})`; bx.fillRect(rnd() * 64, rnd() * 128, 1.5 + rnd() * 3, 10 + rnd() * 40); }
+  for (let i = 0; i < 40; i++) { bx.fillStyle = `rgba(150,130,110,${0.15 + rnd() * 0.2})`; bx.fillRect(rnd() * 64, rnd() * 128, 1, 6 + rnd() * 20); }
+  const barkTex = new THREE.CanvasTexture(bc); barkTex.colorSpace = THREE.SRGBColorSpace; barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
+  const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, vertexColors: true });
+  leafMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = foliageTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      vec3 wp = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #else
+      vec3 wp = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      #endif
+      float sway = max(0.0, position.y - 0.9);
+      transformed.x += sin(uTime * 1.3 + wp.x * 0.7 + position.y * 2.0) * 0.035 * sway;
+      transformed.z += cos(uTime * 1.1 + wp.z * 0.6 + position.x * 3.0) * 0.025 * sway;`);
+  };
+  leafMat.customProgramCacheKey = () => 'leafsway';
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.95, vertexColors: true });
+  const shapes = [];
+  for (let v = 0; v < 4; v++) {
+    sd = 101 + v * 977;
+    const wood = [], leaves = [];
+    const trunkH = 1.0 + rnd() * 0.35;
+    const tg = new THREE.CylinderGeometry(0.07, 0.15, trunkH, 9, 4); tg.translate(0, trunkH / 2, 0);
+    // a gentle bend in the trunk
+    const tp = tg.attributes.position; for (let i = 0; i < tp.count; i++) { const y = tp.getY(i); tp.setX(i, tp.getX(i) + Math.sin(y * 2 + v) * 0.04); }
+    tg.computeVertexNormals();
+    const tuv = tg.attributes.uv; for (let i = 0; i < tuv.count; i++) tuv.setY(i, tuv.getY(i) * 2);
+    wood.push({ geo: tg, m: new THREE.Matrix4(), color: (px, py) => new THREE.Color(0.6 + py * 0.25, 0.6 + py * 0.25, 0.6 + py * 0.25) });
+    const crowns = [];
+    const nC = 3 + Math.floor(rnd() * 3);
+    for (let k = 0; k < nC; k++) {
+      const a = (k / nC) * Math.PI * 2 + rnd(), r = k === 0 ? 0 : 0.28 + rnd() * 0.2;
+      crowns.push({ x: Math.cos(a) * r, y: trunkH + 0.35 + rnd() * 0.5 + (k === 0 ? 0.35 : 0), z: Math.sin(a) * r, rx: 0.5 + rnd() * 0.25, ry: 0.42 + rnd() * 0.2 });
+    }
+    for (const cr of crowns.slice(1)) {
+      const len = Math.hypot(cr.x, cr.y - trunkH * 0.75, cr.z);
+      const bg = new THREE.CylinderGeometry(0.025, 0.05, len, 6); bg.translate(0, len / 2, 0);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(cr.x, cr.y - trunkH * 0.75, cr.z).normalize());
+      wood.push({ geo: bg, m: new THREE.Matrix4().compose(new THREE.Vector3(0, trunkH * 0.75, 0), q, new THREE.Vector3(1, 1, 1)), color: new THREE.Color(0.75, 0.75, 0.75) });
+    }
+    const card = new THREE.PlaneGeometry(1, 1);
+    const top = Math.max(...crowns.map((c2) => c2.y + c2.ry)), cx0 = 0, cy0 = trunkH + 0.6;
+    for (const cr of crowns) {
+      const n = Math.round(60 * cr.rx * cr.ry / 0.25);
+      for (let i = 0; i < n; i++) {
+        // points biased toward the crown's surface
+        let dx, dy, dz; do { dx = rnd() * 2 - 1; dy = rnd() * 2 - 1; dz = rnd() * 2 - 1; } while (dx * dx + dy * dy + dz * dz > 1);
+        const k2 = 0.55 + 0.45 * Math.cbrt(rnd());
+        const L = Math.hypot(dx, dy, dz) || 1; dx = dx / L * k2; dy = dy / L * k2; dz = dz / L * k2;
+        const px = cr.x + dx * cr.rx, py = cr.y + dy * cr.ry, pz = cr.z + dz * cr.rx;
+        const sz = 0.36 + rnd() * 0.22;
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28));
+        const m = new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sz, sz, sz));
+        // light the card as part of a rounded crown, not as a flat plane
+        const out = new THREE.Vector3(px - cx0, (py - cy0) * 0.8 + 0.25, pz).normalize();
+        const geo = card.clone();
+        const nr = geo.attributes.normal; for (let j = 0; j < nr.count; j++) nr.setXYZ(j, out.x, out.y, out.z);
+        const shade = 0.55 + 0.45 * Math.min(1, Math.max(0, (py - (cr.y - cr.ry)) / (2 * cr.ry))) * (0.7 + 0.3 * k2);
+        const hue = 0.85 + rnd() * 0.3;
+        leaves.push({ geo, m, color: new THREE.Color(shade * hue, shade * (0.95 + rnd() * 0.1), shade * 0.85) });
+      }
+    }
+    shapes.push({ wood: mergeGeos(wood), leaves: mergeGeos(leaves), top });
+  }
+  return { shapes, leafMat, barkMat };
+}
 export function makeTree(seed = 1) {
+  if (!treeKit) treeKit = makeTreeKit();
+  const sh = treeKit.shapes[Math.abs(seed) % 4];
   const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.0, 10), mat(0x5a3a22, { rough: 0.95 }), 0, 0.5, 0));
-  const leaf = mat(0x3f7a34, { rough: 0.85, flat: true });
-  const leaf2 = mat(0x56963f, { rough: 0.85, flat: true });
-  g.add(mesh(lumpy(0.6, 1, 0.12, seed), leaf, 0, 1.35, 0));
-  g.add(mesh(lumpy(0.42, 1, 0.15, seed + 2), leaf2, 0.3, 1.75, 0.1));
-  g.add(mesh(lumpy(0.38, 1, 0.15, seed + 4), leaf, -0.3, 1.65, -0.1));
-  return shadows(g);
+  const w = new THREE.Mesh(sh.wood, treeKit.barkMat); w.castShadow = true; w.receiveShadow = true;
+  const l = new THREE.Mesh(sh.leaves, treeKit.leafMat); l.castShadow = true; l.receiveShadow = true;
+  g.add(w, l);
+  g.rotation.y = (seed * 1.7) % 6.28;
+  g.userData.tree = true;
+  return g;
 }
 
 export function makeRock(seed = 1, s = 1) {
