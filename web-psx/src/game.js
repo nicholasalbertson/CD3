@@ -439,6 +439,7 @@ function popup(id, text, color) {
 
 function play(ev, moveDur = 0.14) {
   const now = performance.now();
+  if (ev.some((e) => e.t === 'warp')) moveDur = 0;
   syncViews(moveDur);
   let cursor = 0;
   const at = (dt, fn) => timeline.push({ at: now + dt * 1000, fn });
@@ -467,7 +468,7 @@ function play(ev, moveDur = 0.14) {
       case 'pickup': at(cursor, () => sfx('sfx_ui', 0.5)); break;
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
-      case 'warp': syncViews(0); break;
+      case 'warp': break;
       default: after.push(e);
     }
   }
