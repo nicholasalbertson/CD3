@@ -893,7 +893,7 @@ function syncItems() {
   syncTraps();
   for (const [it, v] of itemViews) if (!g.items.includes(it)) { level.remove(v.obj); itemViews.delete(it); }
   for (const it of g.items) if (!itemViews.has(it)) {
-    const o = M3.makeItem3(it.item) || M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
+    const o = M4.makeItem4(it.item, S.ITEMS[it.item]) || M3.makeItem3(it.item) || M2.makeItem2(it.item) || M.makeItem(it.item); o.position.set(it.x, 0, it.y); level.add(o);
     itemViews.set(it, { obj: o, phase: Math.random() * 6 });
   }
 }
@@ -1521,7 +1521,11 @@ function trigger(type, to) {
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
   } else if (type === 'garden') openPlot(to);
-  else if (type === 'stove') openStove();
+  else if (type === 'stove') pushMenu({ title: 'The stove', rows: [
+    { label: 'Cook', info: 'Turn crops into dishes.', fn: () => { popUi(); openStove(); } },
+    { label: 'Forge gear', info: `Fuse two claws or two charms, plus a flux if you like, for ${S.FORGE_FEE}G.`, fn: () => { popUi(); openForge(); } },
+    { label: 'Leave', fn: () => popUi() },
+  ] });
   else if (type === 'bakery') openBakery();
   else if (type === 'lookout') pushDialog([{ who: 'Wren', text: `From up here I can see the weather coming. Tomorrow looks like ${FORECAST[S.weatherFor((g.save.day || 1) + 1)]}.` }]);
   else if (type === 'fountain') pushDialog([{ who: '', text: 'The fountain splashes softly. Someone has tossed a few coins in for luck.' }]);
@@ -1571,6 +1575,43 @@ function openStove() {
       return { label: S.ITEMS[r.id].name, right: can ? 'cook' : '', disabled: !can, info: `Needs ${need}. ${S.ITEMS[r.id].desc}`, fn: () => { if (S.cook(g, r.id)) { sfx('sting_victory', 0.4); g.log.push(`You cooked ${S.article(S.ITEMS[r.id].name)}!`); persist(); } } };
     }),
   });
+}
+// Forging: pick the leading piece, then a second piece of the same kind, then a flux (optional), then confirm.
+const addText = (k) => S.addsOf(k).map((a) => S.ADD_NAMES[a]).join(', ');
+function openForge() {
+  if (!g.save.forgeSeen) { g.save.forgeSeen = true; persist(); pushDialog([{ who: 'Lumi', text: 'Ember, this old stove still runs hot enough to forge with! Put two claws or two charms in, and they melt into one.' }, { who: 'Lumi', text: 'Their levels add up, and up to two add-ons carry over. The first piece you pick leads. A flux can add an effect, or change how the forging goes.' }], openForge); return; }
+  const gearRows = (filter, onPick) => g.save.bag.map((k, i) => ({ k, i })).filter(({ k }) => S.isGear(k) && filter(k)).map(({ k, i }) => ({ label: S.ITEMS[k].name, right: addText(k), info: S.ITEMS[k].desc, fn: () => onPick(i) }));
+  const first = gearRows(() => true, () => {});
+  if (first.length < 2) { pushDialog([{ who: 'Lumi', text: "We need two claws or two charms in the bag to forge. Equipped gear has to come off first." }]); return; }
+  pushMenu({ title: () => `Forge: pick the leading piece   ${g.save.gold}G`, wide: true, info: 'The leading piece decides what the new one becomes.', rows: () => gearRows(() => true, (ai) => {
+    const ak = g.save.bag[ai];
+    const second = gearRows((k) => S.ITEMS[k].kind === S.ITEMS[ak].kind, () => {}).filter((r, j, arr) => arr.length);
+    if (second.length < 2) { pushDialog([{ who: 'Lumi', text: `We need another ${S.ITEMS[ak].kind === 'claw' ? 'claw' : 'charm'} to forge it with.` }]); return; }
+    pushMenu({ title: 'Forge: pick the second piece', wide: true, rows: () => gearRows((k) => S.ITEMS[k].kind === S.ITEMS[ak].kind, (bi) => {
+      if (bi === ai) { pushDialog([{ who: 'Lumi', text: "That's the same piece. Pick a different one." }]); return; }
+      const fluxRows = g.save.bag.map((k, i) => ({ k, i })).filter(({ k }) => S.ITEMS[k].kind === 'flux' && (!S.ITEMS[k].slot || S.ITEMS[k].slot === S.ITEMS[ak].kind));
+      const confirm = (fi) => {
+        const pv = S.forgePreview(g.save, g.save.bag[ai], g.save.bag[bi], fi >= 0 ? g.save.bag[fi] : null);
+        if (pv.error) { pushDialog([{ who: 'Lumi', text: pv.error }]); return; }
+        pushMenu({ title: `Make ${pv.name}?`, wide: true, info: `+${pv.stat} ${pv.kind === 'claw' ? 'attack' : 'defense'}${pv.adds.length ? `. Add-ons: ${pv.adds.map((a) => S.ADD_NAMES[a]).join(', ')}` : ''}. Both pieces${fi >= 0 ? ' and the flux' : ''} are used up.`, rows: [
+          { label: `Forge it for ${S.FORGE_FEE}G`, disabled: g.save.gold < S.FORGE_FEE, fn: () => {
+            const r = S.forge(g, ai, bi, fi);
+            closeAllUi();
+            if (!r || r.error) { pushDialog([{ who: 'Lumi', text: (r && r.error) || "That didn't work." }]); return; }
+            sfx('sting_victory', 0.6); persist();
+            pushDialog([{ who: '', text: `The stove roars... and out comes ${S.article(r.name)}!` }, { who: 'Lumi', text: r.lv >= 8 ? 'That one is strong. Bram could even retire it for a keepsake one day.' : 'Nice! Equip it from your BAG.' }]);
+          } },
+          { label: 'Not yet', fn: () => popUi() },
+        ] });
+      };
+      pushMenu({ title: 'Forge: add a flux?', wide: true, rows: () => [{ label: 'No flux', fn: () => confirm(-1) }, ...fluxRows.map(({ k, i }) => ({ label: S.ITEMS[k].name, info: S.ITEMS[k].desc, fn: () => confirm(i) }))] });
+    }) });
+  }) });
+}
+function openTwinLeaf(leafIdx) {
+  const rows = g.save.bag.map((k, i) => ({ k, i })).filter(({ k, i }) => i !== leafIdx && S.twinnable(k));
+  if (!rows.length) { pushDialog([{ who: '', text: 'Nothing in your bag can be copied.' }]); return; }
+  pushMenu({ title: 'Copy which item?', wide: true, info: S.ITEMS.twinleaf.desc, rows: rows.map(({ k, i }) => ({ label: S.ITEMS[k].name, info: S.ITEMS[k].desc, fn: () => { const c = S.useTwinLeaf(g, leafIdx, i); closeAllUi(); if (c) { sfx('sting_victory', 0.4); g.log.push(`The Twin Leaf made a copy: ${S.ITEMS[c].name}!`); persist(); } } })) });
 }
 function openBakery() {
   pushMenu({
@@ -1679,7 +1720,7 @@ function openBag() {
   if (!bag.length) { pushDialog([{ who: '', text: 'Your bag is empty.' }]); return; }
   pushMenu({
     title: `Bag ${bag.length}/20`,
-    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, right: S.isGear(k) ? 'gear' : '', info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
+    rows: () => g.save.bag.map((k, i) => ({ label: S.ITEMS[k].name, right: S.isGear(k) ? (addText(k) || 'gear') : S.ITEMS[k].kind === 'flux' ? 'flux' : '', info: S.ITEMS[k].desc, fn: () => itemMenu(i) })),
     wide: true,
   });
 }
@@ -1687,7 +1728,7 @@ function openGear() {
   const s = g.save;
   const row = (slot, label) => {
     const k = s.gear[slot];
-    return { label: `${label}: ${k ? S.ITEMS[k].name + (s.gearLv[slot] ? ' +' + s.gearLv[slot] : '') : 'none'}`, info: k ? `${S.ITEMS[k].desc} Tap to take it off (Bram's upgrades on it reset).` : 'Equip one from your BAG.', fn: () => { if (k) { act(() => S.unequip(g, slot)); persist(); } } };
+    return { label: `${label}: ${k ? S.ITEMS[k].name + (s.gearLv[slot] ? ' +' + s.gearLv[slot] : '') : 'none'}`, info: k ? `${S.ITEMS[k].desc} Tap to take it off. Its levels stay with it.` : 'Equip one from your BAG.', fn: () => { if (k) { act(() => S.unequip(g, slot)); persist(); } } };
   };
   pushMenu({ title: () => `Gear  ATK ${g.hero.atk}  DEF ${g.hero.def}`, rows: () => [row('claw', 'Claw'), row('amulet', 'Charm')], wide: true });
 }
@@ -1697,7 +1738,7 @@ function itemMenu(i) {
   pushMenu({
     title: S.ITEMS[k].name,
     rows: [
-      { label: S.isGear(k) ? 'Equip' : S.ITEMS[k].kind === 'shot' ? 'Throw' : S.ITEMS[k].kind === 'wand' ? 'Zap' : 'Use', fn: () => { closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
+      { label: S.isGear(k) ? 'Equip' : S.ITEMS[k].kind === 'shot' || S.ITEMS[k].kind === 'throw' ? 'Throw' : S.ITEMS[k].kind === 'wand' ? 'Zap' : 'Use', fn: () => { if (k === 'twinleaf') { closeAllUi(); openTwinLeaf(i); return; } closeAllUi(); act(() => S.useItem(g, i)); persist(); } },
       { label: 'Drop', disabled: g.mode === 'town', fn: () => { closeAllUi(); act(() => S.dropItem(g, i)); } },
       { label: 'Back', fn: () => popUi() },
     ],
@@ -1733,6 +1774,13 @@ function openShop() {
         const lv = g.save.gearLv[slot] || 0, cost = S.upgradeCost(lv), name = S.ITEMS[g.save.gear[slot]].name;
         return { label: `${slot === 'claw' ? 'Sharpen' : 'Polish'} ${name}`, right: lv >= S.MAX_UPGRADE ? 'max' : `${cost}G`, info: `Bram adds +1 ${slot === 'claw' ? 'attack' : 'defense'} (now +${lv}, up to +${S.MAX_UPGRADE}).`, disabled: lv >= S.MAX_UPGRADE || g.save.gold < cost, fn: () => { if (S.upgradeGear(g, slot)) { g.log.push(`Bram worked on your ${name}. It's +${lv + 1} now.`); sfx('sting_victory', 0.4); persist(); } } };
       }),
+      ...g.save.bag.map((k, i) => ({ k, i })).filter(({ k }) => S.ITEMS[k].forged && S.ITEMS[k].lv >= 8).map(({ k, i }) => ({
+        label: `Retire ${S.ITEMS[k].name}`, right: 'keepsake', info: `Bram melts it down and keeps the best part for you: a ${S.ITEMS[k].lv >= 15 ? 'Heart Keepsake (+8 max HP for good)' : S.ITEMS[k].kind === 'claw' ? 'Claw Keepsake (+1 attack for good)' : 'Charm Keepsake (+1 defense for good)'}. The gear is gone after.`,
+        fn: () => pushMenu({ title: `Retire ${S.ITEMS[k].name}?`, rows: [
+          { label: 'Yes, make a keepsake', fn: () => { const out = S.retireGear(g, i); closeAllUi(); if (out) { g.save.ach = g.save.ach || {}; sfx('sting_victory', 0.6); persist(); pushDialog([{ who: 'Bram', text: `There. All that work, folded into one little ${S.ITEMS[out].name}. Keep it close, or use it and carry it with you for good.` }]); } } },
+          { label: 'Keep it', fn: () => popUi() },
+        ] }),
+      })),
       ...S.shopStock(g.save).map((k) => {
         const special = k === S.dailySpecial(g.save), price = special ? Math.round(S.ITEMS[k].price * 0.75) : S.ITEMS[k].price;
         return {
