@@ -7,13 +7,21 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ------------------------------------------------------------------ storage (safe)
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true }, store.get('ashlantern_psx_settings', {}));
+const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true, quality: 'auto' }, store.get('ashlantern_psx_settings', {}));
+// Graphics tiers. Auto picks High on phones and Ultra on bigger screens.
+const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
+const tier = () => (settings.quality === 'auto' ? (isPhone ? 'high' : 'ultra') : settings.quality);
+const QUALITY_NAMES = { auto: 'Auto', low: 'Low', high: 'High', ultra: 'Ultra' };
 const saveSettings = () => store.set('ashlantern_psx_settings', settings);
 let save = Object.assign(S.newSave(), store.get('ashlantern_psx_save', {}));
 save.lumi = Object.assign(S.newSave().lumi, save.lumi || {});
@@ -50,7 +58,7 @@ const camLook = new THREE.Vector3();
 const hemi = new THREE.HemisphereLight(0x8f9bb8, 0x2a2018, 0.6);
 const sun = new THREE.DirectionalLight(0xfff0e0, 1.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(tier() === 'low' ? 1024 : 2048, tier() === 'low' ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 40 });
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.03;
@@ -59,9 +67,55 @@ const rim = new THREE.DirectionalLight(0x86a6ff, 0.5);
 scene.add(hemi, sun, sun.target, rim, rim.target);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
+// ambient occlusion: soft contact shadows in corners and under everything (Ultra only)
+const gtao = new GTAOPass(scene, camera, 320, 240);
+gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+gtao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 });
+composer.addPass(gtao);
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 192), 0.5, 0.45, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// film grade: gentle contrast curve, warm/cool split, vignette and a little grain
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, vig: { value: 0.32 }, warm: { value: new THREE.Vector3(1.03, 1.0, 0.95) }, cool: { value: new THREE.Vector3(0.94, 0.98, 1.06) }, grain: { value: 0.03 }, hurt: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, vig, grain, hurt; uniform vec3 warm, cool; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(c, vec3(0.299,0.587,0.114));
+      c = mix(c * cool, c * warm, smoothstep(0.15, 0.75, l));
+      c = mix(vec3(l), c, 1.08);
+      c = c*c*(3.0-2.0*c)*0.35 + c*0.65;
+      vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * vig * 2.2;
+      c *= v;
+      c = mix(c, vec3(0.6,0.05,0.03), hurt * (1.0 - v) * 1.6);
+      c += (hash(vUv * 900.0 + time) - 0.5) * grain;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+composer.addPass(grade);
+const smaa = new SMAAPass(320, 240);
+composer.addPass(smaa);
+// image-based lighting from a soft studio room, for believable reflections on every surface
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.environment = envTex;
+let envLevel = 0.5;
+function applyQuality() {
+  const t = tier();
+  gtao.enabled = t === 'ultra';
+  smaa.enabled = t !== 'low';
+  bloom.enabled = settings.bloom;
+  grade.uniforms.grain.value = t === 'low' ? 0 : 0.03;
+  renderer.shadowMap.enabled = settings.shadows;
+  sun.shadow.mapSize.set(t === 'low' ? 1024 : 2048, t === 'low' ? 1024 : 2048);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+}
+function setEnvLevel(k) {
+  envLevel = k;
+  level.traverse((o) => { if (!o.material) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if ('envMapIntensity' in m) m.envMapIntensity = m.userData.env ?? k; });
+}
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa850, 0, 6, 1.4); scene.add(l); return l; });
 
 let W = 320, H = 240, hudScale = 1;
@@ -72,7 +126,9 @@ function resize() {
   stage.classList.toggle('retro', settings.retro);
   renderer.setPixelRatio(settings.retro ? Math.min(1, 320 / w) : dpr);
   renderer.setSize(w, h, false);
-  composer.setPixelRatio(settings.retro ? Math.min(1, 320 / w) : dpr);
+  const pr = settings.retro ? Math.min(1, 320 / w) : tier() === 'low' ? Math.min(dpr, 1.25) : tier() === 'high' ? Math.min(dpr, 1.6) : dpr;
+  renderer.setPixelRatio(pr);
+  composer.setPixelRatio(pr);
   composer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -96,6 +152,74 @@ for (const n of ['stone_atlas', 'wall', 'cap_stone', 'cobble', 'wood', 'dirt', '
 for (const n of ['stone_atlas_n', 'wall_n', 'grass_n', 'cobble_n', 'wood_n', 'crystal_atlas_n', 'lava_atlas_n', 'cliff_n', 'cap_stone_n', 'dirt_n']) tex[n] = loadTex(n, false);
 tex.towerBrick = loadTex('wall', true); tex.towerBrick.repeat.set(6, 3);
 tex.grass = loadTex('grass');
+// High-detail PBR sets (tools/gen_textures.py): albedo, normal, roughness and glow maps, tiled in world space.
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const HD = {};
+function loadHD(name, emissive = false) {
+  const ld = (suf, color) => { const t = loader.load(`assets/hd/${name}_${suf}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  HD[name] = { c: ld('c', true), n: ld('n', false), r: ld('r', false), e: emissive ? ld('e', true) : null };
+  return HD[name];
+}
+for (const n of ['stone', 'wall', 'wood', 'grass', 'dirt', 'cobble']) loadHD(n);
+for (const n of ['cliff', 'cliffember', 'crystal', 'lava']) loadHD(n, true);
+// models and interiors read these keys
+for (const n of ['wood', 'cobble', 'dirt']) { tex[n] = HD[n].c; tex[n + '_n'] = HD[n].n; tex[n + '_r'] = HD[n].r; }
+tex.grass = HD.grass.c; tex.grass_n = HD.grass.n; tex.grass_r = HD.grass.r;
+tex.hdScale = 3;
+// A floor or wall made of many tiles, as one mesh with world-space UVs so textures flow across tiles.
+function tileMesh(cells, mat, y = 0, scale = 3) {
+  const pos = [], uv = [], nrm = [], idx = [];
+  for (const [x, z] of cells) {
+    const b = pos.length / 3;
+    for (const [dx, dz] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { pos.push(x + dx, y, z + dz); uv.push((x + dx) / scale, -(z + dz) / scale); nrm.push(0, 1, 0); }
+    idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeTangents?.();
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.userData.own = true;
+  return m;
+}
+// Walls between the camera and Ember get a soft cut-out so Ember is never hidden behind them.
+const heroU = { value: new THREE.Vector3(0, 0, -999) };
+function cutaway(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uHero = heroU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutPos;').replace('#include <project_vertex>', '#include <project_vertex>\nvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutPos; uniform vec3 uHero;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 d = vCutPos.xz - uHero.xz; float r = length(vec2(d.x, d.y * 0.6)); if (vCutPos.z > uHero.z + 0.4 && vCutPos.y > 0.08 && r < 1.7) { float n = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(12.9898, 78.233))) * 43758.5453); if (n > smoothstep(1.7, 1.1, r) * 0.95) {} else discard; } }');
+  };
+  m.customProgramCacheKey = () => 'cutaway';
+  return m;
+}
+// Only the faces of wall blocks that border open floor, plus their tops, with world-space UVs.
+function wallMesh(map, walls, sideMat, capMat, WH, scale = 2.2) {
+  const P = [[], []], U = [[], []], Nn = [[], []], I = [[], []];
+  const quad = (g, a, b, c, d, n, uvs) => { const base = P[g].length / 3; for (const v of [a, b, c, d]) P[g].push(...v); for (const t of uvs) U[g].push(...t); for (let k = 0; k < 4; k++) Nn[g].push(...n); I[g].push(base, base + 1, base + 2, base, base + 2, base + 3); };
+  for (const [x, z] of walls) {
+    const x0 = x - 0.5, x1 = x + 0.5, z0 = z - 0.5, z1 = z + 0.5, h = WH;
+    const u = (a) => a / scale, v = (b) => b / scale;
+    if (S.isFloor(map, x, z + 1)) quad(0, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], [[u(x0), v(0)], [u(x1), v(0)], [u(x1), v(h)], [u(x0), v(h)]]);
+    if (S.isFloor(map, x, z - 1)) quad(0, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], [[u(-x1), v(0)], [u(-x0), v(0)], [u(-x0), v(h)], [u(-x1), v(h)]]);
+    if (S.isFloor(map, x + 1, z)) quad(0, [x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], [[u(-z1), v(0)], [u(-z0), v(0)], [u(-z0), v(h)], [u(-z1), v(h)]]);
+    if (S.isFloor(map, x - 1, z)) quad(0, [x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], [[u(z0), v(0)], [u(z1), v(0)], [u(z1), v(h)], [u(z0), v(h)]]);
+    quad(1, [x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], [[u(x0), v(-z1)], [u(x1), v(-z1)], [u(x1), v(-z0)], [u(x0), v(-z0)]]);
+  }
+  const grp = new THREE.Group();
+  [sideMat, capMat].forEach((m, gi) => {
+    if (!I[gi].length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P[gi], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(Nn[gi], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(U[gi], 2));
+    geo.setIndex(I[gi]);
+    const mesh = new THREE.Mesh(geo, m); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.own = true;
+    grp.add(mesh);
+  });
+  return grp;
+}
 
 // ------------------------------------------------------------------ audio
 const audio = { ctx: null, buf: {}, music: null, track: null, unlocked: false };
@@ -186,6 +310,7 @@ function buildLevel() {
   if (g.map.npcs) for (const n of g.map.npcs) {
     const v = makeView(npcModel(n.kind), n.x, n.y);
     v.npc = n; v.yaw = v.targetYaw = 0;
+    ownMaterials(v);
     views.set('npc:' + n.id, v);
   }
   addEntityView(g.hero, M.makeHero());
@@ -193,15 +318,84 @@ function buildLevel() {
   for (const e of g.enemies) addEntityView(e, foeModel(e));
   marker = M2.makeMarker(); marker.visible = false; level.add(marker);
   syncItems();
+  fxGroup = new THREE.Group(); level.add(fxGroup); fx.length = 0;
+  setEnvLevel(g.map.interior ? 0.45 : g.mode === 'town' ? 0.75 : 0.3);
   const h = views.get(0);
   camTarget.set(h.x, 0, h.z);
   updateCamera(1);
 }
 
+// ------------------------------------------------------------------ effects: dust, sparks, hit flash, shake, hit-stop
+let fxGroup = new THREE.Group();
+const fx = [];
+const softTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+function spawnFx(x, y, z, o = {}) {
+  const m = new THREE.SpriteMaterial({ map: softTex, color: o.color ?? 0xb8a890, transparent: true, opacity: o.opacity ?? 0.5, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.setScalar(o.size ?? 0.25);
+  fxGroup.add(sp);
+  fx.push({ sp, vx: o.vx ?? 0, vy: o.vy ?? 0.3, vz: o.vz ?? 0, grow: o.grow ?? 0.6, life: o.life ?? 0.6, t: 0, op: m.opacity, grav: o.grav ?? 0 });
+}
+function dustPuff(x, z, n = 3) {
+  if (tier() === 'low') n = 1;
+  const col = g.mode === 'dungeon' ? ({ stone: 0x9a8c78, crystal: 0x8aa0c8, ember: 0x6a4a3a }[S.areaOf(g).theme]) : 0xb8a888;
+  for (let i = 0; i < n; i++) spawnFx(x + (Math.random() - 0.5) * 0.3, 0.06, z + (Math.random() - 0.5) * 0.3, { color: col, opacity: 0.35, size: 0.18, vx: (Math.random() - 0.5) * 0.4, vy: 0.15 + Math.random() * 0.2, vz: (Math.random() - 0.5) * 0.4, grow: 0.9, life: 0.55 });
+}
+function sparks(x, z, color = 0xffc070, n = 10) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = 1 + Math.random() * 2; spawnFx(x, 0.45, z, { color, add: true, opacity: 0.9, size: 0.09, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2, vz: Math.sin(a) * sp, grav: 7, grow: -0.08, life: 0.5 + Math.random() * 0.3 }); }
+  spawnFx(x, 0.5, z, { color, add: true, opacity: 0.8, size: 0.6, vy: 0, grow: 2.5, life: 0.25 });
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.t += dt;
+    const k = f.t / f.life;
+    if (k >= 1) { fxGroup.remove(f.sp); f.sp.material.dispose(); fx.splice(i, 1); continue; }
+    f.vy -= f.grav * dt;
+    f.sp.position.x += f.vx * dt; f.sp.position.y = Math.max(0.02, f.sp.position.y + f.vy * dt); f.sp.position.z += f.vz * dt;
+    f.vx *= 0.96; f.vz *= 0.96;
+    f.sp.scale.multiplyScalar(1 + f.grow * dt);
+    f.sp.material.opacity = f.op * (1 - k);
+  }
+}
+let shakeAmp = 0, hitStop = 0;
+function shake(a) { shakeAmp = Math.max(shakeAmp, a); }
+// Characters: matte surfaces get a fine fur/feather texture and soft sheen, glossy ones a clear coat.
+const furN = (() => { const t = loader.load('assets/hd/fur_n.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t; })();
+function upgradeMat(m) {
+  if (tier() === 'low' || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) return m.clone();
+  const p = new THREE.MeshPhysicalMaterial({
+    color: m.color, roughness: m.roughness, metalness: m.metalness, map: m.map, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity,
+    emissiveMap: m.emissiveMap, flatShading: m.flatShading, side: m.side, transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite,
+  });
+  if (!m.flatShading && m.roughness >= 0.55 && m.metalness < 0.3 && !m.normalMap) {
+    p.normalMap = furN; p.normalScale = new THREE.Vector2(0.45, 0.45);
+    if (tier() === 'ultra') { p.sheen = 0.7; p.sheenRoughness = 0.55; }
+    p.sheenColor = new THREE.Color(m.color).lerp(new THREE.Color(0xffffff), 0.35);
+  } else if (m.roughness < 0.4) {
+    p.clearcoat = 0.8; p.clearcoatRoughness = 0.12; p.normalMap = m.normalMap;
+  } else p.normalMap = m.normalMap;
+  return p;
+}
+// per-entity material copies so a hit flash lights up only the one who was hit
+function ownMaterials(v) {
+  v.mats = [];
+  v.obj.traverse((o) => {
+    if (!o.isMesh || !o.material || o.material.isShaderMaterial || o.material.transparent) return;
+    if (!('emissive' in o.material)) return;
+    o.material = upgradeMat(o.material);
+    v.mats.push({ m: o.material, e: o.material.emissive.clone(), ei: o.material.emissiveIntensity });
+  });
+}
+
 const THEMES = {
-  stone: { floor: 'stone_atlas', wall: 'wall', cap: 'cap_stone', floorTint: 0xc9bca8, wallTint: 0xb8a690, capTint: 0x8a8278, fog: 0x0b0a0e, hemiSky: 0x8f9bb8, hemiGround: 0x2a2018, key: 0xffe8cc, dust: 0xffd9a0 },
-  crystal: { floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0xa8b8d8, wallTint: 0x8fa3c4, capTint: 0x6a7a90, fog: 0x070c18, hemiSky: 0x7aa0e0, hemiGround: 0x101828, key: 0xd8e8ff, dust: 0x9fdcff },
-  ember: { floor: 'stone_atlas', wall: 'cliff', cap: 'cap_crust', floorTint: 0x9a7a6a, wallTint: 0x8a5a48, capTint: 0x5a3a30, fog: 0x120705, hemiSky: 0xc08070, hemiGround: 0x2a0a04, key: 0xffc8a0, dust: 0xff8a40 },
+  stone: { hdFloor: 'stone', hdWall: 'wall', glow: 0, hdTint: 0xf4ece0, hdWallTint: 0xe8dccc, floor: 'stone_atlas', wall: 'wall', cap: 'cap_stone', floorTint: 0xc9bca8, wallTint: 0xb8a690, capTint: 0x8a8278, fog: 0x0b0a0e, hemiSky: 0x8f9bb8, hemiGround: 0x2a2018, key: 0xffe8cc, dust: 0xffd9a0 },
+  crystal: { hdFloor: 'crystal', hdWall: 'cliff', glow: 0.9, hdTint: 0xe8f0ff, hdWallTint: 0xd8e4ff, floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0xa8b8d8, wallTint: 0x8fa3c4, capTint: 0x6a7a90, fog: 0x070c18, hemiSky: 0x7aa0e0, hemiGround: 0x101828, key: 0xd8e8ff, dust: 0x9fdcff },
+  ember: { hdFloor: 'lava', hdWall: 'cliffember', glow: 1.8, hdTint: 0xfff0e8, hdWallTint: 0xffe4d8, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_crust', floorTint: 0x9a7a6a, wallTint: 0x8a5a48, capTint: 0x5a3a30, fog: 0x120705, hemiSky: 0xc08070, hemiGround: 0x2a0a04, key: 0xffc8a0, dust: 0xff8a40 },
 };
 
 function buildDungeon() {
@@ -209,13 +403,15 @@ function buildDungeon() {
   const th = THEMES[S.areaOf(g).theme];
   scene.background = new THREE.Color(th.fog);
   scene.fog = new THREE.Fog(th.fog, 12, 26);
-  hemi.color.set(th.hemiSky); hemi.groundColor.set(th.hemiGround); hemi.intensity = 0.65;
+  hemi.color.set(th.hemiSky); hemi.groundColor.set(th.hemiGround); hemi.intensity = 0.85;
   sun.color.set(th.key); sun.intensity = 1.5;
   rim.intensity = 0.55;
   renderer.toneMappingExposure = 1.1;
-  const floorMat = new THREE.MeshStandardMaterial({ map: tex[th.floor], normalMap: tex[th.floor + '_n'] || null, color: th.floorTint, roughness: 0.92 });
-  const wallMat = new THREE.MeshStandardMaterial({ map: tex[th.wall], normalMap: tex[th.wall + '_n'] || null, color: th.wallTint, roughness: 0.9 });
-  const capMat = new THREE.MeshStandardMaterial({ map: tex[th.cap], color: th.capTint, roughness: 0.95 });
+  const hf = HD[th.hdFloor], hw = HD[th.hdWall];
+  const pbr = (set, tint, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: set.c, normalMap: set.n, roughnessMap: set.r, roughness: 1, color: tint, normalScale: new THREE.Vector2(1.2, 1.2) }, set.e ? { emissiveMap: set.e, emissive: new THREE.Color(0xffffff), emissiveIntensity: th.glow || 0.8 } : {}, extra));
+  const floorMat = pbr(hf, th.hdTint || 0xffffff);
+  const wallMat = pbr(hw, th.hdWallTint || 0xffffff);
+  const capMat = new THREE.MeshStandardMaterial({ map: hw.c, normalMap: hw.n, color: new THREE.Color(th.capTint).multiplyScalar(0.55), roughness: 0.95 });
   const floors = [], walls = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     if (S.isFloor(map, x, y)) { floors.push([x, y]); continue; }
@@ -223,18 +419,9 @@ function buildDungeon() {
     for (const [dx, dy] of S.DIRS8) if (S.isFloor(map, x + dx, y + dy)) { near = true; break; }
     if (near) walls.push([x, y]);
   }
-  const fg = new THREE.PlaneGeometry(1, 1); fg.rotateX(-Math.PI / 2);
-  const fm = new THREE.InstancedMesh(fg, floorMat, floors.length);
-  const mtx = new THREE.Matrix4();
-  floors.forEach(([x, y], i) => { mtx.makeTranslation(x, 0, y); fm.setMatrixAt(i, mtx); });
-  fm.receiveShadow = true;
-  level.add(fm);
+  level.add(tileMesh(floors, floorMat, 0, 3));
   const WH = 1.35;
-  const wg = new THREE.BoxGeometry(1, WH, 1);
-  const wm = new THREE.InstancedMesh(wg, [wallMat, wallMat, capMat, capMat, wallMat, wallMat], walls.length);
-  walls.forEach(([x, y], i) => { mtx.makeTranslation(x, WH / 2, y); wm.setMatrixAt(i, mtx); });
-  wm.castShadow = true; wm.receiveShadow = true;
-  level.add(wm);
+  level.add(wallMesh(map, walls, cutaway(wallMat), cutaway(capMat), WH));
   // lanterns on the north wall of each room, facing the camera
   const rng = S.makeRng(g.depth * 31 + 7);
   for (const rm of map.rooms) {
@@ -311,22 +498,16 @@ function buildTown() {
   rim.intensity = 0.3;
   renderer.toneMappingExposure = 1.0;
   for (const l of lanternLights) l.intensity = 0;
-  const gt = tex.grass.clone(); gt.needsUpdate = true; gt.repeat.set(30, 30);
-  const gn = tex.grass_n.clone(); gn.needsUpdate = true; gn.repeat.set(30, 30);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: gt, normalMap: gn, color: 0xb8d090, roughness: 0.95 }));
+  const rp = (t, n) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(n, n); return c; };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: rp(HD.grass.c, 15), normalMap: rp(HD.grass.n, 15), roughnessMap: rp(HD.grass.r, 15), color: 0xe8f0d8, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(map.w / 2, -0.01, map.h / 2);
   ground.receiveShadow = true;
   level.add(ground);
-  const pathMat = new THREE.MeshStandardMaterial({ map: tex.cobble, normalMap: tex.cobble_n, color: 0xd8c8b0, roughness: 0.9 });
-  const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+  const pathMat = new THREE.MeshStandardMaterial({ map: HD.cobble.c, normalMap: HD.cobble.n, roughnessMap: HD.cobble.r, color: 0xf0e4d0, roughness: 1, normalScale: new THREE.Vector2(1.4, 1.4), polygonOffset: true, polygonOffsetFactor: -1 });
   const seen = new Set();
   const paths = map.paths.filter(([x, y]) => { const k = x + ',' + y; if (seen.has(k)) return false; seen.add(k); return true; });
-  const pm = new THREE.InstancedMesh(pg, pathMat, paths.length);
-  const mtx = new THREE.Matrix4();
-  paths.forEach(([x, y], i) => { mtx.makeTranslation(x, 0.004, y); pm.setMatrixAt(i, mtx); });
-  pm.receiveShadow = true;
-  level.add(pm);
+  level.add(tileMesh(paths, pathMat, 0.004, 2.5));
   let seed = 1;
   for (const p of map.props) {
     let o;
@@ -341,7 +522,7 @@ function buildTown() {
   }
   // a ring of trees around the plaza, outside the walkable border
   const rr = S.makeRng(9);
-  for (let i = -3; i < map.w + 3; i += 1.6) for (const y of [-1.2, -3.2, map.h + 0.4, map.h + 2.4]) {
+  for (let i = -3; i < map.w + 3; i += 1.6) for (const y of [-1.2, -3.2, map.h + 6.5, map.h + 8.5]) {
     const t = M.makeTree(rr.int(1, 50)); t.position.set(i + rr() * 0.8, 0, y + rr() * 0.8); t.scale.setScalar(0.9 + rr() * 0.6); level.add(t);
   }
   for (let j = 0; j < map.h; j += 1.6) for (const x of [-0.8, -2.8, map.w - 0.2, map.w + 1.8]) {
@@ -417,6 +598,7 @@ function makeView(obj, x, y) {
 }
 function addEntityView(ent, obj) {
   const v = makeView(obj, ent.x, ent.y);
+  ownMaterials(v);
   v.ent = ent;
   v.yaw = v.targetYaw = Math.atan2(ent.face[0], ent.face[1]);
   views.set(ent.id, v);
@@ -464,8 +646,9 @@ function updateCamera(k) {
   camTarget.x += (h.x - camTarget.x) * k;
   camTarget.z += (h.z - camTarget.z) * k;
   const off = g.map.interior ? new THREE.Vector3(0, 6.4, 6.6) : g.mode === 'town' ? new THREE.Vector3(0, 8.4, 8.0) : camOffset;
-  camera.position.set(camTarget.x + off.x, off.y, camTarget.z + off.z);
-  camLook.set(camTarget.x, 0.3, camTarget.z + 0.4);
+  const sx = (Math.random() - 0.5) * shakeAmp, sy = (Math.random() - 0.5) * shakeAmp;
+  camera.position.set(camTarget.x + off.x + sx, off.y + sy, camTarget.z + off.z);
+  camLook.set(camTarget.x + sx * 0.5, 0.3, camTarget.z + 0.4);
   camera.lookAt(camLook);
   sun.position.set(camTarget.x - 5, 12, camTarget.z + 6);
   sun.target.position.set(camTarget.x, 0, camTarget.z);
@@ -489,10 +672,20 @@ function animate(dt, now) {
     v.yaw += dy * Math.min(1, dt * 16);
     let ox = 0, oz = 0;
     if (v.lunge > 0) {
-      v.lunge = Math.max(0, v.lunge - dt / 0.22);
-      const s = Math.sin((1 - v.lunge) * Math.PI) * 0.38;
+      v.lunge = Math.max(0, v.lunge - dt / 0.26);
+      const p = 1 - v.lunge;
+      // wind up, strike, settle back
+      const s = p < 0.28 ? -Math.sin(p / 0.28 * Math.PI / 2) * 0.1 : Math.sin((p - 0.28) / 0.72 * Math.PI) * 0.44;
       ox = v.lungeDir[0] * s; oz = v.lungeDir[1] * s;
     }
+    if (v.mats && (v.flashT > 0 || v.flashOn)) {
+      v.flashT = Math.max(0, (v.flashT || 0) - dt);
+      const k = v.flashT / 0.16;
+      for (const q of v.mats) { if (k > 0) { q.m.emissive.setRGB(1, 0.95, 0.9); q.m.emissiveIntensity = 0.9 * k; } else { q.m.emissive.copy(q.e); q.m.emissiveIntensity = q.ei; } }
+      v.flashOn = k > 0;
+    }
+    if (v.t < 1 && v.t > 0 && !v.puffed && (g.mode === 'dungeon' || g.map.town) && v.ent && !v.ent.boss && !(ud.float)) { v.puffed = true; if (Math.random() < 0.7) dustPuff(v.tx, v.tz, 2); }
+    if (v.t >= 1) v.puffed = false;
     if (v.hitT > 0) { v.hitT = Math.max(0, v.hitT - dt); ox += Math.sin(now * 0.09) * 0.06 * (v.hitT / 0.3); }
     v.obj.position.set(v.x + ox, 0, v.z + oz);
     v.obj.rotation.y = v.yaw;
@@ -502,6 +695,8 @@ function animate(dt, now) {
       const ph = moving ? v.t * Math.PI * 2 : 0;
       body.position.y = ud.baseY + (moving ? Math.abs(Math.sin(ph)) * 0.06 : Math.sin(tt * 2.4) * 0.008);
       body.scale.set(1 + Math.sin(tt * 2.4) * 0.01, 1 - Math.sin(tt * 2.4) * 0.01, 1);
+      body.rotation.x += ((moving ? 0.16 : 0) - body.rotation.x) * Math.min(1, dt * 10);
+      if (moving) { const land = Math.max(0, Math.cos(v.t * Math.PI * 2)); body.scale.y *= 1 - land * 0.06; body.scale.x *= 1 + land * 0.04; }
       ud.legs[0].rotation.x = moving ? Math.sin(ph) * 0.6 : 0;
       ud.legs[1].rotation.x = moving ? -Math.sin(ph) * 0.6 : 0;
       const flap = v.lunge > 0 ? Math.sin((1 - v.lunge) * Math.PI) * 1.1 : moving ? Math.sin(ph * 2) * 0.25 : Math.sin(tt * 1.6) * 0.05;
@@ -612,14 +807,20 @@ function play(ev, moveDur = 0.14) {
       case 'damage':
         at(Math.max(0, cursor - 0.08), () => {
           const v = views.get(e.id);
-          if (v) v.hitT = 0.3;
+          if (v) { v.hitT = 0.3; if (!e.quiet) v.flashT = 0.16; }
+          if (!e.quiet) {
+            hitStop = Math.max(hitStop, e.amount >= 20 ? 0.09 : 0.05);
+            if (e.id === 0) { shake(0.12 + Math.min(0.15, e.amount / 120)); grade.uniforms.hurt.value = Math.min(1, 0.35 + e.amount / 40); }
+            else shake(0.04);
+            if (v) sparks(v.x, v.z, e.id === 0 ? 0xff6a50 : 0xfff0c0, tier() === 'low' ? 3 : 6);
+          }
           if (!e.quiet) popup(e.id, String(e.amount), e.id <= 0 ? '#ff7a6a' : '#ffffff');
           if (!e.quiet) sfx(e.id <= 0 ? 'sfx_hurt' : 'sfx_hit', 0.6);
         });
         break;
       case 'miss': at(Math.max(0, cursor - 0.08), () => popup(e.id, 'Miss', '#c8d0ff')); break;
       case 'heal': at(cursor, () => popup(e.id, '+' + e.amount, '#7aff9a')); break;
-      case 'die': at(cursor, () => { const v = views.get(e.id); if (v) v.dieT = 0.0001; }); cursor += 0.12; break;
+      case 'die': at(cursor, () => { const v = views.get(e.id); if (v) { v.dieT = 0.0001; sparks(v.x, v.z, 0xffd890, tier() === 'low' ? 5 : 14); hitStop = Math.max(hitStop, 0.08); } }); cursor += 0.12; break;
       case 'down': at(cursor, () => { const v = views.get(-1); if (v) v.obj.visible = false; }); break;
       case 'levelup': at(cursor, () => { popup(0, 'LEVEL UP!', '#ffe070'); sfx('sting_victory', 0.5); }); cursor += 0.3; break;
       case 'bolt': at(cursor, () => { const a = views.get(0), b = views.get(e.to); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.5, a.z), b: new THREE.Vector3(b.x, 0.4, b.z), t0: performance.now() }); }); cursor += 0.22; break;
@@ -632,7 +833,7 @@ function play(ev, moveDur = 0.14) {
       case 'steal': at(cursor, () => { popup(e.id, 'Snatched!', '#ffd07a'); sfx('sfx_ui', 0.5); }); cursor += 0.25; break;
       case 'split': at(cursor, () => popup(e.from, 'Split!', '#ffe0a0')); break;
       case 'spit': at(cursor, () => { const a = views.get(e.from), b = views.get(0); if (a && b) bolts.push({ a: new THREE.Vector3(a.x, 0.4, a.z), b: new THREE.Vector3(b.x, 0.5, b.z), t0: performance.now(), color: 'spore' }); }); cursor += 0.25; break;
-      case 'blast': at(cursor, () => { blasts.push({ x: e.x, z: e.y, t0: performance.now() }); sfx('sfx_hit', 0.9); }); cursor += 0.25; break;
+      case 'blast': at(cursor, () => { blasts.push({ x: e.x, z: e.y, t0: performance.now() }); sfx('sfx_hit', 0.9); shake(0.22); sparks(e.x, e.y, 0xff8a30, 18); }); cursor += 0.25; break;
       case 'orb': at(cursor, () => { blasts.push({ x: g.hero.x, z: g.hero.y, t0: performance.now(), big: true, color: e.key }); sfx('sfx_ui', 0.7); }); cursor += 0.35; break;
       case 'revive': at(cursor, () => { popup(0, 'Rekindled!', '#ffd060'); sfx('sting_victory', 0.6); }); cursor += 0.4; break;
       case 'monsterHouse': at(cursor, () => { popup(0, 'Monster House!', '#ff6a5a'); sfx('sfx_hurt', 0.8); }); cursor += 0.5; after.push(e); break;
@@ -981,7 +1182,8 @@ function openSettings() {
   pushMenu({
     title: 'Settings',
     rows: [
-      tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
+      tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), { label: 'Graphics', right: () => QUALITY_NAMES[settings.quality] + (settings.quality === 'auto' ? ` (${QUALITY_NAMES[tier()]})` : ''), info: 'Low is fastest. Ultra adds soft contact shadows and full resolution.', fn: () => { const order = ['auto', 'low', 'high', 'ultra']; settings.quality = order[(order.indexOf(settings.quality) + 1) % order.length]; saveSettings(); applySettings(); } },
+      tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
       { label: 'Start a new save', fn: () => pushMenu({ title: 'Erase your progress?', rows: [
         { label: 'Yes, start over', fn: () => { closeAllUi(); g.save = S.newSave(); persist(); S.enterTown(g, 'A fresh start.'); buildLevel(); showCard(); playMusicFor(); } },
         { label: 'No', fn: () => popUi() },
@@ -990,6 +1192,7 @@ function openSettings() {
   });
 }
 function applySettings() {
+  applyQuality();
   renderer.shadowMap.enabled = settings.shadows;
   scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
   resize();
@@ -1779,7 +1982,16 @@ function drawBossBar() {
 let started = false;
 let last = performance.now();
 let titleSpin = 0;
+// One bad frame must never freeze the game: report it once and keep the loop going.
+let frameErrs = 0;
 function frame(now) {
+  try { frameInner(now); } catch (err) {
+    if (frameErrs++ < 3) console.error('frame error', err && err.stack ? err.stack : err);
+    window.__lastFrameErr = String(err && err.stack ? err.stack : err);
+  }
+  requestAnimationFrame(frame);
+}
+function frameInner(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   // timeline callbacks
@@ -1808,7 +2020,11 @@ function frame(now) {
   if (started && !cut) handleInput(dt);
   if (cut) updateCut(dt);
   if (started && !cut && !ui.length && fade.dir === 0 && now >= busyUntil) tutorialTick();
-  animate(dt, now);
+  const adt = hitStop > 0 ? dt * 0.08 : dt;
+  hitStop = Math.max(0, hitStop - dt);
+  shakeAmp = Math.max(0, shakeAmp - dt * 0.9);
+  animate(adt, now);
+  updateFx(adt);
   if (!started) {
     titleSpin += dt * 0.08;
     const c = views.get(0);
@@ -1818,9 +2034,11 @@ function frame(now) {
     }
   } else if (cut) applyCutCamera();
   else updateCamera(Math.min(1, dt * 9));
-  if (settings.bloom) composer.render(); else renderer.render(scene, camera);
+  { const hv = views.get(0); if (hv && g.mode === 'dungeon') heroU.value.set(hv.x, 0, hv.z); else heroU.value.set(0, 0, -999); }
+  grade.uniforms.time.value = (now % 10000) / 1000;
+  grade.uniforms.hurt.value = Math.max(0, grade.uniforms.hurt.value - dt * 2.5);
+  composer.render();
   drawHud(now, dt);
-  requestAnimationFrame(frame);
 }
 
 function start() {
@@ -1833,7 +2051,8 @@ function start() {
 }
 $('title').addEventListener('pointerdown', (e) => { e.preventDefault(); start(); });
 
+applyQuality();
 resize();
 buildLevel();
 requestAnimationFrame(frame);
-window.__ashlantern = { g, renderer, scene };
+window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, get views() { return views; } };
