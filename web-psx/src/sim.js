@@ -47,6 +47,27 @@ export const ITEMS = {
   pebble: { name: 'Gravel Stone', desc: 'Throw it straight ahead: hits the first foe in line for 10.', kind: 'shot', dmg: 10, price: 8 },
   ironspike: { name: 'Iron Spike', desc: 'Throw it straight ahead: hits the first foe in line for 22.', kind: 'shot', dmg: 22, price: 24 },
 };
+// Garden, kitchen and building materials.
+Object.assign(ITEMS, {
+  seed_emberroot: { name: 'Emberroot Seeds', desc: 'Plant in your garden. Grows in spring and autumn, ready in 3 days.', kind: 'seed', crop: 'emberroot', price: 30 },
+  seed_glowberry: { name: 'Glowberry Seeds', desc: 'Plant in your garden. Grows in summer, ready in 4 days.', kind: 'seed', crop: 'glowberry', price: 40 },
+  seed_frostmint: { name: 'Frostmint Seeds', desc: 'Plant in your garden. The one crop that grows in winter, ready in 3 days.', kind: 'seed', crop: 'frostmint', price: 35 },
+  seed_sunbloom: { name: 'Sunbloom Seeds', desc: 'Plant in your garden. Grows in summer, ready in 5 days. Villagers adore the flower.', kind: 'seed', crop: 'sunbloom', price: 60 },
+  seed_moonpod: { name: 'Moonpod Seeds', desc: 'Plant in your garden. Grows in autumn, ready in 4 days.', kind: 'seed', crop: 'moonpod', price: 50 },
+  emberroot: { name: 'Emberroot', desc: 'A warm, peppery root. Fills your belly by 25% and restores 10 HP.', kind: 'dish', belly: 25, heal: 10, price: 30 },
+  glowberry: { name: 'Glowberry', desc: 'A berry that shines faintly. Restores 30 HP.', kind: 'dish', heal: 30, price: 40 },
+  frostmint: { name: 'Frostmint', desc: 'Cool leaves that clear your head. Cures sleep, burn, slow and dizziness.', kind: 'dish', cure: true, heal: 5, price: 35 },
+  sunbloom: { name: 'Sunbloom', desc: 'A golden flower. Everyone in Ashvale loves getting one.', kind: 'dish', heal: 5, price: 90 },
+  moonpod: { name: 'Moonpod', desc: "A silver pod. Refills Lumi's SP by 25.", kind: 'dish', sp: 25, price: 55 },
+  emberstew: { name: 'Ember Stew', desc: 'Fills your belly all the way and restores 40 HP.', kind: 'dish', belly: 100, heal: 40, price: 120 },
+  berrytart: { name: 'Glowberry Tart', desc: 'Restores all HP and fills your belly by 50%.', kind: 'dish', heal: 999, belly: 50, price: 160 },
+  minttea: { name: 'Frostmint Tea', desc: "Cures every ailment, restores 25 HP and 20 of Lumi's SP.", kind: 'dish', cure: true, heal: 25, sp: 20, price: 90 },
+  sunsalad: { name: 'Sunbloom Salad', desc: "Ember's attacks hit 50% harder for 20 turns, and it restores 20 HP.", kind: 'dish', kindle: 20, heal: 20, price: 180 },
+  moonsoup: { name: 'Moonpod Soup', desc: "Refills Lumi's SP and fills your belly by 60%.", kind: 'dish', sp: 99, belly: 60, price: 150 },
+  heartypie: { name: 'Hearthside Pie', desc: 'Restores all HP, fills your belly and fires Ember up for 12 turns.', kind: 'dish', heal: 999, belly: 100, kindle: 12, price: 320 },
+  oldtimber: { name: 'Old Timber', desc: 'Sturdy beams from the deep. Used for town projects.', kind: 'material', price: 40 },
+  lanternglass: { name: 'Lantern Glass', desc: 'Clear glass that holds a glow. Used for town projects.', kind: 'material', price: 60 },
+});
 // Wands: each charge is its own key (gustwand3 -> gustwand2 ...), so the bag stays a plain list.
 export const WANDS = {
   gustwand: { name: 'Gust Wand', max: 5, price: 150, desc: 'Zaps the first foe in front of you: it flies back up to 5 tiles, and takes 8 if it slams into a wall.' },
@@ -385,6 +406,16 @@ export function genTown(chapter = 0, life = null) {
     decor.push({ type: 'bunting', x0: 9, y0: 8.6, x1: 16, y1: 8.6, colors: [0xffd060, 0xff8a5a, 0xffe8a0], h: 2.6 }, { type: 'bunting', x0: 9, y0: 11.6, x1: 16, y1: 11.6, colors: [0xffd060, 0xff8a5a, 0xffe8a0], h: 2.6 });
     for (const [x, y] of [[9.6, 8.6], [15.4, 8.6], [9.6, 11.6], [15.4, 11.6]]) decor.push({ type: 'lantern', x, y });
   }
+  const built = (life && life.projects) || {};
+  if (built.bakery) props.push({ type: 'house', id: 'bakery', x: 21, y: 9, w: 3, h: 2, roof: 0xd08a3a, label: 'Bakery', small: true });
+  if (built.lookout) props.push({ type: 'lookout', x: 23, y: 3, w: 1, h: 1 });
+  if (built.annex) props.push({ type: 'house', id: 'annex', x: 1, y: 16, w: 2, h: 2, roof: 0x6a4a9a, label: 'Library', small: true });
+  if (built.bathhouse) props.push({ type: 'house', id: 'bath', x: 23, y: 12, w: 2, h: 3, roof: 0x4a8ab0, label: 'Bathhouse', small: true, steam: true });
+  if (built.fountain) props.push({ type: 'fountain', x: 5, y: 10, w: 2, h: 2 });
+  if (built.fence) props.push({ type: 'scarecrow', x: 1, y: 18, w: 1, h: 1 });
+  if (built.lanterns) for (const [x, y] of [[3, 6], [13, 6], [22, 6], [20, 9]]) props.push({ type: 'lamp', x, y, w: 1, h: 1 });
+  const plots = 6 + (built.fence ? 2 : 0);
+  for (let i = 0; i < plots; i++) props.push({ type: 'plot', i, x: 2 + i, y: 18, w: 1, h: 1 });
   for (const p of props) block(p.x, p.y, p.w, p.h);
   // Villagers keep routines: where they stand depends on the time of day, the weather and festivals.
   const npcs = [];
@@ -400,6 +431,10 @@ export function genTown(chapter = 0, life = null) {
     door('tower', 19, 16), door('tower', 20, 16),
     { type: 'well', x: 12, y: 9 }, { type: 'well', x: 13, y: 9 }, { type: 'well', x: 12, y: 10 }, { type: 'well', x: 13, y: 10 },
   ];
+  for (const p of props) if (p.type === 'plot') triggers.push({ type: 'garden', to: p.i, x: p.x, y: p.y });
+  if (built.bakery) triggers.push({ type: 'bakery', x: 21, y: 9 }, { type: 'bakery', x: 22, y: 9 }, { type: 'bakery', x: 23, y: 9 });
+  if (built.lookout) triggers.push({ type: 'lookout', x: 23, y: 3 });
+  if (built.fountain) for (const [x, y] of [[5, 10], [6, 10], [5, 11], [6, 11]]) triggers.push({ type: 'fountain', x, y });
   if (chapter >= 1) triggers.push({ type: 'talk', npc: 'dibble', x: 12, y: 4 }, { type: 'talk', npc: 'dibble', x: 13, y: 4 }, { type: 'talk', npc: 'board', x: 3, y: 9 });
   const paths = [];
   for (let i = 2; i < w - 2; i++) paths.push([i, 7], [i, 8]);
@@ -421,9 +456,9 @@ export function villagerSpots(life) {
   const eve = t.clock === 'evening', w = t.weather;
   return {
     tilly: eve ? null : w === 'rain' ? [10, 9] : w === 'snow' ? [9, 9] : [11, 10],
-    marlo: w === 'rain' || w === 'storm' ? null : eve ? [10, 11] : w === 'snow' ? [6, 10] : [22, 8],
+    marlo: w === 'rain' || w === 'storm' ? null : eve ? [10, 11] : w === 'snow' ? [9, 12] : [22, 8],
     dibble: w === 'storm' ? null : [12, 5],
-    wren: eve ? [21, 10] : w === 'rain' ? [11, 12] : [4, 9],
+    wren: eve ? [18, 10] : w === 'rain' ? [11, 12] : [4, 9],
   };
 }
 
@@ -456,6 +491,7 @@ export function genInterior(id) {
     put('plant', 7, 1); put('rug', 3, 3, 3, 2, { walk: true }); put('stove', 7, 3);
     put('window', 2, 0, 1, 1, { wallDeco: true }); put('window', 6, 0, 1, 1, { wallDeco: true });
     triggers.push({ type: 'bed', x: 1, y: 2 }, { type: 'bed', x: 2, y: 2 });
+    triggers.push({ type: 'stove', x: 7, y: 3 });
   } else if (id === 'shop') {
     for (let i = 2; i < 9; i++) put('counter', i, 3);
     npcs.push({ id: 'shopkeep', kind: 'hedgehog', name: 'Bram', x: 5, y: 2 });
@@ -555,6 +591,7 @@ export function enterTown(g, reason) {
 export function enterFloor(g, depth) {
   const first = g.mode === 'town';
   if (first && g.save.clock === 'evening') { g.lastDay = newDay(g); g.log.push('You rested, then set off at first light.'); }
+  const freshDive = first;
   g.mode = 'dungeon';
   g.depth = depth;
   const side = sideRun(g), ed = effDepth(g, depth);
@@ -570,6 +607,7 @@ export function enterFloor(g, depth) {
   g.seen = new Uint8Array(g.map.w * g.map.h);
   g.enemies = [];
   g.items = [];
+  if (freshDive && hasProject(g.save, 'bathhouse')) { g.hero.st = { kindle: 15 }; g.log.push('Fresh from the bathhouse, Ember is fired up!'); }
   const r = g.rng;
   if (g.map.boss) {
     const b = g.map.boss;
@@ -608,6 +646,7 @@ export function enterFloor(g, depth) {
     if (!p) continue;
     if (r() < 0.3) g.items.push({ x: p.x, y: p.y, item: 'gold', amount: r.int(8, 20) * ed });
     else if (side && SIDE[side.id].own && r() < 0.3) g.items.push({ x: p.x, y: p.y, item: r() < 0.7 ? 'bun' : 'loaf' });
+    else if (!(side && SIDE[side.id].reset) && r() < 0.16) g.items.push({ x: p.x, y: p.y, item: r.pick(ed >= 4 ? ['seed_emberroot', 'seed_glowberry', 'seed_frostmint', 'seed_moonpod', 'seed_sunbloom', 'oldtimber', 'lanternglass', 'oldtimber'] : ['seed_emberroot', 'seed_glowberry', 'seed_frostmint', 'oldtimber']) });
     else g.items.push({ x: p.x, y: p.y, item: loot[Math.min(loot.length - 1, Math.floor(r() * (8 + Math.min(ed, 16))))] });
   }
   if (side) { g.save.sideBest = g.save.sideBest || {}; g.save.sideBest[side.id] = Math.max(g.save.sideBest[side.id] || 0, depth); }
@@ -794,6 +833,7 @@ function kill(g, target, ev, by) {
 
 function gainXp(g, xp, ev) {
   const s = g.save;
+  xp = Math.round(xp * (hasProject(s, 'annex') ? 1.1 : 1));
   s.xp += xp;
   while (s.xp >= xpForLevel(s.level)) {
     s.xp -= xpForLevel(s.level);
@@ -975,6 +1015,7 @@ function pickup(g, ev) {
   const it = g.items.find((i) => i.x === g.hero.x && i.y === g.hero.y);
   if (!it) return;
   if (it.item === 'gold') {
+    it.amount = Math.round(it.amount * (hasProject(g.save, 'lanterns') ? 1.1 : 1));
     g.save.gold += it.amount;
     g.items = g.items.filter((i) => i !== it);
     g.log.push(`Picked up ${it.amount} gold.`);
@@ -995,6 +1036,18 @@ export function useItem(g, idx) {
   const it = ITEMS[key];
   if (isGear(key)) return equipItem(g, idx);
   if (g.mode !== 'town' && g.hero.st?.sleep) return sleepTurn(g);
+  if (it.kind === 'seed' || it.kind === 'material') { g.log.push(it.kind === 'seed' ? `Plant the ${it.name} in your garden at home.` : `The ${it.name} is for town projects. Take it to the board.`); return ev; }
+  if (it.kind === 'dish') {
+    g.save.bag.splice(idx, 1);
+    const h = g.hero;
+    if (it.belly) g.hunger = Math.min(100, g.hunger + it.belly);
+    if (it.heal) { const a = Math.min(it.heal, h.maxhp - h.hp); h.hp += a; if (a) ev.push({ t: 'heal', id: 0, amount: a }); }
+    if (it.sp) g.save.lumi.sp = Math.min(g.save.lumi.maxsp, g.save.lumi.sp + it.sp);
+    if (it.cure) h.st = {};
+    if (it.kindle && g.mode !== 'town') applyStatus(g, h, 'kindle', it.kindle, ev);
+    g.log.push(`Ember ate the ${it.name}. Delicious!`);
+    return g.mode === 'town' ? ev : endTurn(g, ev);
+  }
   if (g.mode === 'town' && it.kind !== 'food' && it.kind !== 'heal') {
     g.log.push(`Save the ${it.name} for the dungeon.`);
     return ev;
@@ -1441,17 +1494,17 @@ export function autoDir(g) {
 // ------------------------------------------------------------------ friendship with villagers
 // Points 0-1000, one heart per 100. Each town visit allows one chat bonus and one gift per villager.
 export const FRIENDS = {
-  shopkeep: { name: 'Bram', loves: ['loaf', 'ironspike', 'emberclaw'], likes: ['bun', 'pebble', 'ironclaw', 'tonic'], dislikes: ['blastseed', 'sleepseed'],
+  shopkeep: { name: 'Bram', loves: ['loaf', 'ironspike', 'emberclaw', 'berrytart', 'heartypie'], likes: ['bun', 'pebble', 'ironclaw', 'tonic'], dislikes: ['blastseed', 'sleepseed'],
     gifts: { 3: 'elixir', 6: 'stonecharm' } },
-  elder: { name: 'Old Orrin', loves: ['elixir', 'oil', 'revive'], likes: ['tonic', 'cureherb', 'feather'], dislikes: ['spark', 'blastseed'],
+  elder: { name: 'Old Orrin', loves: ['elixir', 'oil', 'revive', 'minttea'], likes: ['tonic', 'cureherb', 'feather'], dislikes: ['spark', 'blastseed'],
     gifts: { 3: 'revive', 6: 'thriftcharm' } },
-  tilly: { name: 'Tilly', loves: ['loaf', 'sleeporb'], likes: ['bun', 'feather', 'cureherb'], dislikes: ['ironspike', 'pebble'],
+  tilly: { name: 'Tilly', loves: ['loaf', 'sleeporb', 'sunbloom', 'glowberry'], likes: ['bun', 'feather', 'cureherb'], dislikes: ['ironspike', 'pebble'],
     gifts: { 3: 'feather', 6: 'sleeporb' } },
-  marlo: { name: 'Marlo', loves: ['cureherb', 'sleepseed'], likes: ['bun', 'loaf', 'tonic'], dislikes: ['blastseed', 'spark'],
+  marlo: { name: 'Marlo', loves: ['cureherb', 'sleepseed', 'sunbloom', 'emberstew'], likes: ['bun', 'loaf', 'tonic'], dislikes: ['blastseed', 'spark'],
     gifts: { 3: 'loaf', 6: 'leafcharm' } },
-  dibble: { name: 'Dibble', loves: ['ironspike', 'spark', 'gustwand'], likes: ['pebble', 'mirewand', 'dozewand'], dislikes: ['loaf', 'bun'],
+  dibble: { name: 'Dibble', loves: ['ironspike', 'spark', 'gustwand', 'moonpod', 'lanternglass'], likes: ['pebble', 'mirewand', 'dozewand'], dislikes: ['loaf', 'bun'],
     gifts: { 3: 'ironspike', 6: 'gustwand5' } },
-  wren: { name: 'Wren', loves: ['oil', 'feather'], likes: ['tonic', 'sloworb', 'charm'], dislikes: ['blastseed', 'ironspike'],
+  wren: { name: 'Wren', loves: ['oil', 'feather', 'sunbloom', 'moonsoup'], likes: ['tonic', 'sloworb', 'charm'], dislikes: ['blastseed', 'ironspike'],
     gifts: { 3: 'oil', 6: 'charm' } },
 };
 export const GIFT_POINTS = { love: 80, like: 45, neutral: 20, dislike: -15 };
@@ -1548,7 +1601,7 @@ export function calendar(save) {
     weekday: WEEKDAYS[(day - 1) % 7], weather: weatherFor(day), festival: fest, birthdays: bday, clock: save.clock || 'morning',
   };
 }
-export function lifeOf(save) { const c = calendar(save); return { clock: c.clock, weather: c.weather, season: c.season, festival: c.festival && c.clock === 'morning' ? c.festival : null }; }
+export function lifeOf(save) { const c = calendar(save); return { clock: c.clock, weather: c.weather, season: c.season, festival: c.festival && c.clock === 'morning' ? c.festival : null, projects: Object.assign({}, save.projects || {}) }; }
 // The special of the day at Bram's: one item, a quarter off.
 export function dailySpecial(save) {
   const list = shopStock(save);
@@ -1556,6 +1609,7 @@ export function dailySpecial(save) {
 }
 export function newDay(g) {
   const s = g.save;
+  growGarden(s);
   s.day = (s.day || 1) + 1;
   s.clock = 'morning';
   const c = calendar(s);
@@ -1572,3 +1626,108 @@ export function claimFestival(g) {
   (s.bag.length < 20 ? s.bag : s.storage).push(c.festival.gift);
   return c.festival;
 }
+
+// ------------------------------------------------------------------ garden
+// Plots by the south fence. A crop grows one stage each day it was watered (rain waters everything),
+// and only in its seasons. Out of season, a growing crop wilts.
+export const CROPS = {
+  emberroot: { name: 'Emberroot', days: 3, seasons: [0, 2], yield: [2, 3] },
+  glowberry: { name: 'Glowberry', days: 4, seasons: [1], yield: [3, 4] },
+  frostmint: { name: 'Frostmint', days: 3, seasons: [3], yield: [2, 3] },
+  sunbloom: { name: 'Sunbloom', days: 5, seasons: [1], yield: [1, 2] },
+  moonpod: { name: 'Moonpod', days: 4, seasons: [2], yield: [2, 3] },
+};
+export const plotCount = (save) => 6 + (hasProject(save, 'fence') ? 2 : 0);
+export function gardenOf(save) {
+  save.garden = save.garden || [];
+  while (save.garden.length < plotCount(save)) save.garden.push(null);
+  return save.garden;
+}
+export function plotState(save, i) {
+  const p = gardenOf(save)[i];
+  if (!p) return { empty: true };
+  const c = CROPS[p.crop];
+  return { crop: p.crop, name: c.name, growth: p.growth, days: c.days, ready: p.growth >= c.days, watered: p.watered === (save.day || 1) || weatherFor(save.day || 1) === 'rain' || weatherFor(save.day || 1) === 'storm' || hasProject(save, 'pump'), wilted: !!p.wilted };
+}
+export function plant(g, i, bagIndex) {
+  const s = g.save, key = s.bag[bagIndex], it = ITEMS[key];
+  if (!it || it.kind !== 'seed' || gardenOf(s)[i]) return null;
+  const c = CROPS[it.crop], season = calendar(s).season;
+  if (!c.seasons.includes(season)) return { refused: `${c.name} won't grow in ${SEASONS[season].toLowerCase()}.` };
+  s.bag.splice(bagIndex, 1);
+  s.garden[i] = { crop: it.crop, growth: 0, watered: 0 };
+  return { planted: it.crop };
+}
+export function water(g, i) {
+  const p = gardenOf(g.save)[i];
+  if (!p || p.wilted) return false;
+  p.watered = g.save.day || 1;
+  return true;
+}
+export function harvest(g, i) {
+  const s = g.save, st = plotState(s, i);
+  if (st.empty) return null;
+  if (st.wilted) { s.garden[i] = null; return { cleared: true }; }
+  if (!st.ready) return null;
+  const c = CROPS[st.crop], n = c.yield[0] + ((s.day || 1) * 7 + i) % (c.yield[1] - c.yield[0] + 1);
+  let got = 0;
+  for (let k = 0; k < n; k++) { (s.bag.length < 20 ? s.bag : s.storage).push(st.crop); got++; }
+  s.garden[i] = null;
+  s.harvested = (s.harvested || 0) + got;
+  return { crop: st.crop, count: got };
+}
+function growGarden(s) {
+  const today = s.day || 1, nextSeason = Math.floor(today / DAYS_PER_SEASON) % 4;
+  for (let i = 0; i < gardenOf(s).length; i++) {
+    const p = s.garden[i];
+    if (!p || p.wilted) continue;
+    const st = plotState(s, i);
+    if (st.watered && p.growth < CROPS[p.crop].days) p.growth++;
+    if (!CROPS[p.crop].seasons.includes(nextSeason) && p.growth < CROPS[p.crop].days) p.wilted = true;
+  }
+}
+
+// ------------------------------------------------------------------ cooking (the stove at home)
+export const RECIPES = [
+  { id: 'emberstew', needs: { emberroot: 1, bun: 1 } },
+  { id: 'berrytart', needs: { glowberry: 2, loaf: 1 } },
+  { id: 'minttea', needs: { frostmint: 2 } },
+  { id: 'sunsalad', needs: { sunbloom: 1, emberroot: 1 } },
+  { id: 'moonsoup', needs: { moonpod: 2, bun: 1 } },
+  { id: 'heartypie', needs: { emberroot: 2, glowberry: 1, loaf: 1 } },
+];
+export function canCook(save, r) { return Object.entries(r.needs).every(([k, n]) => save.bag.filter((x) => x === k).length >= n); }
+export function cook(g, id) {
+  const s = g.save, r = RECIPES.find((x) => x.id === id);
+  if (!r || !canCook(s, r)) return null;
+  for (const [k, n] of Object.entries(r.needs)) for (let i = 0; i < n; i++) s.bag.splice(s.bag.indexOf(k), 1);
+  s.bag.push(id);
+  s.cooked = s.cooked || {}; s.cooked[id] = (s.cooked[id] || 0) + 1;
+  return r;
+}
+
+// ------------------------------------------------------------------ town projects (funded at the board)
+export const PROJECTS = [
+  { id: 'fence', name: 'Garden fence and scarecrow', gold: 200, items: {}, desc: 'Two more garden plots by the south fence.' },
+  { id: 'pump', name: 'Well pump', gold: 400, items: { pebble: 3 }, desc: 'Your garden stays watered every day.' },
+  { id: 'lanterns', name: 'Lantern Row', gold: 500, items: { lanternglass: 3 }, desc: 'New street lamps, and 10% more gold from every pile you find.' },
+  { id: 'bakery', name: 'The bakery', gold: 800, items: { emberroot: 3, oldtimber: 2 }, desc: "Bram's daughter opens a bakery. Fresh food every day, and buns at half price." },
+  { id: 'lookout', name: "Wren's lookout", gold: 1200, items: { oldtimber: 4, lanternglass: 1 }, desc: "Wren tells you tomorrow's weather every morning." },
+  { id: 'annex', name: 'Library annex', gold: 1500, items: { oldtimber: 3, lanternglass: 2 }, desc: 'Orrin teaches what the keepers knew: 10% more experience from every fight.' },
+  { id: 'bathhouse', name: 'The bathhouse', gold: 2000, items: { lanternglass: 3, oldtimber: 3 }, desc: 'Start every trip down fired up for 15 turns.' },
+  { id: 'fountain', name: 'Plaza fountain', gold: 3000, items: { sunbloom: 2 }, desc: 'A fountain for the plaza. Everyone in town grows a little fonder of you.' },
+];
+export const hasProject = (save, id) => !!(save.projects && save.projects[id]);
+export function projectReady(save, p) { return save.gold >= p.gold && Object.entries(p.items).every(([k, n]) => save.bag.filter((x) => x === k).length >= n); }
+export function fundProject(g, id) {
+  const s = g.save, p = PROJECTS.find((x) => x.id === id);
+  if (!p || hasProject(s, id) || !projectReady(s, p)) return null;
+  s.gold -= p.gold;
+  for (const [k, n] of Object.entries(p.items)) for (let i = 0; i < n; i++) s.bag.splice(s.bag.indexOf(k), 1);
+  s.projects = Object.assign({}, s.projects, { [id]: s.day || 1 });
+  if (id === 'fountain') { friendData(s); for (const f of Object.keys(FRIENDS)) s.friends[f] = Math.min(1000, (s.friends[f] || 0) + 100); }
+  return p;
+}
+export const BAKERY_STOCK = ['bun', 'loaf', 'emberstew', 'berrytart'];
+export const bakeryPrice = (k) => (k === 'bun' ? Math.round(ITEMS.bun.price / 2) : ITEMS[k].price);
+export const SEED_STOCK = { 0: ['seed_emberroot'], 1: ['seed_glowberry', 'seed_sunbloom'], 2: ['seed_emberroot', 'seed_moonpod'], 3: ['seed_frostmint'] };
