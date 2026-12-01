@@ -1,0 +1,214 @@
+// Ashlantern: the Sunken Archive's foes and bosses. All designs original to this project.
+import * as THREE from 'three';
+
+const S = (r, w = 24, h = 16) => new THREE.SphereGeometry(r, w, h);
+function mesh(geo, material, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  return m;
+}
+function shadows(g) {
+  g.traverse((o) => { if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: o.rough ?? 0.7, metalness: o.metal ?? 0 }, o.emissive !== undefined ? { emissive: new THREE.Color(o.emissive), emissiveIntensity: o.ei ?? 1 } : {}, o.opacity !== undefined ? { transparent: true, opacity: o.opacity, depthWrite: o.opacity > 0.8 } : {}, o.side ? { side: o.side } : {}));
+const glossy = (color, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 }, o));
+const glow = (color, i = 1.6) => new THREE.MeshStandardMaterial({ color, emissive: new THREE.Color(color), emissiveIntensity: i, roughness: 0.4 });
+function eyes(group, r, sep, y, z, color = 0xffffff, glowing = false) {
+  for (const s of [-1, 1]) {
+    const e = mesh(S(r, 12, 8), glowing ? glow(color, 2.2) : new THREE.MeshBasicMaterial({ color }), s * sep, y, z, 1, 1, 0.6);
+    e.userData.noShadow = true; group.add(e);
+    if (!glowing) group.add(mesh(S(r * 0.45, 8, 6), new THREE.MeshBasicMaterial({ color: 0x0a0a12 }), s * sep, y, z + r * 0.45));
+  }
+}
+function blob(r) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.userData.noShadow = true;
+  return m;
+}
+function lumpy(r, detail, amt, seed) {
+  const g = new THREE.IcosahedronGeometry(r, detail);
+  const p = g.attributes.position; const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 9 + seed) * Math.cos(v.y * 7 + seed * 2) * Math.sin(v.z * 8 + seed * 3);
+    v.multiplyScalar(1 + n * amt); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function tube(points, r, material) {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, 20, r, 8), material);
+}
+let pageTex = null;
+function paperTexture() {
+  if (pageTex) return pageTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 96; const x = c.getContext('2d');
+  x.fillStyle = '#efe4c8'; x.fillRect(0, 0, 64, 96);
+  x.fillStyle = 'rgba(60,40,30,0.55)';
+  for (let y = 10; y < 90; y += 7) x.fillRect(6, y, 30 + ((y * 13) % 22), 2);
+  x.strokeStyle = 'rgba(120,90,60,0.5)'; x.strokeRect(1, 1, 62, 94);
+  pageTex = new THREE.CanvasTexture(c); pageTex.colorSpace = THREE.SRGBColorSpace;
+  return pageTex;
+}
+
+// ------------------------------------------------------------ foes
+export function makeArchiveFoe(kind) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  let baseY = 0.3, float = false, shadowR = 0.32;
+  if (kind === 'inkling') {
+    const ink = glossy(0x14142a, { sheen: 0.4, sheenColor: new THREE.Color(0x4a4aa0) });
+    body.add(mesh(lumpy(0.27, 3, 0.07, 2.2), ink, 0, 0, 0, 1.1, 0.8, 1.1));
+    for (let i = 0; i < 5; i++) { const a = i * 1.25; body.add(mesh(S(0.06, 10, 8), ink, Math.cos(a) * 0.24, -0.16, Math.sin(a) * 0.24, 1, 1.8, 1)); }
+    eyes(body, 0.05, 0.09, 0.07, 0.24);
+    baseY = 0.22;
+  } else if (kind === 'pagewisp') {
+    const paper = new THREE.MeshStandardMaterial({ map: paperTexture(), side: THREE.DoubleSide, roughness: 0.9 });
+    for (let i = 0; i < 7; i++) {
+      const pg = new THREE.PlaneGeometry(0.22, 0.3, 4, 1);
+      const pp = pg.attributes.position; for (let k = 0; k < pp.count; k++) pp.setZ(k, Math.sin(pp.getX(k) * 9) * 0.03);
+      pg.computeVertexNormals();
+      const m = mesh(pg, paper, Math.cos(i * 0.9) * 0.12, Math.sin(i * 1.7) * 0.08, Math.sin(i * 0.9) * 0.12);
+      m.rotation.set(Math.sin(i) * 0.6, i * 0.9, Math.cos(i) * 0.4); body.add(m);
+    }
+    const core = mesh(S(0.07, 12, 8), glow(0xffd27a, 2.4)); core.userData.noShadow = true; body.add(core);
+    baseY = 0.6; float = true;
+  } else if (kind === 'bookmite') {
+    const cover = std(0x6a2a24, { rough: 0.6 }), page = std(0xe8dcc0, { rough: 0.9 }), leg = std(0x2a1a14);
+    for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(0.22, 0.04, 0.36), cover, s * 0.11, 0.12, 0); c.rotation.z = s * 0.35; body.add(c); }
+    body.add(mesh(new THREE.BoxGeometry(0.34, 0.12, 0.32), page, 0, 0.02, 0));
+    body.add(mesh(S(0.09, 12, 8), std(0x3a1a14), 0, 0.02, 0.2, 1.2, 0.8, 1));
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const l = mesh(new THREE.CylinderGeometry(0.012, 0.01, 0.18, 5), leg, s * 0.19, -0.06, -0.1 + k * 0.1); l.rotation.z = s * 0.9; body.add(l); }
+    for (const s of [-1, 1]) { const a = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 4), leg, s * 0.04, 0.09, 0.3); a.rotation.x = 1.0; a.rotation.z = -s * 0.4; body.add(a); }
+    eyes(body, 0.022, 0.045, 0.05, 0.27, 0xffe080, true);
+    baseY = 0.14;
+  } else if (kind === 'quillknight') {
+    const armor = new THREE.MeshPhysicalMaterial({ color: 0x3a4250, metalness: 0.85, roughness: 0.3, clearcoat: 0.5 });
+    body.add(mesh(new THREE.CapsuleGeometry(0.17, 0.22, 6, 14), armor, 0, 0, 0));
+    body.add(mesh(S(0.15, 18, 12), armor, 0, 0.3, 0));
+    const visor = mesh(new THREE.BoxGeometry(0.2, 0.035, 0.05), glow(0x7ab8ff, 2), 0, 0.31, 0.13); visor.userData.noShadow = true; body.add(visor);
+    const plume = mesh(new THREE.ConeGeometry(0.04, 0.32, 8), std(0x1a1a3a, { rough: 0.9 }), 0, 0.5, -0.06); plume.rotation.x = -0.7; body.add(plume);
+    const lance = mesh(new THREE.ConeGeometry(0.035, 0.7, 10), std(0xe8e0d0, { rough: 0.5 }), 0.22, 0.05, 0.2); lance.rotation.x = 1.25; body.add(lance);
+    body.add(mesh(S(0.03, 8, 6), std(0x0a0a1a, { rough: 0.2 }), 0.22, -0.05, 0.53));
+    const shield = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 18), armor, -0.2, 0.02, 0.08); shield.rotation.z = Math.PI / 2; shield.rotation.y = 0.5; body.add(shield);
+    baseY = 0.32;
+  } else if (kind === 'driftlamp') {
+    const bell = new THREE.MeshPhysicalMaterial({ color: 0x9ad8ff, transmission: 0.6, roughness: 0.15, thickness: 0.3, transparent: true, opacity: 0.75, emissive: new THREE.Color(0x2a80c0), emissiveIntensity: 0.5 });
+    body.add(mesh(new THREE.SphereGeometry(0.26, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), bell, 0, 0, 0, 1, 0.9, 1));
+    const core = mesh(S(0.08, 12, 8), glow(0xc8f0ff, 2.6), 0, 0.06, 0); core.userData.noShadow = true; body.add(core);
+    const tm = std(0x8ac8f0, { opacity: 0.7, emissive: 0x2a6aa0, ei: 0.4 });
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; body.add(tube([[Math.cos(a) * 0.18, 0, Math.sin(a) * 0.18], [Math.cos(a) * 0.2, -0.18, Math.sin(a) * 0.2], [Math.cos(a + 0.4) * 0.16, -0.36, Math.sin(a + 0.4) * 0.16], [Math.cos(a) * 0.12, -0.5, Math.sin(a) * 0.12]], 0.012, tm)); }
+    const l = new THREE.PointLight(0x7ac8ff, 1.6, 3.5, 1.5); l.position.y = 0.05; body.add(l);
+    baseY = 0.75; float = true;
+  } else if (kind === 'barnacle') {
+    const rock = std(0x5a6a62, { rough: 0.95 }), shell = std(0xd8d0c0, { rough: 0.8 });
+    body.add(mesh(lumpy(0.34, 2, 0.12, 5), rock, 0, 0, 0, 1.1, 1, 0.95));
+    body.add(mesh(lumpy(0.2, 2, 0.1, 9), rock, 0, 0.38, 0.04));
+    for (const s of [-1, 1]) body.add(mesh(lumpy(0.15, 1, 0.14, s + 7), rock, s * 0.42, 0.0, 0.08, 1, 1.5, 1));
+    for (let i = 0; i < 12; i++) { const a = i * 2.39, h = -0.1 + (i % 4) * 0.12; const c = mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.07, 8), shell, Math.cos(a) * 0.33, h, Math.sin(a) * 0.3); c.lookAt(Math.cos(a) * 2, h, Math.sin(a) * 2); c.rotateX(Math.PI / 2); body.add(c); }
+    for (let i = 0; i < 5; i++) body.add(mesh(S(0.05, 8, 6), std(0x4a8a5a, { rough: 1 }), Math.cos(i * 1.3) * 0.2, 0.25, Math.sin(i * 1.3) * 0.2, 1, 0.4, 1));
+    eyes(body, 0.035, 0.07, 0.4, 0.17, 0xffd060, true);
+    baseY = 0.36; shadowR = 0.45;
+  } else if (kind === 'eelstring') {
+    const skin = glossy(0x2a4a5a, { sheen: 0.6, sheenColor: new THREE.Color(0x7affd8) });
+    const pts = []; for (let i = 0; i <= 8; i++) pts.push([Math.sin(i * 0.9) * 0.18, i * 0.06, -0.3 + i * 0.07]);
+    body.add(tube(pts, 0.06, skin));
+    const head = mesh(S(0.1, 16, 12), skin, pts[8][0], pts[8][1], pts[8][2] + 0.05, 1, 0.8, 1.4); body.add(head);
+    eyes(body, 0.025, 0.05, pts[8][1] + 0.04, pts[8][2] + 0.14, 0x9affe0, true);
+    for (let i = 1; i < 8; i++) { const d = mesh(S(0.018, 6, 4), glow(0x7affd8, 1.8), pts[i][0], pts[i][1] + 0.06, pts[i][2]); d.userData.noShadow = true; body.add(d); }
+    baseY = 0.12; float = true;
+  } else if (kind === 'gloomfin') {
+    const skin = glossy(0x1a1430);
+    body.add(mesh(S(0.24, 20, 14), skin, 0, 0, 0, 0.8, 0.9, 1.25));
+    const tail = mesh(new THREE.ConeGeometry(0.16, 0.22, 4), skin, 0, 0, -0.34); tail.rotation.x = -Math.PI / 2; tail.scale.set(0.3, 1, 1); body.add(tail);
+    const fin = mesh(new THREE.ConeGeometry(0.1, 0.2, 4), skin, 0, 0.22, -0.05); fin.scale.set(0.2, 1, 1); body.add(fin);
+    body.add(tube([[0, 0.18, 0.18], [0, 0.34, 0.26], [0, 0.32, 0.42]], 0.008, skin));
+    const lure = mesh(S(0.045, 10, 8), glow(0x9a7aff, 3), 0, 0.3, 0.44); lure.userData.noShadow = true; body.add(lure);
+    const l = new THREE.PointLight(0x9a7aff, 1.4, 3, 1.5); l.position.set(0, 0.3, 0.44); body.add(l);
+    const mouth = mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16, Math.PI), std(0xd8d0e0), 0, -0.04, 0.27); mouth.rotation.z = Math.PI; body.add(mouth);
+    eyes(body, 0.03, 0.12, 0.06, 0.22, 0xd8c8ff, true);
+    baseY = 0.6; float = true;
+  } else if (kind === 'mirrorshade') {
+    const mirror = new THREE.MeshPhysicalMaterial({ color: 0xc8d0e8, metalness: 1, roughness: 0.05, clearcoat: 1, iridescence: 0.6 });
+    body.add(mesh(new THREE.OctahedronGeometry(0.24, 0), mirror, 0, 0, 0, 0.7, 1.4, 0.5));
+    body.add(mesh(new THREE.OctahedronGeometry(0.12, 0), mirror, 0, 0.42, 0));
+    for (const s of [-1, 1]) { const a = mesh(new THREE.OctahedronGeometry(0.08, 0), mirror, s * 0.24, 0.05, 0, 0.5, 2, 0.5); a.rotation.z = s * 0.3; body.add(a); }
+    eyes(body, 0.02, 0.04, 0.43, 0.08, 0xffffff, true);
+    baseY = 0.55; float = true;
+  } else if (kind === 'hollowchoir') {
+    const mask = std(0xe8e0d0, { rough: 0.5 }), dark = new THREE.MeshBasicMaterial({ color: 0x0a0a14 });
+    const ring = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2, m = new THREE.Group();
+      m.position.set(Math.cos(a) * 0.2, Math.sin(i * 2) * 0.06, Math.sin(a) * 0.2);
+      m.add(mesh(S(0.13, 16, 12), mask, 0, 0, 0, 1, 1.2, 0.55));
+      for (const s of [-1, 1]) m.add(mesh(S(0.028, 8, 6), dark, s * 0.045, 0.03, 0.07, 1, 1.4, 0.4));
+      m.add(mesh(S(0.03, 8, 6), dark, 0, -0.06, 0.07, 1, 1.6, 0.4));
+      m.lookAt(Math.cos(a) * 2, 0, Math.sin(a) * 2);
+      ring.add(m);
+    }
+    body.add(ring); body.userData.orbit = ring;
+    const core = mesh(S(0.06, 10, 8), glow(0xff9ad8, 2.4)); core.userData.noShadow = true; body.add(core);
+    baseY = 0.65; float = true;
+  }
+  body.position.y = baseY;
+  root.add(blob(shadowR));
+  root.userData = { kind, body, baseY, float };
+  return shadows(root);
+}
+
+// ------------------------------------------------------------ bosses
+export function makeArchiveBoss(kind) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  let baseY = 0.6, scale = 1.2, float = false;
+  if (kind === 'inkmother') {
+    const ink = glossy(0x1a1030, { sheen: 0.5, sheenColor: new THREE.Color(0x6a4ac0) });
+    body.add(mesh(S(0.5, 32, 22), ink, 0, 0.3, -0.05, 1, 1.15, 1));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      body.add(tube([[c * 0.3, -0.05, s * 0.3], [c * 0.6, -0.25, s * 0.6], [c * 0.85, -0.35, s * 0.8], [c * 1.0, -0.2 + (i % 2) * 0.1, s * 0.95]], 0.07 - (i % 2) * 0.015, ink));
+    }
+    eyes(body, 0.09, 0.2, 0.36, 0.4, 0xffd060, true);
+    for (let i = 0; i < 6; i++) { const d = mesh(S(0.03, 8, 6), glow(0xb88aff, 2), Math.cos(i) * 0.4, 0.55 + (i % 3) * 0.1, Math.sin(i) * 0.35); d.userData.noShadow = true; body.add(d); }
+    const l = new THREE.PointLight(0xb88aff, 4, 7, 1.3); l.position.y = 0.9; body.add(l);
+    baseY = 0.4;
+  } else if (kind === 'colossus') {
+    const rock = std(0x4a5a58, { rough: 0.95 }), shell = std(0xe0d8c8, { rough: 0.8 }), coral = std(0xff7a6a, { rough: 0.7, emissive: 0xff4a3a, ei: 0.25 });
+    body.add(mesh(lumpy(0.55, 3, 0.1, 3), rock, 0, 0, 0, 1.15, 1.05, 0.95));
+    body.add(mesh(lumpy(0.32, 2, 0.1, 8), rock, 0, 0.7, 0.05));
+    for (const s of [-1, 1]) { body.add(mesh(lumpy(0.24, 2, 0.12, s + 4), rock, s * 0.75, 0.15, 0.08, 1, 1.6, 1)); body.add(mesh(lumpy(0.2, 1, 0.12, s + 6), rock, s * 0.8, -0.35, 0.15)); }
+    for (let i = 0; i < 26; i++) { const a = i * 2.39, h = -0.3 + (i % 6) * 0.13; const c = mesh(new THREE.CylinderGeometry(0.035, 0.07, 0.1, 8), shell, Math.cos(a) * 0.55, h, Math.sin(a) * 0.5); c.lookAt(Math.cos(a) * 3, h, Math.sin(a) * 3); c.rotateX(Math.PI / 2); body.add(c); }
+    for (let i = 0; i < 5; i++) { const b = mesh(new THREE.ConeGeometry(0.05, 0.35, 6), coral, -0.2 + i * 0.1, 1.0 + (i % 2) * 0.06, 0); b.rotation.z = (i - 2) * 0.3; body.add(b); }
+    eyes(body, 0.06, 0.12, 0.75, 0.27, 0x7affe0, true);
+    const l = new THREE.PointLight(0x7affe0, 3, 6, 1.4); l.position.set(0, 0.8, 0.6); body.add(l);
+    baseY = 0.6; scale = 1.3;
+  } else if (kind === 'keeper') {
+    const robe = std(0x1a2438, { rough: 0.85 }), trim = std(0xc8a050, { metal: 0.8, rough: 0.3 });
+    body.add(mesh(new THREE.ConeGeometry(0.45, 1.3, 24, 1, true), robe, 0, 0.1, 0));
+    body.add(mesh(new THREE.TorusGeometry(0.44, 0.025, 8, 32), trim, 0, -0.52, 0).rotateX(Math.PI / 2));
+    const hood = mesh(S(0.26, 20, 14), robe, 0, 0.78, 0, 1, 1.15, 1); body.add(hood);
+    body.add(mesh(S(0.2, 16, 12), new THREE.MeshBasicMaterial({ color: 0x05060c }), 0, 0.76, 0.1, 1, 1.1, 0.8));
+    eyes(body, 0.035, 0.07, 0.8, 0.26, 0x9ad8ff, true);
+    for (const s of [-1, 1]) { const a = mesh(new THREE.CapsuleGeometry(0.07, 0.4, 6, 10), robe, s * 0.38, 0.3, 0.1); a.rotation.z = s * 0.5; body.add(a); }
+    const staff = mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 8), trim, 0.55, 0.3, 0.2); body.add(staff);
+    const lamp = mesh(S(0.12, 16, 12), glow(0x9ad8ff, 3), 0.55, 1.15, 0.2); lamp.userData.noShadow = true; body.add(lamp);
+    body.add(mesh(new THREE.TorusGeometry(0.14, 0.015, 6, 20), trim, 0.55, 1.15, 0.2));
+    const l = new THREE.PointLight(0x9ad8ff, 5, 8, 1.3); l.position.set(0.55, 1.15, 0.2); body.add(l);
+    baseY = 0.75; float = true; scale = 1.25;
+  }
+  body.position.y = baseY;
+  root.scale.setScalar(scale);
+  root.add(blob(0.75));
+  root.userData = { kind, body, baseY, boss: true, float };
+  return shadows(root);
+}
