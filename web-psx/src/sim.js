@@ -62,9 +62,13 @@ export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
 export function shopStock(save) {
   const list = ['bun', 'loaf', 'tonic', 'cureherb', 'spark', 'sleepseed', 'oil', 'charm', 'ironclaw', 'leafcharm'];
   if (save.best >= 4) list.push('blastseed', 'sloworb', 'sleeporb', 'emberclaw', 'stonecharm');
-  if (save.best >= 2) list.push('pebble', 'ironspike');
-  if (save.best >= 4) list.push('mirewand5', 'gustwand5');
-  if (save.best >= 7) list.push('thriftcharm', 'revive', 'dozewand4');
+  if (save.best >= 7) list.push('thriftcharm', 'revive');
+  return list;
+}
+// Dibble's cart (arrives after the first boss): throwing stones and wands.
+export function dibbleStock(save) {
+  const list = ['pebble', 'ironspike', 'spark', 'mirewand5', 'gustwand5'];
+  if ((save.chapter || 0) >= 2) list.push('dozewand4', 'blastseed');
   return list;
 }
 export const isGear = (k) => ITEMS[k] && (ITEMS[k].kind === 'claw' || ITEMS[k].kind === 'amulet');
@@ -148,6 +152,32 @@ export function clearSide(g) {
   g.save.gold += sd.reward;
   enterTown(g, `You made it through the ${sd.name}! ${sd.reward} gold reward.`);
   return sd.reward;
+}
+
+// Villager requests: posted on the town board after the first boss. Fetch requests take the item from the bag.
+export const REQUESTS = [
+  { id: 'herb', from: 'Tilly', text: 'Bring me a Clear Herb. My cousin caught a chill down by the well.', fetch: 'cureherb', reward: { gold: 120, item: 'loaf' } },
+  { id: 'deep5', from: 'Marlo', text: 'Reach 5F in the tower so I know the Crystal Depths are safe.', need: (s) => s.best >= 5, reward: { item: 'ironclaw' } },
+  { id: 'cinder', from: 'Bram', text: 'Knock out 12 Cinderlings. They keep singeing my deliveries.', need: (s) => (s.kills?.cinderling || 0) >= 12, reward: { gold: 250 } },
+  { id: 'moths', from: 'Dibble', text: 'Beat 4 Pilfer Moths. They stole my good polishing cloth!', need: (s) => (s.kills?.moth || 0) >= 4, reward: { item: 'gustwand5' } },
+  { id: 'well5', from: 'Old Orrin', text: 'Reach 5F of the Sunken Well and tell me what you see.', need: (s) => (s.sideBest?.well || 0) >= 5, reward: { item: 'revive' } },
+  { id: 'spark', from: 'Wren', text: 'Bring me 2 Spark Stones for my lighthouse model.', fetch: 'spark', count: 2, reward: { gold: 90, item: 'dozewand4' } },
+  { id: 'warden', from: 'Old Orrin', text: 'The Ember Ashhorn still rules the bottom. Relight the great flame.', need: (s) => (s.chapter || 0) >= 3, reward: { gold: 1000 } },
+];
+export function requestState(save, r) {
+  if ((save.reqDone || []).includes(r.id)) return 'done';
+  if (r.fetch) return save.bag.filter((k) => k === r.fetch).length >= (r.count || 1) ? 'ready' : 'open';
+  return r.need(save) ? 'ready' : 'open';
+}
+export function claimRequest(g, id) {
+  const s = g.save, r = REQUESTS.find((x) => x.id === id);
+  if (!r || requestState(s, r) !== 'ready') return null;
+  if (r.fetch) for (let i = 0; i < (r.count || 1); i++) s.bag.splice(s.bag.indexOf(r.fetch), 1);
+  if (r.reward.item && s.bag.length >= 20) { g.log.push('Your bag is full. Make room first.'); return null; }
+  s.reqDone = (s.reqDone || []).concat(r.id);
+  if (r.reward.gold) s.gold += r.reward.gold;
+  if (r.reward.item) s.bag.push(r.reward.item);
+  return r;
 }
 
 export function areaFor(depth) {
@@ -281,7 +311,7 @@ export function genBossFloor(depth) {
   return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss: BOSSES[depth] };
 }
 
-export function genTown() {
+export function genTown(chapter = 0) {
   const w = 26, h = 20;
   const tiles = new Uint8Array(w * h).fill(FLOOR);
   const roomAt = new Int16Array(w * h).fill(0);
@@ -308,17 +338,26 @@ export function genTown() {
     { type: 'bench', x: 14, y: 10, w: 1, h: 1 },
     { type: 'sign', x: 18, y: 9, w: 1, h: 1, text: 'Lantern Tower' },
   ];
+  // Story chapters: each boss beaten brings something new to Ashvale.
+  if (chapter >= 1) props.push({ type: 'stall', x: 12, y: 4, w: 2, h: 1 }, { type: 'board', x: 3, y: 9, w: 1, h: 1 });
+  const decor = [];
+  if (chapter >= 1) decor.push({ type: 'bunting', x0: 9, y0: 6, x1: 16, y1: 6, colors: [0xe05a3a, 0xf0c040, 0x4a8ad8] });
+  if (chapter >= 2) decor.push({ type: 'bunting', x0: 7, y0: 10, x1: 14, y1: 12, colors: [0x8ad8ff, 0xc0a0ff, 0xffffff] }, { type: 'crystals', x: 25.7, y: 3 }, { type: 'crystals', x: -0.7, y: 16 });
+  if (chapter >= 3) decor.push({ type: 'bunting', x0: 16, y0: 6, x1: 23, y1: 17, colors: [0xff8a3a, 0xffd060, 0xff5a3a] });
   for (const p of props) block(p.x, p.y, p.w, p.h);
   const npcs = [
     { id: 'tilly', kind: 'frog', name: 'Tilly', x: 11, y: 10 },
     { id: 'marlo', kind: 'rabbit', name: 'Marlo', x: 22, y: 8 },
   ];
+  if (chapter >= 1) npcs.push({ id: 'dibble', kind: 'mole', name: 'Dibble', x: 12, y: 5 });
+  if (chapter >= 2) npcs.push({ id: 'wren', kind: 'duck', name: 'Wren', x: 4, y: 9 });
   const door = (id, x, y) => ({ type: 'door', to: id, x, y });
   const triggers = [
     door('shop', 5, 5), door('store', 19, 5), door('elder', 4, 15), door('home', 11, 16), door('home', 12, 16),
     door('tower', 19, 16), door('tower', 20, 16),
     { type: 'well', x: 12, y: 9 }, { type: 'well', x: 13, y: 9 }, { type: 'well', x: 12, y: 10 }, { type: 'well', x: 13, y: 10 },
   ];
+  if (chapter >= 1) triggers.push({ type: 'talk', npc: 'dibble', x: 12, y: 4 }, { type: 'talk', npc: 'dibble', x: 13, y: 4 }, { type: 'talk', npc: 'board', x: 3, y: 9 });
   const paths = [];
   for (let i = 2; i < w - 2; i++) paths.push([i, 7], [i, 8]);
   for (let j = 6; j < 8; j++) paths.push([5, j], [19, j]);
@@ -329,7 +368,7 @@ export function genTown() {
   for (let j = 16; j < 18; j++) paths.push([4, j]);
   return {
     w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }],
-    props, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true,
+    props, decor, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true, chapter,
   };
 }
 
@@ -421,10 +460,11 @@ function makeEnemy(kind, x, y, depth) {
 export function createGame(save, seed = Date.now()) {
   const g = {
     save, seed, rng: makeRng(seed), mode: 'town', depth: 0, turn: 0,
-    map: genTown(), log: [], enemies: [], items: [], seen: null,
+    map: genTown(save.chapter || 0), log: [], enemies: [], items: [], seen: null,
     hero: null, lumi: null, hunger: 100, runId: 0,
   };
   if (save.sideRun) restoreSide(g);
+  save.chapter = Math.max(save.chapter || 0, save.cleared ? 3 : save.best >= 7 ? 2 : save.best >= 4 ? 1 : 0);
   enterTown(g, null);
   return g;
 }
@@ -442,7 +482,7 @@ export function enterTown(g, reason) {
   restoreSide(g);
   g.mode = 'town';
   g.depth = 0;
-  g.map = genTown();
+  g.map = genTown(g.save.chapter || 0);
   g.enemies = [];
   g.items = [];
   g.hunger = 100;
@@ -676,7 +716,9 @@ function kill(g, target, ev, by) {
       g.map.stairs = g.map.bossStairs;
       for (const e of [...g.enemies]) { g.enemies = g.enemies.filter((x) => x !== e); ev.push({ t: 'die', id: e.id }); }
       ev.push({ t: 'bossDown', name: target.name });
+      if (!sideRun(g)) g.save.chapter = Math.max(g.save.chapter || 0, { 3: 1, 6: 2, 10: 3 }[g.depth] || 0);
     }
+    if (by && by.team === 'ally') { g.save.kills = g.save.kills || {}; g.save.kills[target.kind] = (g.save.kills[target.kind] || 0) + 1; }
     if (target.loot) { g.items.push({ x: target.x, y: target.y, item: target.loot }); g.log.push(`${target.name} dropped your ${ITEMS[target.loot].name}.`); }
     if (by && by.team === 'ally') gainXp(g, target.xp, ev);
   } else if (target === g.lumi) {
@@ -767,7 +809,7 @@ export function enterInterior(g, id) {
 
 export function exitInterior(g) {
   const back = g.map.def.back;
-  g.map = genTown();
+  g.map = genTown(g.save.chapter || 0);
   g.enemies = []; g.items = [];
   placeHeroAndLumi(g, back.x, back.y);
   g.hero.face = [0, 1];

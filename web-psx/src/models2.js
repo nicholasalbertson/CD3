@@ -75,10 +75,74 @@ export function makeVillager(kind) {
     body.add(mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.06, 20), mat(0x6a8ac0, { rough: 0.9 }), 0, -0.14, 0));
     const hoe = mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 6), mat(0x6a4a2a), 0.28, 0.0, 0.05); hoe.rotation.z = -0.15; body.add(hoe);
     body.add(mesh(new THREE.BoxGeometry(0.12, 0.04, 0.06), mat(0x8a8a90, { metal: 0.7, rough: 0.4 }), 0.34, 0.4, 0.05));
+  } else if (kind === 'mole') {
+    body.position.y = 0.24;
+    const fur = mat(0x5a4a4a, { rough: 0.95 });
+    body.add(mesh(S(0.26), fur, 0, 0, 0, 1.05, 0.95, 1));
+    body.add(mesh(S(0.08), mat(0xf0a0a8), 0, 0.02, 0.27, 1, 0.8, 1));
+    for (const s of [-1, 1]) {
+      const e = eye(0.028); e.position.set(s * 0.08, 0.1, 0.22); body.add(e);
+      const paw = mesh(S(0.07), mat(0xf0c0b0), s * 0.2, -0.08, 0.16, 1.2, 0.5, 1); body.add(paw);
+      for (let c = -1; c <= 1; c++) body.add(mesh(new THREE.ConeGeometry(0.012, 0.05, 5), mat(0xf4ece0), s * 0.2 + c * 0.025, -0.1, 0.24).rotateX(Math.PI / 2));
+    }
+    body.add(mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.14, 20), mat(0x8a6a3a, { rough: 0.9 }), 0, -0.12, 0));
+    const lampHat = mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 16), mat(0xd8a030, { rough: 0.6 }), 0, 0.27, 0); body.add(lampHat);
+    body.add(mesh(S(0.04, 10, 8), glowMat(0xfff0c0, 0xffb040, 1.6), 0, 0.29, 0.14));
+  } else if (kind === 'duck') {
+    body.position.y = 0.26;
+    const feath = mat(0xf4f0e6, { rough: 0.8 });
+    body.add(mesh(S(0.25), feath, 0, 0, -0.02, 1, 0.95, 1.15));
+    body.add(mesh(S(0.15), feath, 0, 0.24, 0.08));
+    const bill = mesh(S(0.07), mat(0xf0a030, { rough: 0.5 }), 0, 0.2, 0.24, 1.2, 0.45, 1.3); body.add(bill);
+    for (const s of [-1, 1]) {
+      const e = eye(0.03); e.position.set(s * 0.07, 0.28, 0.19); body.add(e);
+      body.add(mesh(S(0.12), feath, s * 0.22, 0.0, -0.04, 0.4, 0.8, 1.1));
+    }
+    body.add(mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 20), mat(0x3a6ac0, { rough: 0.8 }), 0, 0.13, 0.05).rotateX(Math.PI / 2));
+    const glasses = mesh(new THREE.TorusGeometry(0.035, 0.006, 6, 16), mat(0x2a2a30, { metal: 0.6 }), 0.06, 0.28, 0.21); body.add(glasses);
+    body.add(glasses.clone().translateX(-0.12));
   }
   root.add(blob(0.3));
   root.userData = { kind, body, baseY: body.position.y };
   return shadows(root);
+}
+
+// ------------------------------------------------------------ chapter decor for town
+export function makeStall() {
+  const g = new THREE.Group();
+  const wood = mat(0x8a5a32, { rough: 0.8 });
+  g.add(mesh(new THREE.BoxGeometry(1.8, 0.7, 0.7), wood, 0.5, 0.35, 0));
+  g.add(mesh(new THREE.BoxGeometry(1.9, 0.06, 0.8), mat(0x6a4224), 0.5, 0.72, 0));
+  for (const x of [-0.35, 1.35]) g.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 8), wood, x, 1.2, 0.3));
+  for (let i = 0; i < 6; i++) g.add(mesh(new THREE.BoxGeometry(0.34, 0.04, 0.95), mat(i % 2 ? 0xf0e0c0 : 0x3a8ad8, { rough: 0.9 }), -0.35 + i * 0.34 + 0.17, 1.86 - (i % 2) * 0.001, 0.15).rotateX(-0.25));
+  for (let i = 0; i < 4; i++) { const c = new THREE.Color().setHSL(0.55 + i * 0.1, 0.7, 0.6); g.add(mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.6, roughness: 0.1 }), -0.1 + i * 0.4, 0.82, 0.05)); }
+  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.3, 6), mat(0x6a4a2a), 1.2, 0.9, -0.15).rotateZ(0.6));
+  return shadows(g);
+}
+export function makeBoard() {
+  const g = new THREE.Group();
+  const wood = mat(0x7a5230, { rough: 0.85 });
+  for (const x of [-0.42, 0.42]) g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.4, 8), wood, x, 0.7, 0));
+  g.add(mesh(new THREE.BoxGeometry(1.0, 0.7, 0.06), mat(0xa07a4a, { rough: 0.9 }), 0, 1.0, 0.02));
+  g.add(mesh(new THREE.BoxGeometry(1.1, 0.08, 0.14), wood, 0, 1.4, 0.02));
+  const notes = [0xf4ecd8, 0xf0e0a0, 0xe8f0f8, 0xf4d8d0];
+  for (let i = 0; i < 5; i++) { const n = mesh(new THREE.PlaneGeometry(0.2, 0.24), mat(notes[i % 4], { rough: 1 }), -0.32 + i * 0.16, 0.95 + (i % 2) * 0.12, 0.056); n.rotation.z = (i - 2) * 0.06; g.add(n); }
+  return shadows(g);
+}
+export function makeBunting(x0, y0, x1, y1, colors, h = 2.2) {
+  const g = new THREE.Group();
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(4, Math.round(len * 2.4));
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, h - Math.sin(t * Math.PI) * 0.45, y0 + (y1 - y0) * t)); }
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a3030 })));
+  const tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.1, 0, 0), new THREE.Vector3(0.1, 0, 0), new THREE.Vector3(0, -0.22, 0)]);
+  tri.computeVertexNormals();
+  const ang = Math.atan2(x1 - x0, y1 - y0) + Math.PI / 2;
+  for (let i = 1; i < n; i++) {
+    const f = new THREE.Mesh(tri, new THREE.MeshStandardMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide, roughness: 0.8, emissive: new THREE.Color(colors[i % colors.length]), emissiveIntensity: 0.15 }));
+    f.position.copy(pts[i]); f.rotation.y = ang; f.userData.sway = i; g.add(f);
+  }
+  return g;
 }
 
 // ------------------------------------------------------------ bosses

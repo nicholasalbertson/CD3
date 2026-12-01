@@ -335,6 +335,8 @@ function buildTown() {
     else if (p.type === 'rock') { o = M.makeRock(seed++, 1.2); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'tree') { o = M.makeTree(seed++); o.position.set(p.x, 0, p.y); }
     else if (p.type === 'well') { o = M.makeWell(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'stall') { o = M2.makeStall(); o.position.set(p.x, 0, p.y); }
+    else if (p.type === 'board') { o = M2.makeBoard(); o.position.set(p.x, 0, p.y); }
     if (o) level.add(o);
   }
   // a ring of trees around the plaza, outside the walkable border
@@ -367,6 +369,10 @@ function addTownDetail(map) {
   level.add(M2.makeClouds(rr));
   sky = M2.makeSky(g.save.cleared ? 0x4a88e0 : 0x3a5aa8, g.save.cleared ? 0xd8ecff : 0xffbc88);
   level.add(sky);
+  for (const d of map.decor || []) {
+    if (d.type === 'bunting') level.add(M2.makeBunting(d.x0, d.y0, d.x1, d.y1, d.colors));
+    if (d.type === 'crystals') { const c = M.makeCrystalCluster(d.x + d.y); c.position.set(d.x, 0, d.y); c.scale.setScalar(1.6); level.add(c); }
+  }
   for (const p of map.props) {
     if (p.type === 'lamp') { const o = M2.makeLampPost(); o.position.set(p.x, 0, p.y); level.add(o); }
     if (p.type === 'bench') { const o = M2.makeBench(); o.position.set(p.x, 0, p.y); level.add(o); }
@@ -728,6 +734,8 @@ const ORRIN_TIPS = [
 let orrinTip = 0;
 const VILLAGER_LINES = {
   tilly: ["Ribbit! Ever since the big flame went out, the well water's been freezing my toes.", "Mom says the lanterns used to glow so bright you could read at midnight. Can you make them glow again?", "I'm practicing my hops for when you come back a hero!"],
+  dibble: ["I dig up stones and old wands down in the Hollow, then polish 'em up. Have a look at the cart!", "Wands only hold so many charges. When it's empty, it crumbles. Buy a spare!", "Face a foe before you zap. Wands only fly straight."],
+  wren: ["I saw your tower's light from the coast and had to come see. Ashvale's prettier than they said.", "Folk pin requests on the board by Orrin's hut. Help them out and they'll pay you back.", "Back home I kept a lighthouse. A lantern tower is the same idea, just inland."],
   marlo: ["My carrots won't grow without the lantern warmth. Bring it back and I'll name a carrot after you.", "Orrin knows every tunnel in the Hollow. Pop into his hut if you get stuck.", "Bram's buns are the best thing to have in your bag down there. Trust me."],
 };
 const talkCount = {};
@@ -745,12 +753,16 @@ function talk(id) {
       return;
     }
     pushDialog([{ who: 'Bram', text: 'Buns, tonics, stones that go zap! Take a look.' }], openShop);
+  } else if (id === 'board') {
+    openRequests();
   } else if (id === 'elder') {
     pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }]);
   } else if (VILLAGER_LINES[id]) {
     const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
-    const name = id === 'tilly' ? 'Tilly' : 'Marlo';
-    const lines = g.save.cleared ? [`${name === 'Tilly' ? "The well's warm again! Thank you, Ember!" : 'My carrots are huge now. This one is called Ember.'}`] : VILLAGER_LINES[id];
+    const name = { tilly: 'Tilly', marlo: 'Marlo', dibble: 'Dibble', wren: 'Wren' }[id];
+    const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
+    const lines = g.save.cleared && done ? [done] : VILLAGER_LINES[id];
+    if (id === 'dibble') { pushDialog([{ who: name, text: lines[n % lines.length] }], openCart); return; }
     pushDialog([{ who: name, text: lines[n % lines.length] }]);
   }
 }
@@ -872,6 +884,54 @@ function openShop() {
     wide: true,
   });
 }
+function openCart() {
+  pushMenu({
+    title: () => `Dibble's Cart ${g.save.gold}G`,
+    rows: () => S.dibbleStock(g.save).map((k) => ({
+      label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
+      disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
+      fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
+    })),
+    wide: true,
+  });
+}
+function openRequests() {
+  const rewardText = (r) => [r.reward.gold ? `${r.reward.gold}G` : '', r.reward.item ? S.ITEMS[r.reward.item].name : ''].filter(Boolean).join(' + ');
+  pushMenu({
+    title: 'Ashvale Requests',
+    wide: true,
+    rows: () => S.REQUESTS.map((r) => {
+      const st = S.requestState(g.save, r);
+      return {
+        label: `${r.from}`, right: st === 'done' ? 'done' : st === 'ready' ? 'claim!' : 'open',
+        info: `${r.text} Reward: ${rewardText(r)}.`,
+        fn: () => {
+          if (st !== 'ready') { pushDialog([{ who: r.from, text: r.text }, { who: '', text: st === 'done' ? 'You already helped with this one.' : `Reward: ${rewardText(r)}.` }]); return; }
+          const got = S.claimRequest(g, r.id);
+          if (!got) { pushDialog([{ who: 'Lumi', text: 'Our bag is full. Let\'s make some room first.' }]); return; }
+          persist(); sfx('sting_victory', 0.5);
+          pushDialog([{ who: r.from, text: `Thank you, Ember! Here, take this: ${rewardText(r)}.` }]);
+        },
+      };
+    }),
+  });
+}
+function checkChapter() {
+  const c = g.save.chapter || 0, seen = g.save.chapterSeen || 0;
+  if (g.mode !== 'town' || g.map.interior || c <= seen || ui.length || cut) return;
+  g.save.chapterSeen = c; persist();
+  if (c === 1) pushDialog([
+    { who: 'Lumi', text: 'Ember, look! Flags across the square! Word got around that we beat the Hollow Warden.' },
+    { who: 'Dibble', text: "Name's Dibble. I dig up throwing stones and old wands down in the Hollow. My cart's up by the north path." },
+    { who: 'Old Orrin', text: 'Hoo, and folk have started pinning requests on the board by my hut. Help where you can.' },
+  ]);
+  else if (c === 2) pushDialog([
+    { who: 'Lumi', text: 'More flags, and crystals growing at the edge of town. The Depths are waking up the valley.' },
+    { who: 'Wren', text: "Hello! I'm Wren. I kept a lighthouse on the coast, and I saw your tower glow from there. I had to come see." },
+    { who: 'Dibble', text: 'And I found Doze Wands down in the Depths. Fresh stock on the cart!' },
+  ]);
+}
+
 function openStorage() {
   pushMenu({
     title: () => `Storage  ${g.save.storage.length} kept`,
@@ -1584,7 +1644,7 @@ function bossDefeated(e) {
 function endingCut() {
   runCut([
     { fade: 'out', dur: 1.2 },
-    { fn: () => { g.save.cleared = true; S.enterTown(g, null); persist(); buildLevel(); playMusicFor(); setTowerLamp(false); }, keep: true },
+    { fn: () => { g.save.cleared = true; g.save.chapterSeen = 3; S.enterTown(g, null); persist(); buildLevel(); playMusicFor(); setTowerLamp(false); }, keep: true },
     { cam: [19.5, 4, 26], look: [19.5, 6.5, 13.5], dur: 0 },
     { fade: 'in', dur: 1.2 },
     { wait: 1.0 },
@@ -1714,6 +1774,7 @@ function frame(now) {
       timeline = []; after = []; busyUntil = 0;
       if (fn) fn();
       buildLevel(); showCard(); playMusicFor();
+      if (g.mode === 'town' && !g.map.interior) setTimeout(checkChapter, 1100);
       fade.dir = -1;
       if (fade.post) { const p = fade.post; fade.post = null; p(); }
     }
