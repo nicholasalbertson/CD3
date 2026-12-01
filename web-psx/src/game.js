@@ -17,17 +17,60 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
-const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true, quality: 'auto' }, store.get('ashlantern_psx_settings', {}));
+const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true, quality: 'auto', view: 'full' }, store.get('ashlantern_psx_settings', {}));
 // Graphics tiers. Auto picks High on phones and Ultra on bigger screens.
 const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 600;
 const tier = () => (settings.quality === 'auto' ? (isPhone ? 'high' : 'ultra') : settings.quality);
 const QUALITY_NAMES = { auto: 'Auto', low: 'Low', high: 'High', ultra: 'Ultra' };
 const saveSettings = () => store.set('ashlantern_psx_settings', settings);
-let save = Object.assign(S.newSave(), store.get('ashlantern_psx_save', {}));
+// The save lives in two slots, so a write cut short by a closed tab can never take the only copy with it.
+const loadSave = () => {
+  const a = store.get('ashlantern_psx_save', null), b = store.get('ashlantern_psx_save_bak', null);
+  const ok = (x) => x && typeof x === 'object' && Array.isArray(x.bag) && typeof x.level === 'number';
+  if (ok(a) && ok(b)) return (b.stamp || 0) > (a.stamp || 0) ? b : a;
+  return ok(a) ? a : ok(b) ? b : {};
+};
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch { /* not offered */ }
+let save = Object.assign(S.newSave(), loadSave());
 save.lumi = Object.assign(S.newSave().lumi, save.lumi || {});
 save.seen = Object.assign({ intro: false }, save.seen || {});
 save.tut = Object.assign({ step: save.seen.intro ? 9 : 0, tips: {} }, save.tut || {});
-const persist = () => store.set('ashlantern_psx_save', g.save);
+const persist = () => { g.save.stamp = Date.now(); store.set('ashlantern_psx_save', g.save); store.set('ashlantern_psx_save_bak', g.save); };
+// Save codes: the whole save as one line of text you can keep in Notes and paste back later.
+const SAVE_PREFIX = 'ASHLANTERN1:';
+function saveCode() { return SAVE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(g.save)))); }
+function readSaveCode(text) {
+  try {
+    const t = String(text || '').trim();
+    if (!t.startsWith(SAVE_PREFIX)) return null;
+    const v = JSON.parse(decodeURIComponent(escape(atob(t.slice(SAVE_PREFIX.length)))));
+    return v && Array.isArray(v.bag) && typeof v.level === 'number' ? v : null;
+  } catch { return null; }
+}
+function openSaveMenu() {
+  pushMenu({
+    title: 'Keep your save safe',
+    wide: true,
+    info: 'iPhone can clear a website\'s data if you don\'t visit for a while. A save code is your backup.',
+    rows: [
+      { label: 'Copy save code', info: 'Copies your whole save as text. Paste it into Notes to keep it.', fn: () => {
+        const code = saveCode();
+        const done = () => pushDialog([{ who: '', text: 'Save code copied. Paste it into Notes or a message to yourself to keep it safe.' }]);
+        try { navigator.clipboard.writeText(code).then(done, () => { window.prompt('Copy this save code:', code); }); } catch { window.prompt('Copy this save code:', code); }
+      } },
+      { label: 'Restore from a code', info: 'Paste a save code to load it. This replaces your current save.', fn: () => {
+        const v = readSaveCode(window.prompt('Paste your save code:') || '');
+        if (!v) { pushDialog([{ who: '', text: "That doesn't look like an Ashlantern save code. Nothing changed." }]); return; }
+        pushMenu({ title: `Load this save (Lv ${v.level}, ${v.gold}G)?`, rows: [
+          { label: 'Yes, load it', fn: () => { closeAllUi(); g.save = Object.assign(S.newSave(), v); persist(); location.reload(); } },
+          { label: 'No', fn: () => popUi() },
+        ] });
+      } },
+      { label: 'Home Screen tip', info: 'Saves are safest when Ashlantern is on your Home Screen.', fn: () => pushDialog([{ who: 'Lumi', text: 'In Safari, tap Share, then Add to Home Screen. Open Ashlantern from that icon and your iPhone keeps our save for good.' }]) },
+      { label: 'Back', fn: () => popUi() },
+    ],
+  });
+}
 
 const g = S.createGame(save, (Date.now() % 1e9) | 0);
 
@@ -119,7 +162,17 @@ function setEnvLevel(k) {
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa850, 0, 6, 1.4); scene.add(l); return l; });
 
 let W = 320, H = 240, hudScale = 1;
+let HT = 0, HB = 240; // HUD top inset and bottom edge (HUD units) when the controls float over the picture
+const appEl = document.getElementById('app');
+// Keep the horizontal field of view the same on any screen shape, so a tall phone sees as much width as a wide one.
+let hfovWant = 46;
+function setFov() {
+  const want = 2 * Math.atan(Math.tan((hfovWant * Math.PI) / 360) / Math.max(0.3, camera.aspect)) * 180 / Math.PI;
+  const f = Math.min(88, Math.max(30, want));
+  if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
+}
 function resize() {
+  appEl.classList.toggle('full', settings.view !== 'classic');
   const r = stage.getBoundingClientRect();
   const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -134,6 +187,16 @@ function resize() {
   camera.updateProjectionMatrix();
   hud.width = Math.round(w * dpr); hud.height = Math.round(h * dpr);
   W = 320; H = 320 * h / w; hudScale = hud.width / 320;
+  HT = 0; HB = H;
+  if (settings.view !== 'classic') {
+    const u = 320 / w;
+    const top = document.getElementById('top').getBoundingClientRect();
+    HT = Math.max(0, (top.bottom - r.top) * u + 2);
+    let padTop = r.bottom;
+    for (const el of document.querySelectorAll('#lcol, #stick, #rgrid')) { const b = el.getBoundingClientRect(); if (b.height) padTop = Math.min(padTop, b.top); }
+    HB = Math.max(H * 0.45, (padTop - r.top) * u - 4);
+  }
+  setFov();
 }
 window.addEventListener('resize', resize);
 
@@ -376,20 +439,59 @@ function upgradeMat(m) {
     p.normalMap = furN; p.normalScale = new THREE.Vector2(0.45, 0.45);
     if (tier() === 'ultra') { p.sheen = 0.7; p.sheenRoughness = 0.55; }
     p.sheenColor = new THREE.Color(m.color).lerp(new THREE.Color(0xffffff), 0.35);
+    p.userData.fur = true;
   } else if (m.roughness < 0.4) {
     p.clearcoat = 0.8; p.clearcoatRoughness = 0.12; p.normalMap = m.normalMap;
   } else p.normalMap = m.normalMap;
   return p;
 }
+// Fur and feathers: stacked see-through shells around each soft body part, drawn as one instanced mesh per part.
+// Each shell keeps fewer strands than the one below, so the surface reads as soft fluff with dark roots.
+const furAlpha = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const img = x.createImageData(128, 128);
+  for (let i = 0; i < 128 * 128; i++) { const v = Math.random(); const k = Math.round(Math.pow(v, 0.8) * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = k; img.data[i * 4 + 3] = 255; }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 13); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
+})();
+const furMats = new Map();
+function furMat(color, n) {
+  const key = color.getHexString() + n;
+  if (furMats.has(key)) return furMats.get(key);
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 1, alphaMap: furAlpha, alphaTest: 0.5 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uN = { value: n };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vShell; uniform float uN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShell = (float(gl_InstanceID) + 1.0) / uN;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShell;').replace('#include <alphatest_fragment>', 'if (diffuseColor.a < 0.18 + vShell * 0.74) discard;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.5 + 0.6 * vShell;');
+  };
+  m.customProgramCacheKey = () => 'fur' + n;
+  furMats.set(key, m);
+  return m;
+}
+const _fm = new THREE.Matrix4();
+function addFur(v) {
+  const n = tier() === 'ultra' ? 12 : tier() === 'high' ? 7 : 0;
+  if (!n) return;
+  const list = [];
+  v.obj.traverse((o) => { if (o.isMesh && o.material && o.material.userData && o.material.userData.fur && o.geometry.type === 'SphereGeometry' && o.geometry.parameters.radius >= 0.1) list.push(o); });
+  for (const o of list) {
+    const r = o.geometry.parameters.radius, len = Math.min(0.022, r * 0.08);
+    const shells = new THREE.InstancedMesh(o.geometry, furMat(o.material.color, n), n);
+    for (let i = 0; i < n; i++) { const f = 1 + (len / r) * ((i + 1) / n); shells.setMatrixAt(i, _fm.makeScale(f, f, f)); }
+    shells.castShadow = false; shells.receiveShadow = true; shells.userData.noShadow = true; shells.frustumCulled = false;
+    o.add(shells);
+  }
+}
 // per-entity material copies so a hit flash lights up only the one who was hit
 function ownMaterials(v) {
   v.mats = [];
   v.obj.traverse((o) => {
-    if (!o.isMesh || !o.material || o.material.isShaderMaterial || o.material.transparent) return;
+    if (!o.isMesh || o.isInstancedMesh || !o.material || o.material.isShaderMaterial || o.material.transparent) return;
     if (!('emissive' in o.material)) return;
     o.material = upgradeMat(o.material);
     v.mats.push({ m: o.material, e: o.material.emissive.clone(), ei: o.material.emissiveIntensity });
   });
+  addFur(v);
 }
 
 const THEMES = {
@@ -411,7 +513,7 @@ function buildDungeon() {
   const pbr = (set, tint, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({ map: set.c, normalMap: set.n, roughnessMap: set.r, roughness: 1, color: tint, normalScale: new THREE.Vector2(1.2, 1.2) }, set.e ? { emissiveMap: set.e, emissive: new THREE.Color(0xffffff), emissiveIntensity: th.glow || 0.8 } : {}, extra));
   const floorMat = pbr(hf, th.hdTint || 0xffffff);
   const wallMat = pbr(hw, th.hdWallTint || 0xffffff);
-  const capMat = new THREE.MeshStandardMaterial({ map: hw.c, normalMap: hw.n, color: new THREE.Color(th.capTint).multiplyScalar(0.55), roughness: 0.95 });
+  const rk = HD.cliff; const capMat = new THREE.MeshStandardMaterial({ map: rk.c, normalMap: rk.n, roughnessMap: rk.r, roughness: 1, normalScale: new THREE.Vector2(1.6, 1.6), color: new THREE.Color(th.capTint).multiplyScalar(0.7) });
   const floors = [], walls = [];
   for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
     if (S.isFloor(map, x, y)) { floors.push([x, y]); continue; }
@@ -422,6 +524,10 @@ function buildDungeon() {
   level.add(tileMesh(floors, floorMat, 0, 3));
   const WH = 1.35;
   level.add(wallMesh(map, walls, cutaway(wallMat), cutaway(capMat), WH));
+  // solid rock between rooms: a flat rock top at wall height, so there is no black void
+  const wallSet = new Set(walls.map(([x, y]) => x + ',' + y)), rock = [];
+  for (let y = -6; y < map.h + 6; y++) for (let x = -6; x < map.w + 6; x++) if (!S.isFloor(map, x, y) && !wallSet.has(x + ',' + y)) rock.push([x, y]);
+  const rockTop = tileMesh(rock, capMat, WH, 2.2); rockTop.castShadow = false; level.add(rockTop);
   // lanterns on the north wall of each room, facing the camera
   const rng = S.makeRng(g.depth * 31 + 7);
   for (const rm of map.rooms) {
@@ -645,10 +751,14 @@ function updateCamera(k) {
   if (!h) return;
   camTarget.x += (h.x - camTarget.x) * k;
   camTarget.z += (h.z - camTarget.z) * k;
-  const off = g.map.interior ? new THREE.Vector3(0, 6.4, 6.6) : g.mode === 'town' ? new THREE.Vector3(0, 8.4, 8.0) : camOffset;
+  const full = settings.view !== 'classic';
+  const off = g.map.interior ? (full ? new THREE.Vector3(0, 4.7, 5.4) : new THREE.Vector3(0, 6.4, 6.6)) : g.mode === 'town' ? (full ? new THREE.Vector3(0, 5.6, 6.6) : new THREE.Vector3(0, 8.4, 8.0)) : (full ? new THREE.Vector3(0, 5.0, 5.0) : camOffset);
+  hfovWant = full ? (g.mode === 'town' && !g.map.interior ? 50 : 44) : 49; setFov();
+  // aim a little toward the camera so the hero sits in the open middle of the screen, above the controls
+  const lift = full ? ((H - HB) / H) * 2.2 + 0.2 : 0.4;
   const sx = (Math.random() - 0.5) * shakeAmp, sy = (Math.random() - 0.5) * shakeAmp;
   camera.position.set(camTarget.x + off.x + sx, off.y + sy, camTarget.z + off.z);
-  camLook.set(camTarget.x + sx * 0.5, 0.3, camTarget.z + 0.4);
+  camLook.set(camTarget.x + sx * 0.5, 0.3, camTarget.z + lift);
   camera.lookAt(camLook);
   sun.position.set(camTarget.x - 5, 12, camTarget.z + 6);
   sun.target.position.set(camTarget.x, 0, camTarget.z);
@@ -745,6 +855,7 @@ function animate(dt, now) {
   if (stairsView) stairsView.userData.rune.material.opacity = 0.5 + Math.sin(tt * 3) * 0.3;
   if (stairwellRing) stairwellRing.material.color.setHSL(0.53, 0.8, 0.55 + Math.sin(tt * 3) * 0.15);
   for (const f of flickers) f.intensity = 2.6 + Math.sin(tt * 13) * 0.4 + Math.sin(tt * 7.7) * 0.3;
+  M.foliageTime.value = tt;
   if (sky) sky.position.copy(camera.position);
   for (const sm of smokes) {
     const p = sm.geometry.attributes.position;
@@ -885,7 +996,14 @@ function fadeTo(fn, post) {
   fade = { a: fade.a, dir: 1, fn, post };
   stopRun();
 }
+function homeScreenTip() {
+  const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (standalone || !/iPhone|iPad/i.test(navigator.userAgent) || g.save.seen.homeTip || (g.save.visits || 0) < 2) return;
+  g.save.seen.homeTip = true; persist();
+  setTimeout(() => { if (!ui.length && !cut) pushDialog([{ who: 'Lumi', text: "Ember, one thing! iPhone can forget our save if we don't visit for a while." }, { who: 'Lumi', text: 'In Safari, tap Share, then Add to Home Screen, and play from that icon. You can also copy a save code in Settings > Save backup.' }]); }, 1800);
+}
 function showCard() {
+  if (g.mode === 'town' && !g.map.interior) homeScreenTip();
   if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
   else if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
   else titleCard = { big: S.areaOf(g).name, small: `${g.depth}F`, t0: performance.now() };
@@ -940,6 +1058,109 @@ const VILLAGER_LINES = {
   wren: ["I saw your tower's light from the coast and had to come see. Ashvale's prettier than they said.", "Folk pin requests on the board by Orrin's hut. Help them out and they'll pay you back.", "Back home I kept a lighthouse. A lantern tower is the same idea, just inland."],
   marlo: ["My carrots won't grow without the lantern warmth. Bring it back and I'll name a carrot after you.", "Orrin knows every tunnel in the Hollow. Pop into his hut if you get stuck.", "Bram's buns are the best thing to have in your bag down there. Trust me."],
 };
+// Story beats each villager shares as you grow closer (2, 4, 6 and 8 hearts).
+const FRIEND_BEATS = {
+  shopkeep: {
+    2: ["Between you and me, Ember, I wasn't always a shopkeeper. I used to carry lamp oil up and down the tower stairs.", "Then my knees said no more stairs. So now I sell buns to folk who still climb them."],
+    4: ["See this little dent in the counter? My daughter carved it when she was a hoglet. She runs a bakery two valleys over now.", "She sends me the recipe for the Honey Loaf every spring, in case I forget it. I never do."],
+    6: ["I've been saving these spikes for a customer who'd use them well. Turns out that's you.", "Don't tell the other customers I have favourites."],
+    8: ["When the flame went out, I nearly closed the shop. Who buys buns in the cold and dark?", "You kept coming in, gold in hand, asking for buns. So I kept baking. Thank you for that."],
+  },
+  elder: {
+    2: ["Hoo. I was the tower's keeper once, before my wings got stiff. I know its stones like my own feathers.", "The Hollow shifts its floors each time you enter. Nobody knows why. I have my theories."],
+    4: ["My theory? The tower is alive, in its way. It rearranges itself to keep the flame safe from thieves.", "Which means it trusts you, little finch, or you'd never reach the bottom."],
+    6: ["I wrote a journal of every floor I walked. Lost it on the fifth floor, years ago.", "If you ever find pages with an owl's scratchy hand on them... well. An old bird can hope."],
+    8: ["Ember, I'm proud of you. I don't say that to many. I've said it to two birds in my life, and you're the second.", "The first was the keeper who trained me. You'd have liked her."],
+  },
+  tilly: {
+    2: ["Wanna know a secret? I can hop clear over the well. Well, almost. I've only fallen in twice.", "Three times. Don't tell Mom."],
+    4: ["I made you a list of the best puddles in Ashvale. Number one is by the tower door. It's so deep!", "...You didn't need to know that. But now you do."],
+    6: ["When I grow up I want to go into the Hollow like you. Mom says frogs aren't dungeon creatures.", "But you're a finch, and finches aren't dungeon creatures either, and you go anyway."],
+    8: ["I hopped over the well today. All the way! Nobody saw it except a snail.", "I wanted you to be the first person I told. You're my best friend, Ember."],
+  },
+  marlo: {
+    2: ["My grandpa planted the first carrot patch in Ashvale. He said carrots grow best near warm stone.", "That's why our patch sits right by the tower. It's been cold this year."],
+    4: ["I tried growing herbs too. Clear Herbs, the kind that wake you up from a doze. They're fussy.", "If you find seeds down there, I'll plant anything you bring me."],
+    6: ["I named a carrot after you. It's lopsided and stubborn and it won't stop growing.", "That's a compliment, Ember."],
+    8: ["The patch is warm again. Grandpa would have liked seeing a finch bring the heat back.", "Come by any time. There's always a carrot with your name on it. Literally, I carved it."],
+  },
+  dibble: {
+    2: ["Most folk think moles hate light. Not me. I just like it in small, shiny pieces.", "That's why I polish stones. Every one has a little light trapped inside."],
+    4: ["I dug for three years before I found my first wand. Thought it was a stick. Zapped my own nose.", "Read the charges, Ember. Always read the charges."],
+    6: ["I'm digging a tunnel from my cart to the well. Don't tell Orrin, he'll call it a safety hazard.", "It is a safety hazard. But a fun one."],
+    8: ["You know why I came to Ashvale? I followed the glow from the tower, the night you relit the first floor.", "Never seen anything shine like that. Not even my best stones."],
+  },
+  wren: {
+    2: ["My lighthouse stood on a rock called the Gull's Tooth. Ships came home by my light for twenty years.", "Then they built a bigger one up the coast, and mine went dark."],
+    4: ["I didn't mind, not really. But I missed having a light that mattered to someone.", "Your tower reminds me of it. A light that a whole town counts on."],
+    6: ["I've been teaching Tilly to read the wind. She's a natural. Too much energy for a lighthouse, though.", "She'd keep hopping up the stairs to check the lamp."],
+    8: ["I'm staying, Ember. Ashvale feels like the coast used to, before the big lighthouse.", "If the tower ever needs a keeper's hand, you know where to find me."],
+  },
+};
+const HEART_WORDS = { love: 'loves it!', like: 'likes it.', neutral: 'thanks you.', dislike: "doesn't like it." };
+const heartsText = (id) => { const h = S.hearts(g.save, id); return '♥'.repeat(Math.min(h, 10)) + '♡'.repeat(Math.max(0, 10 - h)); };
+function friendResult(id, r) {
+  const f = S.FRIENDS[id];
+  const v = views.get('npc:' + id);
+  if (v && r.after > r.before) popup('npc:' + id, '♥', '#ff8aa8');
+  const pages = [];
+  if (r.after > r.before) pages.push({ who: '', text: `You and ${f.name} are closer now: ${r.after} heart${r.after === 1 ? '' : 's'}.` });
+  for (const k of r.presents || []) pages.push({ who: f.name, text: `Here, I want you to have this. A ${S.ITEMS[k].name}.` }, { who: '', text: `Got ${S.ITEMS[k].name}!${g.save.bag.includes(k) ? '' : ' (Your bag was full, so it went to storage.)'}` });
+  persist();
+  return pages;
+}
+function openGift(id, after) {
+  const f = S.FRIENDS[id];
+  if (!S.canGift(g.save, id)) { pushDialog([{ who: f.name, text: "You already gave me something today. Come back after your next trip down." }], after); return; }
+  if (!g.save.bag.length) { pushDialog([{ who: '', text: 'Your bag is empty.' }], after); return; }
+  const known = (g.save.giftKnown || {})[id] || {};
+  pushMenu({
+    title: `Give ${f.name} a gift`,
+    wide: true,
+    info: 'One gift per trip home. Each villager loves, likes or dislikes different things.',
+    rows: () => g.save.bag.map((k, i) => {
+      const kn = known[S.wandOf(k) || k];
+      return { label: S.ITEMS[k].name, right: kn === 'love' ? '♥ loves' : kn === 'like' ? 'likes' : kn === 'dislike' ? 'dislikes' : '', info: S.ITEMS[k].desc, fn: () => {
+        if (S.isGear(k) && (g.save.gear.claw === k || g.save.gear.amulet === k) && g.save.bag.filter((x) => x === k).length <= 1) { pushDialog([{ who: '', text: "You're wearing that. Take it off in Gear first." }]); return; }
+        const r = S.giveGift(g, id, i);
+        if (!r) return;
+        closeAllUi(); sfx('sfx_ui', 0.6);
+        const line = { love: "Oh! This is my favourite thing in the whole world!", like: 'Ooh, thank you! I like this.', neutral: 'Thanks, Ember. That was kind of you.', dislike: "Oh... um. Thanks. I'll find a use for it." }[r.reaction];
+        pushDialog([{ who: f.name, text: line }, { who: '', text: `${f.name} ${HEART_WORDS[r.reaction]}` }, ...friendResult(id, r)], after);
+      } };
+    }),
+  });
+}
+// Talking to a villager: first time each trip home they chat (and you grow a little closer), then you can give a gift.
+function villagerMenu(id, extra) {
+  const f = S.FRIENDS[id];
+  const rows = [];
+  if (extra) rows.push(extra);
+  rows.push({ label: 'Chat', fn: () => { popUi(); villagerChat(id, () => villagerMenu(id, extra)); } });
+  rows.push({ label: 'Give a gift', right: S.canGift(g.save, id) ? '' : 'given', fn: () => { popUi(); openGift(id, () => villagerMenu(id, extra)); } });
+  rows.push({ label: 'Bye', fn: () => popUi() });
+  pushMenu({ title: () => `${f.name}  ${heartsText(id)}`, wide: true, rows });
+}
+function villagerChat(id, after) {
+  const f = S.FRIENDS[id];
+  const beat = S.pendingBeat(g.save, id);
+  if (beat && FRIEND_BEATS[id] && FRIEND_BEATS[id][beat]) {
+    S.markBeat(g.save, id, beat); persist();
+    pushDialog(FRIEND_BEATS[id][beat].map((t) => ({ who: f.name, text: t })), after);
+    return;
+  }
+  const r = S.chat(g, id);
+  const lines = chatLines(id);
+  const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
+  pushDialog([{ who: f.name, text: lines[n % lines.length] }, ...(r.points ? friendResult(id, r) : [])], after);
+}
+function chatLines(id) {
+  if (id === 'shopkeep') return ['Buns, tonics, stones that go zap! Everything a finch needs.', 'Fresh loaves on the shelf. Well, fresh-ish.', "If you see Dibble, tell him to stop polishing my doorknob. It's blinding."];
+  if (id === 'elder') return ORRIN_TIPS.slice();
+  const name = { tilly: 'Tilly', marlo: 'Marlo', dibble: 'Dibble', wren: 'Wren' }[id];
+  const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
+  return g.save.cleared && done ? [done, ...VILLAGER_LINES[id]] : VILLAGER_LINES[id] || [`${name} waves at you.`];
+}
 const talkCount = {};
 function talk(id) {
   if (id === 'shopkeep') {
@@ -954,18 +1175,13 @@ function talk(id) {
       ], () => hint(['bBag'], 4));
       return;
     }
-    pushDialog([{ who: 'Bram', text: 'Buns, tonics, stones that go zap! Take a look.' }], openShop);
+    villagerMenu('shopkeep', { label: 'Shop', fn: () => { popUi(); openShop(); } });
   } else if (id === 'board') {
     openRequests();
   } else if (id === 'elder') {
-    pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }]);
+    villagerMenu('elder', { label: 'Ask for a tip', fn: () => { popUi(); pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }], () => villagerMenu('elder', null)); } });
   } else if (VILLAGER_LINES[id]) {
-    const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
-    const name = { tilly: 'Tilly', marlo: 'Marlo', dibble: 'Dibble', wren: 'Wren' }[id];
-    const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
-    const lines = g.save.cleared && done ? [done] : VILLAGER_LINES[id];
-    if (id === 'dibble') { pushDialog([{ who: name, text: lines[n % lines.length] }], openCart); return; }
-    pushDialog([{ who: name, text: lines[n % lines.length] }]);
+    villagerMenu(id, id === 'dibble' ? { label: 'Browse the cart', fn: () => { popUi(); openCart(); } } : null);
   }
 }
 
@@ -1154,10 +1370,23 @@ function openMainMenu() {
       { label: 'Gear', fn: () => { popUi(); openGear(); } },
       { label: 'Lumi', fn: () => { popUi(); openLumi(); } },
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
+      { label: 'Friends', fn: () => { popUi(); openFriends(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
       { label: 'Help', fn: () => { popUi(); openHelp(); } },
       { label: 'Credits', fn: () => { popUi(); openCredits(); } },
     ],
+  });
+}
+function openFriends() {
+  const ids = Object.keys(S.FRIENDS).filter((id) => id !== 'dibble' || (g.save.chapter || 0) >= 1).filter((id) => id !== 'wren' || (g.save.chapter || 0) >= 2);
+  pushMenu({
+    title: 'Friends',
+    wide: true,
+    info: 'Chat once each trip home and bring gifts to grow closer. Friends share stories and presents.',
+    rows: ids.map((id) => {
+      const known = Object.entries((g.save.giftKnown || {})[id] || {}).filter(([, r]) => r === 'love').map(([k]) => (S.ITEMS[k] || S.ITEMS[k + '5'] || S.ITEMS[k + '4'] || { name: k }).name.replace(/ \(\d+\)$/, ''));
+      return { label: S.FRIENDS[id].name, right: heartsText(id), info: known.length ? `Loves: ${known.join(', ')}` : 'Favourite gift: not found yet.' };
+    }),
   });
 }
 function openStatus() {
@@ -1183,7 +1412,9 @@ function openSettings() {
     title: 'Settings',
     rows: [
       tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), { label: 'Graphics', right: () => QUALITY_NAMES[settings.quality] + (settings.quality === 'auto' ? ` (${QUALITY_NAMES[tier()]})` : ''), info: 'Low is fastest. Ultra adds soft contact shadows and full resolution.', fn: () => { const order = ['auto', 'low', 'high', 'ultra']; settings.quality = order[(order.indexOf(settings.quality) + 1) % order.length]; saveSettings(); applySettings(); } },
+      { label: 'Screen', right: () => (settings.view === 'classic' ? 'Classic' : 'Full'), info: 'Full fills the screen with see-through buttons. Classic keeps the 4:3 window.', fn: () => { settings.view = settings.view === 'classic' ? 'full' : 'classic'; saveSettings(); applySettings(); buildLevel(); } },
       tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
+      { label: 'Save backup', fn: () => openSaveMenu() },
       { label: 'Start a new save', fn: () => pushMenu({ title: 'Erase your progress?', rows: [
         { label: 'Yes, start over', fn: () => { closeAllUi(); g.save = S.newSave(); persist(); S.enterTown(g, 'A fresh start.'); buildLevel(); showCard(); playMusicFor(); } },
         { label: 'No', fn: () => popUi() },
@@ -1447,6 +1678,7 @@ function drawHud(now, dt) {
   const h = g.hero;
   if (cut) { drawCutHud(now, dt); return; }
   // top stats
+  ctx.save(); ctx.translate(0, HT);
   portrait(3, 3);
   const gy = 21;
   const grad = metalGrad(6, 22);
@@ -1480,6 +1712,7 @@ function drawHud(now, dt) {
   }
   drawObjective();
   drawBossBar();
+  ctx.restore();
   // popups
   for (const p of popups) {
     const k = (now - p.t0) / 900;
@@ -1523,9 +1756,9 @@ function drawHud(now, dt) {
     const a = Math.min(1, (3800 - (now - msg.t0)) / 400);
     ctx.globalAlpha = a;
     const bh = 6 + msg.lines.length * 12;
-    ctx.fillStyle = 'rgba(8,8,12,0.72)'; ctx.fillRect(0, H - bh, 320, bh);
+    ctx.fillStyle = 'rgba(8,8,12,0.72)'; ctx.fillRect(0, HB - bh, 320, bh);
     ctx.font = '600 9.5px Menlo, "DejaVu Sans Mono", monospace'; ctx.textAlign = 'left';
-    msg.lines.forEach((l, i) => { ctx.fillStyle = '#e8f0d8'; ctx.fillText(l, 6, H - bh + 13 + i * 12); });
+    msg.lines.forEach((l, i) => { ctx.fillStyle = '#e8f0d8'; ctx.fillText(l, 6, HB - bh + 13 + i * 12); });
     ctx.globalAlpha = 1;
   }
   drawTail(now, dt);
@@ -1544,9 +1777,9 @@ function drawTail(now, dt) {
     else {
       const a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
       ctx.globalAlpha = a;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, H / 2 - 26, 320, 46);
-      outlined(titleCard.big, 160, H / 2 - 2, 'italic 700 18px Georgia, "Times New Roman", serif', '#ffe2a8', 'center');
-      outlined(titleCard.small, 160, H / 2 + 14, '700 11px "Helvetica Neue", Arial, sans-serif', '#ffffff', 'center');
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, HB / 2 - 26, 320, 46);
+      outlined(titleCard.big, 160, HB / 2 - 2, 'italic 700 18px Georgia, "Times New Roman", serif', '#ffe2a8', 'center');
+      outlined(titleCard.small, 160, HB / 2 + 14, '700 11px "Helvetica Neue", Arial, sans-serif', '#ffffff', 'center');
       ctx.globalAlpha = 1;
     }
   }
@@ -1579,7 +1812,7 @@ function drawDialog(m, dt) {
   const p = m.pages[m.page];
   if (!p) return;
   m.chars = Math.min(p.text.length, m.chars + dt * 55);
-  const x = 10, w = 300, hgt = 70, y = H - hgt - 8;
+  const x = 10, w = 300, hgt = 70, y = HB - hgt - 8;
   panel(x, y, w, hgt);
   let ty = y + 17;
   if (p.who) { outlined(p.who, x + 10, ty, DLG, '#ffffff', 'left', 2); ty += 14; }
@@ -1601,7 +1834,7 @@ function drawDialog(m, dt) {
 function drawMenu(m) {
   const rows = rowsOf(m);
   const title = typeof m.title === 'function' ? m.title() : m.title;
-  const rowH = 15, maxRows = Math.max(3, Math.floor((H - 60) / rowH));
+  const rowH = 15, maxRows = Math.max(3, Math.floor((HB - HT - 60) / rowH));
   const w = m.wide ? 220 : 170;
   const vis = Math.min(rows.length, maxRows);
   if (m.sel >= m.top + vis) m.top = m.sel - vis + 1;
@@ -1609,7 +1842,7 @@ function drawMenu(m) {
   const sel = rows[m.sel];
   const info = (sel && sel.info) || m.info;
   const hgt = 26 + vis * rowH + (info ? 28 : 6);
-  const x = (320 - w) / 2, y = Math.max(8, (H - hgt) / 2);
+  const x = (320 - w) / 2, y = Math.max(HT + 8, HT + (HB - HT - hgt) / 2);
   panel(x, y, w, hgt);
   outlined(title, x + 10, y + 16, DLG, '#ffe8a8', 'left', 2);
   const firstY = y + 22;
@@ -1720,8 +1953,8 @@ function skipCut() {
 function drawCutHud(now, dt) {
   const bar = 26 * (cut ? cut.letter : 0);
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 320, bar); ctx.fillRect(0, H - bar, 320, bar);
-  if (cut && !ui.length && cut.letter >= 1) outlined('BACK to skip', 314, 16, '600 8px "Helvetica Neue", Arial, sans-serif', 'rgba(255,255,255,0.6)', 'right', 2);
+  ctx.fillRect(0, 0, 320, bar + HT * (cut ? cut.letter : 0)); ctx.fillRect(0, HB - bar, 320, H - HB + bar);
+  if (cut && !ui.length && cut.letter >= 1) outlined('BACK to skip', 314, HT + 16, '600 8px "Helvetica Neue", Arial, sans-serif', 'rgba(255,255,255,0.6)', 'right', 2);
   drawTail(now, dt);
 }
 
@@ -2055,4 +2288,4 @@ applyQuality();
 resize();
 buildLevel();
 requestAnimationFrame(frame);
-window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, get views() { return views; } };
+window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, talk, openFriends, openSaveMenu, get views() { return views; } };

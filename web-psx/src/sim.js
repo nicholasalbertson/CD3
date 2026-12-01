@@ -486,6 +486,7 @@ function placeHeroAndLumi(g, x, y) {
 }
 
 export function enterTown(g, reason) {
+  const fromDive = g.mode === 'dungeon';
   restoreSide(g);
   g.mode = 'town';
   g.depth = 0;
@@ -498,6 +499,7 @@ export function enterTown(g, reason) {
   g.save.lumi.sp = Math.max(g.save.lumi.sp, 20);
   g.seen = new Uint8Array(g.map.w * g.map.h).fill(1);
   g.runId++;
+  if (fromDive || !g.save.visits) g.save.visits = (g.save.visits || 0) + 1;
   if (reason) g.log.push(reason);
 }
 
@@ -1382,3 +1384,79 @@ export function autoDir(g) {
   if (!map.stairs || (g.hero.x === map.stairs.x && g.hero.y === map.stairs.y)) return null;
   return bfsStep(g, g.hero, (x, y) => x === map.stairs.x && y === map.stairs.y);
 }
+
+// ------------------------------------------------------------------ friendship with villagers
+// Points 0-1000, one heart per 100. Each town visit allows one chat bonus and one gift per villager.
+export const FRIENDS = {
+  shopkeep: { name: 'Bram', loves: ['loaf', 'ironspike', 'emberclaw'], likes: ['bun', 'pebble', 'ironclaw', 'tonic'], dislikes: ['blastseed', 'sleepseed'],
+    gifts: { 3: 'elixir', 6: 'stonecharm' } },
+  elder: { name: 'Old Orrin', loves: ['elixir', 'oil', 'revive'], likes: ['tonic', 'cureherb', 'feather'], dislikes: ['spark', 'blastseed'],
+    gifts: { 3: 'revive', 6: 'thriftcharm' } },
+  tilly: { name: 'Tilly', loves: ['loaf', 'sleeporb'], likes: ['bun', 'feather', 'cureherb'], dislikes: ['ironspike', 'pebble'],
+    gifts: { 3: 'feather', 6: 'sleeporb' } },
+  marlo: { name: 'Marlo', loves: ['cureherb', 'sleepseed'], likes: ['bun', 'loaf', 'tonic'], dislikes: ['blastseed', 'spark'],
+    gifts: { 3: 'loaf', 6: 'leafcharm' } },
+  dibble: { name: 'Dibble', loves: ['ironspike', 'spark', 'gustwand'], likes: ['pebble', 'mirewand', 'dozewand'], dislikes: ['loaf', 'bun'],
+    gifts: { 3: 'ironspike', 6: 'gustwand5' } },
+  wren: { name: 'Wren', loves: ['oil', 'feather'], likes: ['tonic', 'sloworb', 'charm'], dislikes: ['blastseed', 'ironspike'],
+    gifts: { 3: 'oil', 6: 'charm' } },
+};
+export const GIFT_POINTS = { love: 80, like: 45, neutral: 20, dislike: -15 };
+function friendData(save) {
+  save.friends = save.friends || {};
+  save.friendFlags = save.friendFlags || {};
+  save.giftKnown = save.giftKnown || {};
+  save.visits = save.visits || 1;
+  return save;
+}
+export const friendPoints = (save, id) => (friendData(save).friends[id] || 0);
+export const hearts = (save, id) => Math.min(10, Math.floor(friendPoints(save, id) / 100));
+export function giftReaction(id, key) {
+  const f = FRIENDS[id]; if (!f) return 'neutral';
+  const k = wandOf(key) || key;
+  if (f.loves.includes(k)) return 'love';
+  if (f.likes.includes(k)) return 'like';
+  if (f.dislikes.includes(k)) return 'dislike';
+  return 'neutral';
+}
+function addPoints(save, id, n) {
+  const before = hearts(save, id);
+  save.friends[id] = Math.max(0, Math.min(1000, (save.friends[id] || 0) + n));
+  return { before, after: hearts(save, id) };
+}
+// presents a villager hands over when you reach a heart level, once each
+function heartPresents(save, id, before, after) {
+  const out = [], f = FRIENDS[id];
+  for (const [lv, item] of Object.entries(f.gifts)) {
+    const flag = `${id}:gift${lv}`;
+    if (after >= +lv && !save.friendFlags[flag]) { save.friendFlags[flag] = true; (save.bag.length < 20 ? save.bag : save.storage).push(item); out.push(item); }
+  }
+  return out;
+}
+export const canChat = (save, id) => friendData(save).friendFlags[`${id}:chat`] !== save.visits;
+export const canGift = (save, id) => friendData(save).friendFlags[`${id}:gift`] !== save.visits;
+export function chat(g, id) {
+  const s = friendData(g.save);
+  if (!FRIENDS[id] || !canChat(s, id)) return { points: 0, presents: [] };
+  s.friendFlags[`${id}:chat`] = s.visits;
+  const { before, after } = addPoints(s, id, 10);
+  return { points: 10, before, after, presents: heartPresents(s, id, before, after) };
+}
+export function giveGift(g, id, bagIndex) {
+  const s = friendData(g.save);
+  const key = s.bag[bagIndex];
+  if (!FRIENDS[id] || !key || !canGift(s, id)) return null;
+  s.bag.splice(bagIndex, 1);
+  s.friendFlags[`${id}:gift`] = s.visits;
+  const reaction = giftReaction(id, key);
+  (s.giftKnown[id] = s.giftKnown[id] || {})[wandOf(key) || key] = reaction;
+  const { before, after } = addPoints(s, id, GIFT_POINTS[reaction]);
+  return { key, reaction, before, after, presents: heartPresents(s, id, before, after) };
+}
+// which story beat (2, 4, 6, 8 hearts) is waiting to be seen, if any
+export function pendingBeat(save, id) {
+  friendData(save);
+  for (const lv of [2, 4, 6, 8]) if (hearts(save, id) >= lv && !save.friendFlags[`${id}:beat${lv}`]) return lv;
+  return 0;
+}
+export function markBeat(save, id, lv) { friendData(save).friendFlags[`${id}:beat${lv}`] = true; }
