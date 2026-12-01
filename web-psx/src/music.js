@@ -304,7 +304,7 @@ export function createMusic(ctx, out) {
     } else if (name === 'pad') {
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.4; g.connect(lp); node = lp;
     }
-    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); node = p; }
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; node.connect(p); node = p; }
     const s = ctx.createGain(); s.gain.value = send;
     node.connect(bus.dry); node.connect(s).connect(bus.send);
     bus.ch[name] = g;
