@@ -59,7 +59,7 @@ const rim = new THREE.DirectionalLight(0x86a6ff, 0.5);
 scene.add(hemi, sun, sun.target, rim, rim.target);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(256, 192), 0.55, 0.5, 0.82);
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 192), 0.5, 0.45, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa850, 0, 6, 1.4); scene.add(l); return l; });
@@ -105,6 +105,7 @@ function unlockAudio() {
   audio.unlocked = true;
   try {
     audio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
     for (const n of SFX) {
       fetch(`assets/audio/${n}.mp3`).then((r) => r.arrayBuffer()).then((b) => audio.ctx.decodeAudioData(b)).then((d) => { audio.buf[n] = d; }).catch(() => {});
     }
@@ -1198,7 +1199,7 @@ function drawMinimap() {
     ctx.fillRect(ox + x * s, oy + y * s, s + 0.15, s + 0.15);
   }
   const dot = (x, y, c, r = 1.1) => { ctx.fillStyle = c; ctx.fillRect(ox + x * s + s / 2 - r, oy + y * s + s / 2 - r, r * 2, r * 2); };
-  if (g.seen[map.stairs.y * map.w + map.stairs.x]) { ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 0.8; ctx.strokeRect(ox + map.stairs.x * s - 0.4, oy + map.stairs.y * s - 0.4, s + 0.8, s + 0.8); }
+  if (map.stairs && g.seen[map.stairs.y * map.w + map.stairs.x]) { ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 0.8; ctx.strokeRect(ox + map.stairs.x * s - 0.4, oy + map.stairs.y * s - 0.4, s + 0.8, s + 0.8); }
   for (const it of g.items) if (g.seen[it.y * map.w + it.x]) dot(it.x, it.y, '#7aff9a', 0.8);
   for (const e of g.enemies) if (S.inView(g, e.x, e.y)) dot(e.x, e.y, '#ff5a5a', 1.0);
   if (!g.lumi.down) dot(g.lumi.x, g.lumi.y, '#ffb24a', 1.0);
