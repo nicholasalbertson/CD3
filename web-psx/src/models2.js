@@ -217,9 +217,9 @@ export function makeInterior(map, tex) {
   const g = new THREE.Group();
   const def = map.def;
   const W = map.w, H = map.h;
-  const floorTex = (def.floor === 'wood' ? tex.wood : tex.cobble).clone(); floorTex.needsUpdate = true; floorTex.repeat.set(W - 2, H - 2);
-  const floorN = (def.floor === 'wood' ? tex.wood_n : tex.cobble_n).clone(); floorN.needsUpdate = true; floorN.repeat.set(W - 2, H - 2);
-  const floor = mesh(new THREE.PlaneGeometry(W - 2, H - 2), new THREE.MeshStandardMaterial({ map: floorTex, normalMap: floorN, color: def.floor === 'wood' ? 0xc89a6a : 0xb8b0a4, roughness: 0.8 }), (W - 1) / 2, 0, (H - 1) / 2);
+  const k = def.floor === 'wood' ? 'wood' : 'cobble', sc = tex.hdScale || 1;
+  const rep = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; c.repeat.set((W - 2) / sc, (H - 2) / sc); return c; };
+  const floor = mesh(new THREE.PlaneGeometry(W - 2, H - 2), new THREE.MeshStandardMaterial({ map: rep(tex[k]), normalMap: rep(tex[k + '_n']), roughnessMap: rep(tex[k + '_r']), color: def.floor === 'wood' ? 0xe8c8a0 : 0xd8d0c4, roughness: 1 }), (W - 1) / 2, 0, (H - 1) / 2);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; g.add(floor);
   // walls: back and sides tall, front low so the camera sees in
   const wallM = new THREE.MeshStandardMaterial({ color: def.wall, roughness: 0.9 });
@@ -654,7 +654,8 @@ export function makeItem2(key) {
     const stick = mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.32, 8), mat(0x6a4a2a, { rough: 0.7 }), 0, 0, 0);
     stick.rotation.z = 0.9; inner.add(stick);
     inner.add(mesh(new THREE.OctahedronGeometry(0.045, 0), orb(wandColor), -0.13, 0.09, 0));
-    return g;
+    g.userData.inner = inner;
+    return shadows(g);
   }
   switch (key) {
     case 'pebble':
