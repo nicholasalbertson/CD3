@@ -1,0 +1,18 @@
+# Static hosting for the Ashlantern web export (Godot 4.7.2, single-threaded).
+# The game files in web-dist/ are exported from app/ on branch
+# cursor/ashlantern-original-v1-b044 with:
+#   godot --headless --path app --export-release Web build/web/index.html
+[build]
+  publish = "web-dist"
+  command = ""
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "require-corp"
+
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
