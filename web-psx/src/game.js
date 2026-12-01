@@ -329,8 +329,10 @@ function setupMuzak() {
   } catch { el.volume = 0.5; }
 }
 // Which piece of the score fits where Ember is right now.
+let songPick = null; // a tune Sable is playing on request, until you leave town
 function scoreTrack() {
   if (!started) return 'title';
+  if (songPick && g.mode === 'town' && !g.map.interior) return songPick;
   if (g.mode === 'dungeon') {
     if (g.map.boss && g.enemies.some((e) => e.boss)) return 'boss';
     return S.areaOf(g).theme;
@@ -384,6 +386,7 @@ function disposeGroup(grp) {
 }
 
 function buildLevel() {
+  if (g.mode !== 'town') songPick = null;
   occluders = [];
   scene.remove(level);
   disposeGroup(level);
@@ -775,7 +778,7 @@ function buildTown() {
   addTownDetail(map);
 }
 
-const npcModel = (kind) => (kind === 'hedgehog' || kind === 'owl' ? M.makeNpc(kind) : M2.makeVillager(kind));
+const npcModel = (kind) => (kind === 'hedgehog' || kind === 'owl' ? M.makeNpc(kind) : M3.VILLAGER3_KINDS.includes(kind) ? M3.makeVillager3(kind) : M2.makeVillager(kind));
 
 function addTownDetail(map) {
   const rr = S.makeRng(77);
@@ -881,7 +884,9 @@ function syncViews(dur) {
 }
 
 // ------------------------------------------------------------------ camera and per-frame animation
+let camOverride = null; // test hook for close portraits
 function updateCamera(k) {
+  if (camOverride) { camOverride(camera); return; }
   const h = views.get(0);
   if (!h) return;
   camTarget.x += (h.x - camTarget.x) * k;
@@ -1159,8 +1164,29 @@ function homeScreenTip() {
   g.save.seen.homeTip = true; persist();
   setTimeout(() => { if (!ui.length && !cut) pushDialog([{ who: 'Lumi', text: "Ember, one thing! iPhone can forget our save if we don't visit for a while." }, { who: 'Lumi', text: 'In Safari, tap Share, then Add to Home Screen, and play from that icon. You can also copy a save code in Settings > Save backup.' }]); }, 1800);
 }
+const ARRIVAL_LINES = {
+  juniper: ["Hello hello! I'm Juniper. I heard Ashvale's pump was running again, and an otter follows fresh water.", "I'll be fishing by the old elder's hut. Come cast a line with me any day!"],
+  hattie: ["Oh! You must be Ember. I'm Hattie. Bram's daughter sent me to run the new bakery.", "Flour everywhere already. That's how you know it's a good bakery."],
+  nutmeg: ["Shh... oh, it's you. I'm Nutmeg, the new librarian. The annex has more books than shelves.", "If you want to know anything about the old keepers, I'm by the library door."],
+  gus: ["Hmm. Hello, young one. Gus. I keep bathhouse fires. Have done for, oh, ninety years.", "Come sit by the steam when your feathers ache. I'll tell you a story or two."],
+  sable: ['Evening, flame-bringer! Sable, fiddler of the four roads. Word of the relit tower reached every inn.', "I'll play by the north plaza. Ask for any tune you've heard in Ashvale."],
+  vesper: ["Oh! Good evening. I'm Vesper. I watch the sky at night from up by the lookout.", "The stars are clearer here than anywhere. Visit after dark, if you're awake."],
+};
+function arrivalCheck(tries = 0) {
+  if (g.mode !== 'town' || g.map.interior) return;
+  if (ui.length || cut) { if (tries < 30) setTimeout(() => arrivalCheck(tries + 1), 1500); return; }
+  const fresh = S.newArrivals(g.save);
+  if (!fresh.length) return;
+  persist();
+  const pages = [];
+  for (const id of fresh) {
+    pages.push({ who: 'Lumi', text: `Ember, someone new moved to Ashvale, drawn by ${S.NEWCOMERS[id].why}!` });
+    for (const t of ARRIVAL_LINES[id]) pages.push({ who: S.FRIENDS[id].name, text: t });
+  }
+  pushDialog(pages);
+}
 function showCard() {
-  if (g.mode === 'town' && !g.map.interior) homeScreenTip();
+  if (g.mode === 'town' && !g.map.interior) { homeScreenTip(); setTimeout(() => arrivalCheck(), 2600); }
   if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
   else if (g.mode === 'town') { const c = S.calendar(g.save); titleCard = { big: 'Ashvale', small: `${c.seasonName} ${c.sday}, ${c.clock === 'evening' ? 'evening' : 'morning'}`, t0: performance.now() }; }
   else titleCard = { big: S.areaOf(g).name, small: `${g.depth}F`, t0: performance.now() };
@@ -1213,6 +1239,12 @@ const VILLAGER_LINES = {
   tilly: ["Ribbit! Ever since the big flame went out, the well water's been freezing my toes.", "Mom says the lanterns used to glow so bright you could read at midnight. Can you make them glow again?", "I'm practicing my hops for when you come back a hero!"],
   dibble: ["I dig up stones and old wands down in the Hollow, then polish 'em up. Have a look at the cart!", "Wands only hold so many charges. When it's empty, it crumbles. Buy a spare!", "Face a foe before you zap. Wands only fly straight."],
   wren: ["I saw your tower's light from the coast and had to come see. Ashvale's prettier than they said.", "Folk pin requests on the board by Orrin's hut. Help them out and they'll pay you back.", "Back home I kept a lighthouse. A lantern tower is the same idea, just inland."],
+  juniper: ["The water in Ashvale tastes like stone and sunshine. Best I've swum in.", "Cast at dawn, eat by noon. That's the otter way.", "I once caught a boot with a fish already in it. Two for one!"],
+  hattie: ["Dad says I knead too hard. Dad's bread is also a bit flat. Just saying.", "If you bring me crops from your garden, I'll treasure them. Emberroot especially.", "The oven runs warmer since you relit the flame. Everything rises better."],
+  nutmeg: ["The keepers wrote everything down. Weather, foes, even what they had for lunch.", "Returning books late is a crime in some valleys. Not here. I'm just disappointed.", "Orrin and I argue about which keeper built the Archive. He's wrong, obviously."],
+  gus: ["Hot water fixes most things. The rest, it makes easier to think about.", "Slow is not the same as late. Remember that, young one.", "I knew Orrin when he was a fluffy owlet. Don't tell him I said fluffy."],
+  sable: ["Every town has a song. Ashvale's goes up and down, like tower stairs.", "Coins are nice, but a good audience is better. You're a good audience.", "I learned my first tune from a cricket. Terrible teacher. Great rhythm."],
+  vesper: ["See that bright one low in the west? The Lantern. The keepers named it after your tower.", "Day folk think night is empty. It's full. You just have to look up.", "I sleep through the mornings. Don't tell Hattie, she thinks I'm lazy."],
   marlo: ["My carrots won't grow without the lantern warmth. Bring it back and I'll name a carrot after you.", "Orrin knows every tunnel in the Hollow. Pop into his hut if you get stuck.", "Bram's buns are the best thing to have in your bag down there. Trust me."],
 };
 // Story beats each villager shares as you grow closer (2, 4, 6 and 8 hearts).
@@ -1254,6 +1286,44 @@ const FRIEND_BEATS = {
     8: ["I'm staying, Ember. Ashvale feels like the coast used to, before the big lighthouse.", "If the tower ever needs a keeper's hand, you know where to find me."],
   },
 };
+Object.assign(FRIEND_BEATS, {
+  juniper: {
+    2: ["My family runs a ferry on the Long River. Twelve otters and one boat. It's loud.", "I wanted somewhere quiet with good water. Then I met Tilly. So much for quiet."],
+    4: ["I'm teaching Tilly to swim properly. Frogs think they know swimming. They know splashing.", "She's getting better. She only splashed me eleven times yesterday."],
+    6: ["I found something odd in the stream. Pages, soggy ones, with an owl's scratchy writing.", "I gave them to Orrin. He went very quiet, then hugged me. Owls don't hug, Ember."],
+    8: ["I wrote to my family. Told them I'm staying. Told them about you too.", "My little brother wants to meet the finch who relit a tower. Fair warning: he bites."],
+  },
+  hattie: {
+    2: ["Dad and I didn't talk much, years back. He wanted me to run his shop. I wanted ovens.", "Then he sent a recipe one spring, no letter, just the recipe. That was his way of saying sorry."],
+    4: ["Now he comes by at dawn and pretends to inspect my loaves. He eats three every time.", "I pretend not to count."],
+    6: ["I made a pie from your emberroot. It was the best thing I ever baked. Don't tell Dad.", "Fine, tell Dad. He'll be proud. He'll also want the recipe."],
+    8: ["When I was little, the tower's glow came in my window at night. I'd bake in my dreams.", "Now I bake by it for real. You gave me that, Ember. Thank you."],
+  },
+  nutmeg: {
+    2: ["I came to Ashvale for the Archive. The real one, under the sea. Did you really walk it?", "I've read every book about it and none of them were written by someone who came back."],
+    4: ["Will you tell me what the Inkmother looked like? Every detail. I'll write it down.", "Someone has to write the new books. Might as well be a squirrel with good handwriting."],
+    6: ["I started a book: The Finch Who Went Down. Chapter one is just you buying buns.", "Bram insisted. He says it's historically accurate."],
+    8: ["I finished it, Ember. It sits on the shelf next to the keepers' journals.", "When the next keeper comes, they'll read about you. That's what libraries are for."],
+  },
+  gus: {
+    2: ["I've seen three keepers come and go. Each one lit the tower a little differently.", "Yours is the warmest. Even my old shell feels it."],
+    4: ["I was slow even as a hatchling. Other turtles laughed. Then they all moved away and I stayed.", "Staying is a skill too. Not everyone has it."],
+    6: ["Do you know why the bathhouse faces the tower? So the old keeper could see the flame from the water.", "I built it for her. She liked her baths very hot. So do I."],
+    8: ["You remind me of her, a bit. Same stubborn tilt of the head.", "Don't let anyone hurry you, Ember. Good things take their time. Like me."],
+  },
+  sable: {
+    2: ["I've played in forty towns. Most have a square, a well, and someone who hates fiddles.", "Ashvale has a square, a well, and nobody who hates fiddles. Suspicious."],
+    4: ["I write a song in every town before I leave. I haven't started Ashvale's yet.", "Maybe that's because I'm not leaving. Hm. Didn't plan that."],
+    6: ["Listen to this. Up, up, a little rest, then down again. That's you on the tower stairs.", "It's the first tune I've written about a person. You're the person, by the way."],
+    8: ["I hung up my traveling cloak. First time in twelve years. It looks strange on a hook.", "But a fiddler needs a home tune too. Mine is Ashvale's, and it starts with you."],
+  },
+  vesper: {
+    2: ["Most bats sleep in caves. I sleep in a hammock under the lookout. The view is better.", "And the caves are full of bats who snore. Terribly."],
+    4: ["I keep a map of the stars. I've added three new ones since I came. Want to name one?", "You can't name it Ember. Wren already tried that."],
+    6: ["On the Long Night Vigil, the Lantern star sits right above your tower. Did you know?", "The keepers built it to line up. They were watching the sky too, long ago."],
+    8: ["I named a new star after you anyway. Ember's Spark. Wren is furious.", "Look for it on clear nights, east of the Lantern. It's small, but it doesn't go out."],
+  },
+});
 const HEART_WORDS = { love: 'loves it!', like: 'likes it.', neutral: 'thanks you.', dislike: "doesn't like it." };
 const heartsText = (id) => { const h = S.hearts(g.save, id); return '♥'.repeat(Math.min(h, 10)) + '♡'.repeat(Math.max(0, 10 - h)); };
 function friendResult(id, r) {
@@ -1318,9 +1388,52 @@ function villagerChat(id, after) {
 function chatLines(id) {
   if (id === 'shopkeep') return ['Buns, tonics, stones that go zap! Everything a finch needs.', 'Fresh loaves on the shelf. Well, fresh-ish.', "If you see Dibble, tell him to stop polishing my doorknob. It's blinding."];
   if (id === 'elder') return ORRIN_TIPS.slice();
-  const name = { tilly: 'Tilly', marlo: 'Marlo', dibble: 'Dibble', wren: 'Wren' }[id];
+  const name = S.FRIENDS[id].name;
   const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
   return g.save.cleared && done ? [done, ...VILLAGER_LINES[id]] : VILLAGER_LINES[id] || [`${name} waves at you.`];
+}
+const SONGS = [['spring', 'Ashvale in Bloom'], ['summer', 'Long Bright Days'], ['autumn', 'Harvest Smoke'], ['winter', 'Snow on the Lantern'], ['night', 'After Dark'], ['festival', 'Square Dance'], ['home', 'Hearthside'], ['stone', 'Hollow Stairs'], ['crystal', 'Glass Depths'], ['ember', 'Ember Sanctuary'], ['archive', 'Ink and Paper'], ['tide', 'Drowned Stacks'], ['abyss', 'Under the Sea'], ['boss', 'The Guardian'], ['title', 'Ashlantern']];
+const NUTMEG_BOOKS = [
+  ['A History of Ashvale, vol. 1', 'Ashvale began as a camp for tower builders. When the tower was done, nobody wanted to leave.'],
+  ['On Lanterns', 'A lantern keeps three things: light, warmth, and the hope that someone will see it. The keepers wrote that last one in the margins.'],
+  ['The Sunken Archive', 'The keepers stored every record of the tower below the sea, where fire could never reach it. The sea had other plans.'],
+  ['Field Notes on Foes', 'Wax Slimes split when struck. Mirror Shades do too. A keeper suggested hitting them very gently. It did not help.'],
+  ['The Four Festivals', 'Each season the town gives thanks to the flame in its own way: floating lanterns, fireflies, a long table, and a long night.'],
+  ['Gardening in Ash', 'Ash makes good soil. That is the whole secret of Ashvale farming, and also why everything smells faintly of campfire.'],
+];
+const GUS_STORIES = [
+  ["When I was young, the tower had a keeper named Ottoline. She was a heron. Very tall. Very impatient.", "She once climbed all the floors in a day to fix a draft. I took a week to climb one. She waited."],
+  ["There was a winter when the well froze solid. The whole town skated on it. Orrin fell eleven times.", "He says it was four. Owls can't count, young one."],
+  ["Long ago a fox fiddler came through, a lot like Sable. Played for three nights straight, then left a song behind.", "Nobody could play it after. Ask Sable. Maybe it was waiting for the right paws."],
+  ["The bathhouse stones came from the tower's first floor. Warm stones remember the flame.", "Sit on them when you're tired. They'll lend you a little."],
+];
+const STAR_LINES = ['The Lantern sits low in the west tonight, bright as ever.', 'See the five in a curve? The Ladle. Stir the sky with it, the keepers said.', "That faint smudge is the Moth's Wing. Wren says it looks like a cloud. Wren is wrong.", 'Three in a row: the Stair. The keepers counted their floors by it.'];
+let bookIdx = 0, storyIdx = 0, starIdx = 0;
+function villagerExtras(id) {
+  const back = () => villagerMenu(id, villagerExtras(id));
+  switch (id) {
+    case 'dibble': return { label: 'Browse the cart', fn: () => { popUi(); openCart(); } };
+    case 'marlo': return { label: 'Buy seeds', fn: () => { popUi(); openSeeds(); } };
+    case 'hattie': return S.hasProject(g.save, 'bakery') ? { label: 'Bakery', fn: () => { popUi(); openBakery(); } } : null;
+    case 'juniper': return { label: 'Go fishing', right: S.canFish(g.save) ? '' : 'done today', fn: () => {
+      popUi();
+      if (!S.canFish(g.save)) { pushDialog([{ who: 'Juniper', text: "The fish have learned your face for today. Come back tomorrow!" }], back); return; }
+      const k = S.fish(g); persist(); sfx('sfx_step', 0.5);
+      pushDialog([{ who: '', text: 'You cast a line into the stream beside Juniper...' }, { who: '', text: `A tug! You reeled in ${S.article(S.ITEMS[k].name)}.` }, { who: 'Juniper', text: k === 'pebble' ? 'A pebble! Classic. Keep it for luck, or for throwing.' : 'Ooh, nice catch!' }], back);
+    } };
+    case 'nutmeg': return { label: 'Read a book', fn: () => { popUi(); const [t, txt] = NUTMEG_BOOKS[bookIdx++ % NUTMEG_BOOKS.length]; pushDialog([{ who: 'Nutmeg', text: `Try this one: ${t}.` }, { who: t, text: txt }], back); } };
+    case 'gus': return { label: 'Hear a story', fn: () => { popUi(); pushDialog(GUS_STORIES[storyIdx++ % GUS_STORIES.length].map((t) => ({ who: 'Gus', text: t })), back); } };
+    case 'vesper': return { label: 'Stargaze', fn: () => {
+      popUi();
+      const tm = S.weatherFor((g.save.day || 1) + 1);
+      pushDialog([{ who: 'Vesper', text: STAR_LINES[starIdx++ % STAR_LINES.length] }, { who: 'Vesper', text: `By the stars, tomorrow should be ${FORECAST[tm]}.` }], back);
+    } };
+    case 'sable': return { label: 'Request a song', fn: () => {
+      popUi();
+      pushMenu({ title: "Sable's songbook", wide: true, info: "Sable plays it while you stay in town. Every tune is from Ashlantern's own score.", rows: SONGS.map(([k, name]) => ({ label: name, right: songPick === k ? '♪' : '', fn: () => { songPick = k; playMusicFor(); closeAllUi(); pushDialog([{ who: 'Sable', text: `"${name}"! One of my favourites.` }], back); } })).concat([{ label: 'Back to the town tune', fn: () => { songPick = null; playMusicFor(); closeAllUi(); back(); } }]) });
+    } };
+    default: return null;
+  }
 }
 const talkCount = {};
 function talk(id) {
@@ -1350,7 +1463,7 @@ function talk(id) {
     ];
     villagerMenu('elder', orrinRows);
   } else if (VILLAGER_LINES[id]) {
-    villagerMenu(id, id === 'dibble' ? { label: 'Browse the cart', fn: () => { popUi(); openCart(); } } : id === 'marlo' ? { label: 'Buy seeds', fn: () => { popUi(); openSeeds(); } } : null);
+    villagerMenu(id, villagerExtras(id));
   }
 }
 
@@ -1646,7 +1759,7 @@ function openMainMenu() {
   });
 }
 function openFriends() {
-  const ids = Object.keys(S.FRIENDS).filter((id) => id !== 'dibble' || (g.save.chapter || 0) >= 1).filter((id) => id !== 'wren' || (g.save.chapter || 0) >= 2);
+  const here = S.residents(g.save); const ids = Object.keys(S.FRIENDS).filter((id) => here[id]);
   pushMenu({
     title: 'Friends',
     wide: true,
@@ -2645,4 +2758,4 @@ applyQuality();
 resize();
 buildLevel();
 requestAnimationFrame(frame);
-window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, talk, openFriends, openSaveMenu, openCollections, openBestiary, openAchievements, openCodex, get views() { return views; } };
+window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, talk, openFriends, openSaveMenu, openCollections, openBestiary, openAchievements, openCodex, set camOverride(f) { camOverride = f; }, get views() { return views; } };

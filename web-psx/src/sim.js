@@ -415,12 +415,14 @@ export function genTown(chapter = 0, life = null) {
   if (built.fence) props.push({ type: 'scarecrow', x: 1, y: 18, w: 1, h: 1 });
   if (built.lanterns) for (const [x, y] of [[3, 6], [13, 6], [22, 6], [20, 9]]) props.push({ type: 'lamp', x, y, w: 1, h: 1 });
   const plots = 6 + (built.fence ? 2 : 0);
-  for (let i = 0; i < plots; i++) props.push({ type: 'plot', i, x: 2 + i, y: 18, w: 1, h: 1 });
+  for (let i = 0; i < plots; i++) props.push({ type: 'plot', i, x: 3 + i, y: 18, w: 1, h: 1 });
   for (const p of props) block(p.x, p.y, p.w, p.h);
   // Villagers keep routines: where they stand depends on the time of day, the weather and festivals.
   const npcs = [];
   const who = { tilly: ['frog', 'Tilly'], marlo: ['rabbit', 'Marlo'], dibble: ['mole', 'Dibble'], wren: ['duck', 'Wren'], shopkeep: ['hedgehog', 'Bram'], elder: ['owl', 'Old Orrin'] };
+  for (const [id, n] of Object.entries(NEWCOMERS)) who[id] = [n.kind, FRIENDS[id].name];
   const here = { tilly: true, marlo: true, dibble: chapter >= 1, wren: chapter >= 2 };
+  for (const id of Object.keys(NEWCOMERS)) here[id] = !!(life && life.here && life.here[id]);
   for (const [id, spot] of Object.entries(villagerSpots(life))) {
     if (!spot || (here[id] === false) || (!(id in here) && !(life && life.festival))) continue;
     npcs.push({ id, kind: who[id][0], name: who[id][1], x: spot[0], y: spot[1] });
@@ -452,13 +454,19 @@ export function genTown(chapter = 0, life = null) {
 // Where each villager stands. null means they're indoors.
 export function villagerSpots(life) {
   const t = life || { clock: 'morning', weather: 'clear' };
-  if (t.festival) return { tilly: [10, 9], marlo: [14, 9], dibble: [11, 12], wren: [15, 11], shopkeep: [9, 11], elder: [13, 12] };
+  if (t.festival) return { tilly: [10, 9], marlo: [14, 9], dibble: [11, 12], wren: [15, 11], shopkeep: [9, 11], elder: [13, 12], juniper: [9, 5], sable: [14, 5], hattie: [17, 10], nutmeg: [10, 5], gus: [15, 5], vesper: null };
   const eve = t.clock === 'evening', w = t.weather;
   return {
     tilly: eve ? null : w === 'rain' ? [10, 9] : w === 'snow' ? [9, 9] : [11, 10],
-    marlo: w === 'rain' || w === 'storm' ? null : eve ? [10, 11] : w === 'snow' ? [9, 12] : [22, 8],
+    marlo: w === 'rain' || w === 'storm' ? null : eve ? [10, 11] : w === 'snow' ? [9, 12] : [12, 18],
     dibble: w === 'storm' ? null : [12, 5],
     wren: eve ? [18, 10] : w === 'rain' ? [11, 12] : [4, 9],
+    juniper: w === 'storm' ? null : [7, 12],
+    sable: eve ? [10, 9] : w === 'rain' || w === 'storm' || w === 'snow' ? null : [14, 5],
+    hattie: eve ? null : [20, 10],
+    nutmeg: eve || w === 'rain' || w === 'storm' ? null : [3, 16],
+    gus: [24, 16],
+    vesper: eve ? [22, 4] : null,
   };
 }
 
@@ -1506,7 +1514,54 @@ export const FRIENDS = {
     gifts: { 3: 'ironspike', 6: 'gustwand5' } },
   wren: { name: 'Wren', loves: ['oil', 'feather', 'sunbloom', 'moonsoup'], likes: ['tonic', 'sloworb', 'charm'], dislikes: ['blastseed', 'ironspike'],
     gifts: { 3: 'oil', 6: 'charm' } },
+  juniper: { name: 'Juniper', loves: ['frostmint', 'minttea', 'sloworb', 'moonsoup'], likes: ['bun', 'pebble', 'cureherb', 'glowberry'], dislikes: ['spark', 'oil'],
+    gifts: { 3: 'tonic', 6: 'mirewand5' } },
+  sable: { name: 'Sable', loves: ['berrytart', 'lanternglass', 'feather', 'elixir'], likes: ['loaf', 'oil', 'charm', 'glowberry'], dislikes: ['pebble', 'oldtimber'],
+    gifts: { 3: 'sleeporb', 6: 'thriftcharm' } },
+  hattie: { name: 'Hattie', loves: ['emberroot', 'glowberry', 'sunbloom', 'heartypie'], likes: ['bun', 'loaf', 'oldtimber'], dislikes: ['sleepseed', 'blastseed'],
+    gifts: { 3: 'loaf', 6: 'heartypie' } },
+  nutmeg: { name: 'Nutmeg', loves: ['moonpod', 'feather', 'lanternglass', 'minttea'], likes: ['charm', 'tonic', 'oil', 'dozewand'], dislikes: ['blastseed', 'ironspike'],
+    gifts: { 3: 'charm', 6: 'dozewand5' } },
+  gus: { name: 'Gus', loves: ['emberstew', 'oldtimber', 'revive', 'frostmint'], likes: ['tonic', 'cureherb', 'loaf'], dislikes: ['sloworb', 'gustwand'],
+    gifts: { 3: 'elixir', 6: 'stonecharm' } },
+  vesper: { name: 'Vesper', loves: ['glowberry', 'moonpod', 'moonsoup', 'sleeporb'], likes: ['oil', 'feather', 'berrytart'], dislikes: ['spark', 'sunbloom'],
+    gifts: { 3: 'oil', 6: 'revive' } },
 };
+// Newer villagers move to Ashvale as the town grows. Returns which of them live here now.
+export const NEWCOMERS = {
+  juniper: { kind: 'otter', why: 'the pump', test: (s) => !!s.projects?.pump },
+  hattie: { kind: 'badger', why: 'the bakery', test: (s) => !!s.projects?.bakery },
+  nutmeg: { kind: 'squirrel', why: 'the library', test: (s) => !!s.projects?.annex },
+  gus: { kind: 'turtle', why: 'the bathhouse', test: (s) => !!s.projects?.bathhouse },
+  sable: { kind: 'fox', why: 'the relit flame', test: (s) => !!s.cleared },
+  vesper: { kind: 'bat', why: 'the starry nights', test: (s) => (s.chapter || 0) >= 1 && (s.day || 1) >= 8 },
+};
+export function residents(save) {
+  const out = { shopkeep: 1, elder: 1, tilly: 1, marlo: 1 };
+  if ((save.chapter || 0) >= 1) out.dibble = 1;
+  if ((save.chapter || 0) >= 2) out.wren = 1;
+  for (const [id, n] of Object.entries(NEWCOMERS)) if (n.test(save)) out[id] = 1;
+  return out;
+}
+// Juniper's fishing spot: one cast a day, from the well stream.
+const CATCH = ['pebble', 'pebble', 'frostmint', 'glowberry', 'oldtimber', 'lanternglass', 'tonic', 'cureherb', 'moonpod', 'feather'];
+export const canFish = (save) => (save.fishDay || 0) !== (save.day || 1);
+export function fish(g) {
+  const s = g.save;
+  if (!canFish(s)) return null;
+  s.fishDay = s.day || 1;
+  const k = CATCH[Math.floor(dayHash((s.day || 1) * 13 + (s.fished || 0) * 7) * CATCH.length)];
+  s.fished = (s.fished || 0) + 1;
+  if (s.bag.length < 20) s.bag.push(k); else (s.storage = s.storage || []).push(k);
+  return k;
+}
+// Newcomers who arrived since the last check, for a morning note.
+export function newArrivals(save) {
+  save.met = save.met || {};
+  const fresh = Object.keys(NEWCOMERS).filter((id) => residents(save)[id] && !save.met[id]);
+  for (const id of fresh) save.met[id] = save.day || 1;
+  return fresh;
+}
 export const GIFT_POINTS = { love: 80, like: 45, neutral: 20, dislike: -15 };
 function friendData(save) {
   save.friends = save.friends || {};
@@ -1579,7 +1634,7 @@ export const FESTIVALS = {
   '2:9': { name: 'Harvest Ember Feast', gift: 'revive', text: 'The town shares one long table. Orrin keeps a Rekindle Ember for the bravest diver.' },
   '3:13': { name: 'Long Night Vigil', gift: 'oil', text: 'On the longest night, the whole town keeps the tower lamp company until dawn.' },
 };
-export const BIRTHDAYS = { tilly: '0:5', marlo: '1:3', dibble: '1:10', wren: '2:4', shopkeep: '2:13', elder: '3:6' };
+export const BIRTHDAYS = { tilly: '0:5', marlo: '1:3', dibble: '1:10', wren: '2:4', shopkeep: '2:13', elder: '3:6', juniper: '0:11', sable: '3:2', hattie: '2:7', nutmeg: '1:6', gus: '3:10', vesper: '0:2' };
 function dayHash(d) { let x = (d * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }
 export function weatherFor(day) {
   const season = Math.floor((day - 1) / DAYS_PER_SEASON) % 4, sday = (day - 1) % DAYS_PER_SEASON + 1;
@@ -1601,7 +1656,7 @@ export function calendar(save) {
     weekday: WEEKDAYS[(day - 1) % 7], weather: weatherFor(day), festival: fest, birthdays: bday, clock: save.clock || 'morning',
   };
 }
-export function lifeOf(save) { const c = calendar(save); return { clock: c.clock, weather: c.weather, season: c.season, festival: c.festival && c.clock === 'morning' ? c.festival : null, projects: Object.assign({}, save.projects || {}) }; }
+export function lifeOf(save) { const c = calendar(save); return { clock: c.clock, weather: c.weather, season: c.season, festival: c.festival && c.clock === 'morning' ? c.festival : null, projects: Object.assign({}, save.projects || {}), here: residents(save) }; }
 // The special of the day at Bram's: one item, a quarter off.
 export function dailySpecial(save) {
   const list = shopStock(save);
@@ -1812,6 +1867,8 @@ export const ACHIEVEMENTS = [
   { id: 'donate10', name: 'Patron', desc: "Donate 10 finds to Orrin's collection.", test: (s) => Object.keys(s.donated || {}).length >= 10 },
   { id: 'bestiary', name: 'Naturalist', desc: 'Fill half the bestiary.', test: (s) => BESTIARY.filter((k) => s.kills?.[k]).length >= BESTIARY.length / 2 },
   { id: 'codex', name: 'Collector', desc: 'Find half of all items.', test: (s) => CODEX.filter((k) => s.found?.[k]).length >= CODEX.length / 2 },
+  { id: 'fulltown', name: 'Full House', desc: 'Welcome all twelve villagers to Ashvale.', test: (s) => Object.keys(residents(s)).length >= 12 },
+  { id: 'angler', name: 'Angler', desc: 'Fish with Juniper 10 times.', test: (s) => (s.fished || 0) >= 10 },
   { id: 'upgrade', name: 'Sharp as Bram', desc: 'Upgrade a piece of gear to +5.', test: (s) => (s.gearLv?.claw || 0) >= 5 || (s.gearLv?.amulet || 0) >= 5 },
 ];
 // Returns the achievements newly earned since the last check.

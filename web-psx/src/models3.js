@@ -301,3 +301,140 @@ export function makeItem3(key) {
   g.userData = { inner, kind: 'item' };
   return shadows(g);
 }
+
+// ------------------------------------------------------------ six newer villagers of Ashvale
+export const VILLAGER3_KINDS = ['otter', 'fox', 'badger', 'squirrel', 'turtle', 'bat'];
+export function makeVillager3(kind) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const nose = (c = 0x2a1a1a) => std(c, { rough: 0.35 });
+  if (kind === 'otter') {
+    // Juniper: a river otter in a knitted scarf, with a little fishing rod.
+    body.position.y = 0.3;
+    const fur = std(0x7a5236, { rough: 0.9 }), pale = std(0xe8d4b8, { rough: 0.9 });
+    body.add(mesh(new THREE.CapsuleGeometry(0.17, 0.22, 8, 18), fur, 0, -0.02, 0));
+    body.add(mesh(S(0.13), pale, 0, 0.0, 0.1, 1, 1.4, 0.6));
+    body.add(mesh(S(0.16), fur, 0, 0.27, 0.02, 1.05, 0.92, 1));
+    body.add(mesh(S(0.1), pale, 0, 0.22, 0.12, 1.1, 0.75, 0.8));
+    body.add(mesh(S(0.03, 10, 8), nose(), 0, 0.26, 0.21, 1.3, 0.8, 1));
+    eyes(body, 0.026, 0.07, 0.32, 0.15, 0x1a1410);
+    for (const s of [-1, 1]) {
+      body.add(mesh(S(0.04), fur, s * 0.12, 0.38, -0.01));
+      for (let w = 0; w < 3; w++) { const wh = mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.12, 4), std(0xf0e8e0), s * 0.1, 0.23 + w * 0.012, 0.18); wh.rotation.z = s * (1.35 + w * 0.12); body.add(wh); }
+      body.add(mesh(S(0.05), fur, s * 0.16, -0.05, 0.1, 0.7, 1, 0.7));
+    }
+    const tail = mesh(new THREE.ConeGeometry(0.07, 0.4, 14), fur, 0, -0.2, -0.24); tail.rotation.x = -1.9; body.add(tail);
+    body.add(mesh(new THREE.TorusGeometry(0.13, 0.04, 10, 24), std(0x3a8a7a, { rough: 0.95 }), 0, 0.15, 0.02).rotateX(Math.PI / 2));
+    body.add(mesh(new THREE.BoxGeometry(0.07, 0.16, 0.03), std(0x3a8a7a, { rough: 0.95 }), 0.08, 0.06, 0.14).rotateZ(0.15));
+    const rod = mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.9, 6), std(0x8a6a3a), 0.22, 0.25, 0.08); rod.rotation.z = -0.5; rod.rotation.x = 0.3; body.add(rod);
+    body.add(mesh(S(0.025, 8, 6), std(0xd04030, { rough: 0.4 }), 0.48, 0.3, 0.26));
+  } else if (kind === 'fox') {
+    // Sable: a wandering fox fiddler in a travel cloak.
+    body.position.y = 0.3;
+    const fur = std(0xc8642a, { rough: 0.9 }), white = std(0xf4ece0, { rough: 0.9 }), dark = std(0x2a1a14, { rough: 0.9 });
+    body.add(mesh(S(0.2), fur, 0, 0, 0, 1, 1.15, 0.95));
+    body.add(mesh(S(0.12), white, 0, 0.02, 0.1, 1, 1.3, 0.6));
+    const head = new THREE.Group(); head.position.set(0, 0.3, 0.02); body.add(head);
+    head.add(mesh(S(0.15), fur, 0, 0, 0, 1.1, 0.95, 1));
+    head.add(mesh(new THREE.ConeGeometry(0.08, 0.17, 16), white, 0, -0.03, 0.17).rotateX(Math.PI / 2));
+    head.add(mesh(S(0.025, 10, 8), nose(), 0, -0.03, 0.26));
+    eyes(head, 0.025, 0.065, 0.03, 0.12, 0xe8c040);
+    for (const s of [-1, 1]) {
+      const ear = mesh(new THREE.ConeGeometry(0.06, 0.15, 12), fur, s * 0.09, 0.15, -0.01); ear.rotation.z = -s * 0.25; head.add(ear);
+      head.add(mesh(new THREE.ConeGeometry(0.035, 0.08, 10), dark, s * 0.095, 0.2, 0.0).rotateZ(-s * 0.25));
+    }
+    const tail = new THREE.Group(); tail.position.set(0, -0.1, -0.18); body.add(tail);
+    tail.add(mesh(S(0.1), fur, 0, 0.08, -0.08, 0.9, 1.6, 0.9).rotateX(-0.6));
+    tail.add(mesh(S(0.06), white, 0, 0.24, -0.18));
+    const cloak = mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.32, 20, 1, true, Math.PI * 0.6, Math.PI * 1.8), std(0x4a3a6a, { rough: 0.95, side: THREE.DoubleSide }), 0, -0.02, 0); body.add(cloak);
+    // fiddle and bow
+    const fid = new THREE.Group(); fid.position.set(-0.12, 0.12, 0.16); fid.rotation.set(0.2, 0.3, 0.9); body.add(fid);
+    fid.add(mesh(S(0.06), glossy(0x8a3a1a), 0, 0, 0, 0.9, 1.3, 0.35));
+    fid.add(mesh(new THREE.BoxGeometry(0.02, 0.18, 0.015), std(0x1a1010), 0, 0.14, 0.01));
+    const bow = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.32, 4), std(0xd8c8a0), 0.18, 0.18, 0.18); bow.rotation.z = 1.1; body.add(bow);
+  } else if (kind === 'badger') {
+    // Hattie: the badger baker, flour on her apron.
+    body.position.y = 0.28;
+    const grey = std(0x6a6a70, { rough: 0.92 }), white = std(0xaaa69e, { rough: 0.9 }), black = std(0x1e1e22, { rough: 0.9 });
+    body.add(mesh(S(0.27), grey, 0, 0, 0, 1.1, 0.95, 1));
+    const apron = mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.3, 22, 1, true, -0.9, 1.8), std(0xb0a898, { rough: 0.95, side: THREE.DoubleSide }), 0, -0.04, 0.01); body.add(apron);
+    for (let i = 0; i < 6; i++) body.add(mesh(S(0.012, 6, 4), std(0xffffff), Math.sin(i * 2.3) * 0.1, -0.02 + Math.cos(i * 1.7) * 0.08, 0.25));
+    const head = new THREE.Group(); head.position.set(0, 0.24, 0.08); body.add(head);
+    head.add(mesh(S(0.15), white, 0, 0, 0, 1, 0.9, 1.15));
+    for (const s of [-1, 1]) head.add(mesh(S(0.08), black, s * 0.06, 0.06, 0.03, 0.34, 0.75, 1.5));
+    head.add(mesh(S(0.03, 10, 8), nose(), 0, -0.02, 0.17));
+    eyes(head, 0.024, 0.062, 0.045, 0.148, 0x1a1410);
+    for (const s of [-1, 1]) head.add(mesh(S(0.04), black, s * 0.11, 0.1, -0.04, 1, 0.7, 0.6));
+    head.add(mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.12, 18), std(0xb4b0a8, { rough: 0.6 }), 0, 0.15, -0.02));
+    head.add(mesh(S(0.11, 16, 10), std(0xb4b0a8, { rough: 0.6 }), 0, 0.22, -0.02, 1, 0.6, 1));
+    body.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), std(0xa07a4a), 0.24, 0.0, 0.12).rotateZ(1.4));
+  } else if (kind === 'squirrel') {
+    // Nutmeg: a red squirrel who keeps the library, spectacles on her nose.
+    body.position.y = 0.26;
+    const fur = std(0xb0582a, { rough: 0.9 }), cream = std(0xf0e0c4, { rough: 0.9 });
+    body.add(mesh(S(0.19), fur, 0, 0, 0, 1, 1.15, 0.95));
+    body.add(mesh(S(0.11), cream, 0, 0.0, 0.1, 1, 1.3, 0.6));
+    const head = new THREE.Group(); head.position.set(0, 0.27, 0.03); body.add(head);
+    head.add(mesh(S(0.13), fur));
+    head.add(mesh(S(0.07), cream, 0, -0.04, 0.09, 1.1, 0.8, 0.8));
+    head.add(mesh(S(0.022, 10, 8), nose(0x3a2020), 0, -0.01, 0.15));
+    eyes(head, 0.026, 0.06, 0.03, 0.1, 0x1a1410);
+    for (const s of [-1, 1]) {
+      const ear = mesh(new THREE.ConeGeometry(0.04, 0.12, 10), fur, s * 0.08, 0.14, -0.02); ear.rotation.z = -s * 0.2; head.add(ear);
+      head.add(mesh(new THREE.ConeGeometry(0.012, 0.06, 6), fur, s * 0.085, 0.22, -0.02));
+      head.add(mesh(new THREE.TorusGeometry(0.03, 0.004, 6, 16), std(0xc8a040, { metal: 0.8, rough: 0.3 }), s * 0.06, 0.03, 0.135));
+    }
+    const tail = new THREE.Group(); tail.position.set(0, -0.12, -0.16); body.add(tail);
+    tail.add(tube([[0, 0, 0], [0, 0.18, -0.12], [0, 0.42, -0.08], [0, 0.52, 0.04]], 0.09, fur));
+    tail.add(mesh(S(0.1), fur, 0, 0.52, 0.04));
+    const book = mesh(new THREE.BoxGeometry(0.14, 0.18, 0.05), std(0x3a5a8a, { rough: 0.8 }), 0, 0.06, 0.2); book.rotation.x = -0.3; body.add(book);
+    body.add(mesh(new THREE.BoxGeometry(0.13, 0.17, 0.045), std(0xa89c80, { rough: 1 }), 0.006, 0.06, 0.205).rotateX(-0.3));
+  } else if (kind === 'turtle') {
+    // Gus: an old tortoise who tends the bathhouse fires, towel over his shoulder.
+    body.position.y = 0.2;
+    const skin = std(0x8a9a5a, { rough: 0.7 });
+    const shell = new THREE.Group(); body.add(shell);
+    shell.add(mesh(new THREE.SphereGeometry(0.28, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), glossy(0x5a6a3a, { roughness: 0.45 }), 0, -0.02, -0.04, 1, 0.9, 1.05));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI * 2, r = i === 6 ? 0 : 0.16;
+      const sc = mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 6), std(0x7a8a4a, { rough: 0.45 }), Math.cos(a) * r, i === 6 ? 0.24 : 0.17, Math.sin(a) * r - 0.04);
+      sc.lookAt(sc.position.clone().multiplyScalar(3).add(new THREE.Vector3(0, 0, 0))); sc.rotateX(Math.PI / 2); shell.add(sc);
+    }
+    shell.add(mesh(new THREE.TorusGeometry(0.27, 0.025, 8, 32), std(0xc8b878, { rough: 0.6 }), 0, -0.02, -0.04).rotateX(Math.PI / 2));
+    body.add(mesh(new THREE.CapsuleGeometry(0.06, 0.12, 6, 12), skin, 0, 0.04, 0.26).rotateX(1.1));
+    const head = new THREE.Group(); head.position.set(0, 0.12, 0.33); body.add(head);
+    head.add(mesh(S(0.1), skin, 0, 0, 0, 1, 0.9, 1.15));
+    eyes(head, 0.02, 0.055, 0.03, 0.08, 0x1a1410);
+    for (const s of [-1, 1]) head.add(mesh(new THREE.TorusGeometry(0.025, 0.003, 6, 12), std(0x2a2a2a, { metal: 0.6 }), s * 0.055, 0.03, 0.105));
+    head.add(mesh(new THREE.TorusGeometry(0.04, 0.006, 6, 14, Math.PI), std(0x3a3020), 0, -0.035, 0.08).rotateZ(Math.PI));
+    for (const [x, z] of [[-0.2, 0.14], [0.2, 0.14], [-0.2, -0.2], [0.2, -0.2]]) body.add(mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 10), skin, x, -0.12, z));
+    body.add(mesh(new THREE.BoxGeometry(0.1, 0.03, 0.32), std(0xa898b8, { rough: 0.95 }), 0.16, 0.2, 0.02).rotateZ(-0.5));
+  } else if (kind === 'bat') {
+    // Vesper: a fruit bat stargazer who keeps night hours, lantern in hand.
+    body.position.y = 0.32;
+    const fur = std(0x4a3a3a, { rough: 0.92 }), face = std(0x8a5a3a, { rough: 0.85 });
+    body.add(mesh(S(0.17), fur, 0, 0, 0, 1, 1.2, 0.95));
+    const head = new THREE.Group(); head.position.set(0, 0.26, 0.02); body.add(head);
+    head.add(mesh(S(0.13), face));
+    head.add(mesh(S(0.05), face, 0, -0.03, 0.11, 1.1, 0.8, 1));
+    head.add(mesh(S(0.02, 8, 6), nose(), 0, -0.01, 0.16));
+    eyes(head, 0.032, 0.06, 0.03, 0.1, 0x2a1a10);
+    for (const s of [-1, 1]) {
+      const ear = mesh(new THREE.ConeGeometry(0.06, 0.18, 12), fur, s * 0.09, 0.15, -0.01); ear.rotation.z = -s * 0.35; head.add(ear);
+      head.add(mesh(new THREE.ConeGeometry(0.035, 0.12, 10), std(0xd08a8a, { rough: 0.6 }), s * 0.092, 0.15, 0.012).rotateZ(-s * 0.35));
+      // folded wings
+      const w = new THREE.Shape(); w.moveTo(0, 0.12); w.quadraticCurveTo(0.2, 0.05, 0.24, -0.2); w.lineTo(0.16, -0.12); w.lineTo(0.1, -0.22); w.lineTo(0.04, -0.12); w.lineTo(0, -0.2); w.closePath();
+      const wing = mesh(new THREE.ShapeGeometry(w), std(0x3a2a30, { rough: 0.6, side: THREE.DoubleSide }), s * 0.12, 0.02, -0.02); wing.scale.x = s; wing.rotation.y = s * -0.6; body.add(wing);
+    }
+    const lantern = new THREE.Group(); lantern.position.set(0.17, -0.05, 0.13); body.add(lantern);
+    lantern.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 8), glow(0xffd890, 1.8)));
+    lantern.add(mesh(new THREE.ConeGeometry(0.05, 0.04, 8), std(0x2a2a2a, { metal: 0.6 }), 0, 0.055, 0));
+    lantern.add(mesh(new THREE.TorusGeometry(0.02, 0.004, 6, 10), std(0x2a2a2a, { metal: 0.6 }), 0, 0.09, 0));
+    body.add(mesh(new THREE.TorusGeometry(0.12, 0.02, 8, 20), std(0x2a3a7a, { rough: 0.9 }), 0, 0.15, 0).rotateX(Math.PI / 2));
+    for (let i = 0; i < 4; i++) body.add(mesh(new THREE.OctahedronGeometry(0.012, 0), glow(0xfff4c0, 1.2), Math.cos(i * 1.6) * 0.11, 0.15, Math.sin(i * 1.6) * 0.11 + 0.02));
+  }
+  root.add(blob(0.3));
+  root.userData = { kind, body, baseY: body.position.y };
+  return shadows(root);
+}
