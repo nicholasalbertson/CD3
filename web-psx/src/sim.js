@@ -318,7 +318,7 @@ export function genBossFloor(depth) {
   return { w, h, tiles, roomAt, rooms, stairs: null, bossStairs: { x: 15, y: 5 }, start: { x: 15, y: 21 }, depth, boss: BOSSES[depth] };
 }
 
-export function genTown(chapter = 0) {
+export function genTown(chapter = 0, life = null) {
   const w = 26, h = 20;
   const tiles = new Uint8Array(w * h).fill(FLOOR);
   const roomAt = new Int16Array(w * h).fill(0);
@@ -351,13 +351,19 @@ export function genTown(chapter = 0) {
   if (chapter >= 1) decor.push({ type: 'bunting', x0: 9, y0: 6, x1: 16, y1: 6, colors: [0xe05a3a, 0xf0c040, 0x4a8ad8] });
   if (chapter >= 2) decor.push({ type: 'bunting', x0: 7, y0: 10, x1: 14, y1: 12, colors: [0x8ad8ff, 0xc0a0ff, 0xffffff] }, { type: 'crystals', x: 25.7, y: 3 }, { type: 'crystals', x: -0.7, y: 16 });
   if (chapter >= 3) decor.push({ type: 'bunting', x0: 16, y0: 6, x1: 23, y1: 17, colors: [0xff8a3a, 0xffd060, 0xff5a3a] });
+  if (life && life.festival) {
+    decor.push({ type: 'bunting', x0: 9, y0: 8.6, x1: 16, y1: 8.6, colors: [0xffd060, 0xff8a5a, 0xffe8a0], h: 2.6 }, { type: 'bunting', x0: 9, y0: 11.6, x1: 16, y1: 11.6, colors: [0xffd060, 0xff8a5a, 0xffe8a0], h: 2.6 });
+    for (const [x, y] of [[9.6, 8.6], [15.4, 8.6], [9.6, 11.6], [15.4, 11.6]]) decor.push({ type: 'lantern', x, y });
+  }
   for (const p of props) block(p.x, p.y, p.w, p.h);
-  const npcs = [
-    { id: 'tilly', kind: 'frog', name: 'Tilly', x: 11, y: 10 },
-    { id: 'marlo', kind: 'rabbit', name: 'Marlo', x: 22, y: 8 },
-  ];
-  if (chapter >= 1) npcs.push({ id: 'dibble', kind: 'mole', name: 'Dibble', x: 12, y: 5 });
-  if (chapter >= 2) npcs.push({ id: 'wren', kind: 'duck', name: 'Wren', x: 4, y: 9 });
+  // Villagers keep routines: where they stand depends on the time of day, the weather and festivals.
+  const npcs = [];
+  const who = { tilly: ['frog', 'Tilly'], marlo: ['rabbit', 'Marlo'], dibble: ['mole', 'Dibble'], wren: ['duck', 'Wren'], shopkeep: ['hedgehog', 'Bram'], elder: ['owl', 'Old Orrin'] };
+  const here = { tilly: true, marlo: true, dibble: chapter >= 1, wren: chapter >= 2 };
+  for (const [id, spot] of Object.entries(villagerSpots(life))) {
+    if (!spot || (here[id] === false) || (!(id in here) && !(life && life.festival))) continue;
+    npcs.push({ id, kind: who[id][0], name: who[id][1], x: spot[0], y: spot[1] });
+  }
   const door = (id, x, y) => ({ type: 'door', to: id, x, y });
   const triggers = [
     door('shop', 5, 5), door('store', 19, 5), door('elder', 4, 15), door('home', 11, 16), door('home', 12, 16),
@@ -375,7 +381,19 @@ export function genTown(chapter = 0) {
   for (let j = 16; j < 18; j++) paths.push([4, j]);
   return {
     w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }],
-    props, decor, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true, chapter,
+    props, decor, npcs, triggers, paths, start: { x: 19, y: 18 }, town: true, chapter, life,
+  };
+}
+// Where each villager stands. null means they're indoors.
+export function villagerSpots(life) {
+  const t = life || { clock: 'morning', weather: 'clear' };
+  if (t.festival) return { tilly: [10, 9], marlo: [14, 9], dibble: [11, 12], wren: [15, 11], shopkeep: [9, 11], elder: [13, 12] };
+  const eve = t.clock === 'evening', w = t.weather;
+  return {
+    tilly: eve ? null : w === 'rain' ? [10, 9] : w === 'snow' ? [9, 9] : [11, 10],
+    marlo: w === 'rain' || w === 'storm' ? null : eve ? [10, 11] : w === 'snow' ? [6, 10] : [22, 8],
+    dibble: w === 'storm' ? null : [12, 5],
+    wren: eve ? [21, 10] : w === 'rain' ? [11, 12] : [4, 9],
   };
 }
 
@@ -467,7 +485,7 @@ function makeEnemy(kind, x, y, depth) {
 export function createGame(save, seed = Date.now()) {
   const g = {
     save, seed, rng: makeRng(seed), mode: 'town', depth: 0, turn: 0,
-    map: genTown(save.chapter || 0), log: [], enemies: [], items: [], seen: null,
+    map: genTown(save.chapter || 0, lifeOf(save)), log: [], enemies: [], items: [], seen: null,
     hero: null, lumi: null, hunger: 100, runId: 0,
   };
   if (save.sideRun) restoreSide(g);
@@ -490,7 +508,8 @@ export function enterTown(g, reason) {
   restoreSide(g);
   g.mode = 'town';
   g.depth = 0;
-  g.map = genTown(g.save.chapter || 0);
+  if (fromDive) g.save.clock = 'evening';
+  g.map = genTown(g.save.chapter || 0, lifeOf(g.save));
   g.enemies = [];
   g.items = [];
   g.hunger = 100;
@@ -505,6 +524,7 @@ export function enterTown(g, reason) {
 
 export function enterFloor(g, depth) {
   const first = g.mode === 'town';
+  if (first && g.save.clock === 'evening') { g.lastDay = newDay(g); g.log.push('You rested, then set off at first light.'); }
   g.mode = 'dungeon';
   g.depth = depth;
   const side = sideRun(g), ed = effDepth(g, depth);
@@ -818,7 +838,7 @@ export function enterInterior(g, id) {
 
 export function exitInterior(g) {
   const back = g.map.def.back;
-  g.map = genTown(g.save.chapter || 0);
+  g.map = genTown(g.save.chapter || 0, lifeOf(g.save));
   g.enemies = []; g.items = [];
   placeHeroAndLumi(g, back.x, back.y);
   g.hero.face = [0, 1];
@@ -1433,12 +1453,12 @@ function heartPresents(save, id, before, after) {
   }
   return out;
 }
-export const canChat = (save, id) => friendData(save).friendFlags[`${id}:chat`] !== save.visits;
-export const canGift = (save, id) => friendData(save).friendFlags[`${id}:gift`] !== save.visits;
+export const canChat = (save, id) => friendData(save).friendFlags[`${id}:chat`] !== (save.day || 1);
+export const canGift = (save, id) => friendData(save).friendFlags[`${id}:gift`] !== (save.day || 1);
 export function chat(g, id) {
   const s = friendData(g.save);
   if (!FRIENDS[id] || !canChat(s, id)) return { points: 0, presents: [] };
-  s.friendFlags[`${id}:chat`] = s.visits;
+  s.friendFlags[`${id}:chat`] = s.day || 1;
   const { before, after } = addPoints(s, id, 10);
   return { points: 10, before, after, presents: heartPresents(s, id, before, after) };
 }
@@ -1447,11 +1467,12 @@ export function giveGift(g, id, bagIndex) {
   const key = s.bag[bagIndex];
   if (!FRIENDS[id] || !key || !canGift(s, id)) return null;
   s.bag.splice(bagIndex, 1);
-  s.friendFlags[`${id}:gift`] = s.visits;
+  s.friendFlags[`${id}:gift`] = s.day || 1;
   const reaction = giftReaction(id, key);
+  const bday = isBirthday(s, id);
   (s.giftKnown[id] = s.giftKnown[id] || {})[wandOf(key) || key] = reaction;
-  const { before, after } = addPoints(s, id, GIFT_POINTS[reaction]);
-  return { key, reaction, before, after, presents: heartPresents(s, id, before, after) };
+  const { before, after } = addPoints(s, id, GIFT_POINTS[reaction] * (bday && reaction !== 'dislike' ? 2 : 1));
+  return { key, reaction, before, after, bday, presents: heartPresents(s, id, before, after) };
 }
 // which story beat (2, 4, 6, 8 hearts) is waiting to be seen, if any
 export function pendingBeat(save, id) {
@@ -1460,3 +1481,61 @@ export function pendingBeat(save, id) {
   return 0;
 }
 export function markBeat(save, id, lv) { friendData(save).friendFlags[`${id}:beat${lv}`] = true; }
+
+// ------------------------------------------------------------------ calendar, seasons, weather, festivals
+// Each day is one trip down. Coming home makes it evening; sleeping, or setting off again, starts the next morning.
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+export const WEEKDAYS = ['Kindleday', 'Sparkday', 'Glowday', 'Emberday', 'Hearthday', 'Ashday', 'Restday'];
+export const DAYS_PER_SEASON = 14;
+export const FESTIVALS = {
+  '0:8': { name: 'Blossom Lantern Night', gift: 'loaf', text: 'Everyone floats paper lanterns down the well stream. Orrin hands out honey loaves.' },
+  '1:12': { name: 'Firefly Fair', gift: 'elixir', text: 'Fireflies fill the plaza and Bram sells nothing: tonight every snack is free.' },
+  '2:9': { name: 'Harvest Ember Feast', gift: 'revive', text: 'The town shares one long table. Orrin keeps a Rekindle Ember for the bravest diver.' },
+  '3:13': { name: 'Long Night Vigil', gift: 'oil', text: 'On the longest night, the whole town keeps the tower lamp company until dawn.' },
+};
+export const BIRTHDAYS = { tilly: '0:5', marlo: '1:3', dibble: '1:10', wren: '2:4', shopkeep: '2:13', elder: '3:6' };
+function dayHash(d) { let x = (d * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; }
+export function weatherFor(day) {
+  const season = Math.floor((day - 1) / DAYS_PER_SEASON) % 4, sday = (day - 1) % DAYS_PER_SEASON + 1;
+  if (FESTIVALS[`${season}:${sday}`]) return 'clear';
+  if (day <= 2) return 'clear';
+  const r = dayHash(day);
+  if (season === 3) return r < 0.35 ? 'snow' : r < 0.45 ? 'fog' : 'clear';
+  if (season === 0) return r < 0.3 ? 'rain' : r < 0.38 ? 'fog' : 'clear';
+  if (season === 1) return r < 0.12 ? 'storm' : r < 0.22 ? 'rain' : 'clear';
+  return r < 0.28 ? 'rain' : r < 0.42 ? 'fog' : 'clear';
+}
+export function calendar(save) {
+  const day = save.day || 1;
+  const season = Math.floor((day - 1) / DAYS_PER_SEASON) % 4, sday = (day - 1) % DAYS_PER_SEASON + 1;
+  const fest = FESTIVALS[`${season}:${sday}`] || null;
+  const bday = Object.entries(BIRTHDAYS).filter(([, d]) => d === `${season}:${sday}`).map(([id]) => id);
+  return {
+    day, season, seasonName: SEASONS[season], sday, year: Math.floor((day - 1) / (DAYS_PER_SEASON * 4)) + 1,
+    weekday: WEEKDAYS[(day - 1) % 7], weather: weatherFor(day), festival: fest, birthdays: bday, clock: save.clock || 'morning',
+  };
+}
+export function lifeOf(save) { const c = calendar(save); return { clock: c.clock, weather: c.weather, season: c.season, festival: c.festival && c.clock === 'morning' ? c.festival : null }; }
+// The special of the day at Bram's: one item, a quarter off.
+export function dailySpecial(save) {
+  const list = shopStock(save);
+  return list[Math.floor(dayHash((save.day || 1) * 7 + 3) * list.length)];
+}
+export function newDay(g) {
+  const s = g.save;
+  s.day = (s.day || 1) + 1;
+  s.clock = 'morning';
+  const c = calendar(s);
+  return c;
+}
+export const isBirthday = (save, id) => calendar(save).birthdays.includes(id);
+export function claimFestival(g) {
+  const s = g.save, c = calendar(s);
+  if (!c.festival) return null;
+  const key = `${c.year}:${c.season}`;
+  s.festDone = s.festDone || {};
+  if (s.festDone[key]) return null;
+  s.festDone[key] = true;
+  (s.bag.length < 20 ? s.bag : s.storage).push(c.festival.gift);
+  return c.festival;
+}

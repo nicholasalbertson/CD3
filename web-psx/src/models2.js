@@ -488,6 +488,7 @@ export function makeFlora(map, rng) {
     m.compose(p.set(x, h / 2, y), q.identity(), sc.set(1, h / 0.2, 1)); stem.setMatrixAt(i, m);
   });
   g.add(fl, stem);
+  g.userData.grass = grass; g.userData.flowers = [fl, stem];
   return g;
 }
 

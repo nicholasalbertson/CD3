@@ -573,6 +573,7 @@ export function makeTower(p, tex) {
 // Trees: bark trunk with branches, and a crown of hundreds of leaf cards that catch light like real foliage
 // and sway in the wind. Four shapes are built once and shared, so a whole forest stays cheap.
 export const foliageTime = { value: 0 };
+export const foliageSeason = { col: { value: new THREE.Color(1, 1, 1) }, mix: { value: 0 } };
 function mergeGeos(list) {
   const pos = [], nrm = [], uv = [], col = [];
   for (const { geo, m, color } of list) {
@@ -615,7 +616,8 @@ function makeTreeKit() {
   const barkTex = new THREE.CanvasTexture(bc); barkTex.colorSpace = THREE.SRGBColorSpace; barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
   const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.75, vertexColors: true });
   leafMat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = foliageTime;
+    sh.uniforms.uTime = foliageTime; sh.uniforms.uSeasonCol = foliageSeason.col; sh.uniforms.uSeasonMix = foliageSeason.mix;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSeasonCol; uniform float uSeasonMix;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(diffuseColor.rgb, uSeasonCol * lum * 2.4, uSeasonMix); }');
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       vec3 wp = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
