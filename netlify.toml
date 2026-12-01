@@ -1,18 +1,17 @@
-# Static hosting for the Ashlantern web export (Godot 4.7.2, single-threaded).
-# The game files in web-dist/ are exported from app/ on branch
-# cursor/ashlantern-original-v1-b044 with:
-#   godot --headless --path app --export-release Web build/web/index.html
+# Ashlantern, rebuilt as a light three.js web game in web-psx/ (no build step).
+# The older Godot export stays in web-dist/ on this branch for comparison.
 [build]
-  publish = "web-dist"
-  command = ""
+  publish = "web-psx"
+  # Fetches the CC BY 4.0 track "Local Forecast - Elevator" by Kevin MacLeod (incompetech.com),
+  # credited in the game's Credits screen. The game falls back to its own tracks if this fails.
+  command = "mkdir -p web-psx/assets/music && (curl -fsSL --max-time 60 -o web-psx/assets/music/local_forecast_elevator.mp3 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3' || rm -f web-psx/assets/music/local_forecast_elevator.mp3; true)"
 
 [[headers]]
-  for = "/*"
+  for = "/assets/*"
   [headers.values]
-    Cross-Origin-Opener-Policy = "same-origin"
-    Cross-Origin-Embedder-Policy = "require-corp"
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
 
 [[headers]]
-  for = "/*.wasm"
+  for = "/vendor/*"
   [headers.values]
-    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=604800, immutable"
