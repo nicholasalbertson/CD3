@@ -4,6 +4,7 @@ import * as S from './sim.js';
 import * as M from './models.js';
 import * as M2 from './models2.js';
 import * as M3 from './models3.js';
+import * as M4 from './models4.js';
 import { createMusic } from './music.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -528,6 +529,12 @@ const THEMES = {
   archive: { hdFloor: 'wood', hdWall: 'wall', glow: 0, hdTint: 0xb89878, hdWallTint: 0x9a8070, floor: 'stone_atlas', wall: 'wall', cap: 'cap_stone', floorTint: 0x9a8a78, wallTint: 0x8a7868, capTint: 0x4a3a30, fog: 0x0e0a08, hemiSky: 0xc0a080, hemiGround: 0x20160e, key: 0xffd8a0, dust: 0xffe0b0 },
   tide: { hdFloor: 'cobble', hdWall: 'cliff', glow: 0.4, hdTint: 0x88b0b0, hdWallTint: 0x6a9a9a, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x7a9a9a, wallTint: 0x5a8080, capTint: 0x2a4a4a, fog: 0x04121a, hemiSky: 0x60b0c8, hemiGround: 0x081a20, key: 0xa0e0ff, dust: 0x9affe8 },
   abyss: { hdFloor: 'crystal', hdWall: 'cliff', glow: 1.1, hdTint: 0x9a80d0, hdWallTint: 0x6a5a98, floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x7a6aa8, wallTint: 0x5a4a88, capTint: 0x2a2048, fog: 0x07041a, hemiSky: 0x8070e0, hemiGround: 0x100828, key: 0xc8b0ff, dust: 0xc8a0ff },
+  roots: { hdFloor: 'dirt', hdWall: 'cliff', glow: 0.15, hdTint: 0xb0a080, hdWallTint: 0x8a9a6a, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x8a8a5a, wallTint: 0x6a7a4a, capTint: 0x3a5a2a, fog: 0x08120a, hemiSky: 0xa0d080, hemiGround: 0x1a1a0a, key: 0xfff0b0, dust: 0xe8ff9a },
+  fungus: { hdFloor: 'cobble', hdWall: 'cliff', glow: 0.7, hdTint: 0x7a8aa8, hdWallTint: 0x6a6aa0, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x6a7a98, wallTint: 0x5a5a90, capTint: 0x2a2a50, fog: 0x050a18, hemiSky: 0x70b0ff, hemiGround: 0x100a24, key: 0xb0d8ff, dust: 0x8af4ff },
+  thorn: { hdFloor: 'dirt', hdWall: 'cliffember', glow: 0.6, hdTint: 0xa07060, hdWallTint: 0xc08070, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_crust', floorTint: 0x8a5a4a, wallTint: 0x7a4a3a, capTint: 0x4a2018, fog: 0x140405, hemiSky: 0xd08070, hemiGround: 0x200806, key: 0xffc0a0, dust: 0xff6a5a },
+  cloud: { hdFloor: 'stone', hdWall: 'cliff', glow: 0, hdTint: 0xf0f4ff, hdWallTint: 0xd8e4f4, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_stone', floorTint: 0xe0e8f4, wallTint: 0xc8d4e8, capTint: 0xc8d8f0, fog: 0x8ab4e8, hemiSky: 0xd0e8ff, hemiGround: 0x6080a0, key: 0xfff8e8, dust: 0xffffff },
+  storm: { hdFloor: 'cobble', hdWall: 'cliff', glow: 0, hdTint: 0x8a90a0, hdWallTint: 0x707890, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_stone', floorTint: 0x7a8090, wallTint: 0x60687a, capTint: 0x3a4050, fog: 0x161a24, hemiSky: 0x8090b0, hemiGround: 0x101218, key: 0xe8f0ff, dust: 0xc8d8ff },
+  star: { hdFloor: 'crystal', hdWall: 'cliff', glow: 0.9, hdTint: 0x6a78c0, hdWallTint: 0x40487a, floor: 'crystal_atlas', wall: 'cliff', cap: 'cap_moss', floorTint: 0x5a68a8, wallTint: 0x3a4078, capTint: 0x141838, fog: 0x03041a, hemiSky: 0x7a80e0, hemiGround: 0x0a0820, key: 0xffe8b0, dust: 0xffe080 },
   ember: { hdFloor: 'lava', hdWall: 'cliffember', glow: 1.8, hdTint: 0xfff0e8, hdWallTint: 0xffe4d8, floor: 'stone_atlas', wall: 'cliff', cap: 'cap_crust', floorTint: 0x9a7a6a, wallTint: 0x8a5a48, capTint: 0x5a3a30, fog: 0x120705, hemiSky: 0xc08070, hemiGround: 0x2a0a04, key: 0xffc8a0, dust: 0xff8a40 },
 };
 
@@ -582,6 +589,31 @@ function buildDungeon() {
         c.position.set(cx + (k ? 0.35 : -0.35), 0, cy); level.add(c);
       }
     }
+    if (thm === 'fungus' || thm === 'roots') {
+      for (let k = 0; k < (thm === 'fungus' ? 3 : 1); k++) {
+        const cx = rm.x + (k % 2 ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
+        const c = M4.makeMushrooms(k + rm.id * 5, thm === 'fungus' ? [0x4a8ad0, 0x9a4ad0, 0x3ab0a0][k % 3] : 0xc0603a, thm === 'fungus' ? [0x2a8aff, 0xa040ff, 0x20e0c0][k % 3] : 0x000000);
+        c.position.set(cx + (k % 2 ? 0.3 : -0.3), 0, cy); level.add(c);
+      }
+    }
+    if (thm === 'thorn' || thm === 'roots') {
+      for (let k = 0; k < 2; k++) {
+        const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
+        const b = M4.makeBramble(k + rm.id * 3, thm === 'thorn' ? 0x4a1a14 : 0x3a4a1a); b.position.set(cx + (k ? 0.35 : -0.35), 0, cy); level.add(b);
+      }
+    }
+    if (thm === 'cloud' || thm === 'storm') {
+      for (let k = 0; k < 2; k++) {
+        const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
+        const c = M4.makeCloudBank(k + rm.id * 7, thm === 'storm'); c.position.set(cx + (k ? 0.4 : -0.4), 0, cy); level.add(c);
+      }
+    }
+    if (thm === 'star') {
+      for (let k = 0; k < 2; k++) {
+        const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
+        const c = M4.makeStarShard(k + rm.id * 3); c.position.set(cx + (k ? 0.35 : -0.35), 0, cy); level.add(c);
+      }
+    }
     if (thm === 'crystal') {
       for (let k = 0; k < 2; k++) {
         const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
@@ -600,7 +632,7 @@ function buildDungeon() {
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 18; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = (Math.random() - 0.5) * 18; }
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   particles = new THREE.Points(pg, new THREE.PointsMaterial({ color: th.dust, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-  particles.userData.rise = S.areaOf(g).theme === 'ember' ? 0.5 : S.areaOf(g).theme === 'tide' ? 0.25 : 0.06;
+  particles.userData.rise = { ember: 0.5, tide: 0.25, thorn: 0.35, fungus: 0.12, cloud: -0.1, storm: -0.9, star: 0.04 }[S.areaOf(g).theme] ?? 0.06;
   level.add(particles);
 }
 
@@ -627,7 +659,7 @@ function addDungeonDecor(map, floors) {
       const rb = M2.makeRubble(x + k * 5, theme); rb.position.set(x + (rr() - 0.5) * 0.4, 0, rm.y - 0.32); level.add(rb);
     }
   }
-  const kinds = theme === 'archive' ? [['crack', 0x5a4030], ['puddle', 0x3a3050], ['moss', 0x8a8a60]] : theme === 'tide' ? [['puddle', 0x6ad0e0], ['moss', 0x4a9a7a], ['glow', 0x5affd8, true]] : theme === 'abyss' ? [['glow', 0xb07aff, true], ['crack', 0x3a2a60], ['puddle', 0x5a4aa0]] : theme === 'stone' ? [['moss', 0x9ab070], ['crack', 0x6a6050], ['puddle', 0x8aa0b8]] : theme === 'crystal' ? [['crack', 0x5a6a80], ['glow', 0x5ab8ff, true], ['puddle', 0x8ab0e0]] : [['crack', 0x3a2018], ['glow', 0xff6a20, true], ['growth', 0x8a4a2a]];
+  const kinds = theme === 'roots' ? [['moss', 0x7aa04a], ['growth', 0x6a5a2a], ['puddle', 0x5a7a6a]] : theme === 'fungus' ? [['glow', 0x4ad0ff, true], ['moss', 0x4a6a9a], ['glow', 0xb070ff, true]] : theme === 'thorn' ? [['growth', 0x6a2018], ['crack', 0x3a1008], ['glow', 0xff4a30, true]] : theme === 'cloud' ? [['puddle', 0xffffff], ['moss', 0xd8e8ff]] : theme === 'storm' ? [['puddle', 0x8a9ab8], ['crack', 0x3a4050]] : theme === 'star' ? [['glow', 0xffe070, true], ['glow', 0x9a80ff, true], ['crack', 0x2a2a60]] : theme === 'archive' ? [['crack', 0x5a4030], ['puddle', 0x3a3050], ['moss', 0x8a8a60]] : theme === 'tide' ? [['puddle', 0x6ad0e0], ['moss', 0x4a9a7a], ['glow', 0x5affd8, true]] : theme === 'abyss' ? [['glow', 0xb07aff, true], ['crack', 0x3a2a60], ['puddle', 0x5a4aa0]] : theme === 'stone' ? [['moss', 0x9ab070], ['crack', 0x6a6050], ['puddle', 0x8aa0b8]] : theme === 'crystal' ? [['crack', 0x5a6a80], ['glow', 0x5ab8ff, true], ['puddle', 0x8ab0e0]] : [['crack', 0x3a2018], ['glow', 0xff6a20, true], ['growth', 0x8a4a2a]];
   for (const [x, y] of floors) {
     if (rr() > 0.13) continue;
     const [k, tint, em] = kinds[Math.floor(rr() * kinds.length)];
@@ -848,7 +880,7 @@ function addEntityView(ent, obj) {
   views.set(ent.id, v);
   return v;
 }
-const foeModel = (e) => (e.boss ? (['inkmother', 'colossus', 'keeper'].includes(e.kind) ? M3.makeArchiveBoss(e.kind) : M2.makeBoss(e.kind)) : S.ENEMIES[e.kind] && S.ENEMIES[e.kind].arc ? M3.makeArchiveFoe(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
+const foeModel = (e) => (e.boss ? (M4.WILD_BOSSES.includes(e.kind) ? M4.makeWildBoss(e.kind) : ['inkmother', 'colossus', 'keeper'].includes(e.kind) ? M3.makeArchiveBoss(e.kind) : M2.makeBoss(e.kind)) : M4.WILD_FOES.includes(e.kind) ? M4.makeWildFoe(e.kind) : S.ENEMIES[e.kind] && S.ENEMIES[e.kind].arc ? M3.makeArchiveFoe(e.kind) : ['moth', 'puff', 'wax'].includes(e.kind) ? M2.makeTrickster(e.kind) : M.makeEnemy(e.kind));
 const trapViews = new Map();
 function syncTraps() {
   for (const t of g.map.traps || []) {
@@ -1003,12 +1035,16 @@ function animate(dt, now) {
     const p = sm.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
       let y = p.getY(i) + dt * 0.45;
-      if (y > 3) y = 0;
+      if (y > 3) y = 0; else if (y < 0) y = 3;
       p.setY(i, y); p.setX(i, Math.sin(tt * 0.7 + i) * 0.12 * y); p.setZ(i, -y * 0.25);
     }
     p.needsUpdate = true;
   }
   updateMarker(tt);
+  if (g.mode === 'dungeon' && S.areaOf(g).theme === 'storm') {
+    if (flash <= 0 && Math.random() < dt * 0.08) flash = 0.3;
+    if (flash > 0) { flash -= dt; hemi.intensity = 0.85 + Math.max(0, flash) * 7; if (flash <= 0) hemi.intensity = 0.85; }
+  }
   if (particles) {
     const p = particles.geometry.attributes.position;
     const rise = particles.userData.rise;
@@ -1124,6 +1160,8 @@ function runAfter() {
         return fadeTo(() => { reward = S.clearSide(g); persist(); }, () => {
           sfx('sting_victory', 0.8);
           if (which === 'archive') pushDialog([{ who: 'Lumi', text: `The Drowned Keeper is at rest, and the whole Sunken Archive is ours to read. ${reward} gold, too!` }, { who: 'Old Orrin', text: "Hoo. So the old keepers wrote it all down after all. Bring me any pages you find, little finch. There's more below than either of us knew." }]);
+          else if (which === 'rootmaze') pushDialog([{ who: 'Lumi', text: `Thornheart is quiet, and the roots are letting go of the old stones. ${reward} gold, Ember!` }, { who: 'Marlo', text: 'My garden just sprouted three days early. Whatever you did down there, thank you!' }]);
+          else if (which === 'sky') pushDialog([{ who: 'Lumi', text: `The Hollow Star is gone, and every light above Ashvale is shining. ${reward} gold!` }, { who: 'Vesper', text: "I saw it from the lookout. A dark patch in the sky, then a burst of light, and now there's a brand new star. I'm calling it Ember's Lantern." }]);
           else pushDialog([{ who: 'Lumi', text: `We did it, all ${S.SIDE.well.floors} floors of the Sunken Well! Bram's going to love this: ${reward} gold. And look, your gear and bag are right where we left them.` }]);
         });
       }
@@ -1392,7 +1430,7 @@ function chatLines(id) {
   const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
   return g.save.cleared && done ? [done, ...VILLAGER_LINES[id]] : VILLAGER_LINES[id] || [`${name} waves at you.`];
 }
-const SONGS = [['spring', 'Ashvale in Bloom'], ['summer', 'Long Bright Days'], ['autumn', 'Harvest Smoke'], ['winter', 'Snow on the Lantern'], ['night', 'After Dark'], ['festival', 'Square Dance'], ['home', 'Hearthside'], ['stone', 'Hollow Stairs'], ['crystal', 'Glass Depths'], ['ember', 'Ember Sanctuary'], ['archive', 'Ink and Paper'], ['tide', 'Drowned Stacks'], ['abyss', 'Under the Sea'], ['boss', 'The Guardian'], ['title', 'Ashlantern']];
+const SONGS = [['spring', 'Ashvale in Bloom'], ['summer', 'Long Bright Days'], ['autumn', 'Harvest Smoke'], ['winter', 'Snow on the Lantern'], ['night', 'After Dark'], ['festival', 'Square Dance'], ['home', 'Hearthside'], ['stone', 'Hollow Stairs'], ['crystal', 'Glass Depths'], ['ember', 'Ember Sanctuary'], ['archive', 'Ink and Paper'], ['tide', 'Drowned Stacks'], ['abyss', 'Under the Sea'], ['roots', 'Under the Roots'], ['fungus', 'Glowcap Lullaby'], ['thorn', 'Thornheart'], ['cloud', 'Cloudwalk'], ['storm', 'Stormcrown'], ['star', 'Starfield'], ['boss', 'The Guardian'], ['title', 'Ashlantern']];
 const NUTMEG_BOOKS = [
   ['A History of Ashvale, vol. 1', 'Ashvale began as a camp for tower builders. When the tower was done, nobody wanted to leave.'],
   ['On Lanterns', 'A lantern keeps three things: light, warmth, and the hope that someone will see it. The keepers wrote that last one in the margins.'],
@@ -1477,6 +1515,8 @@ function trigger(type, to) {
     if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
     if (g.save.cleared) rows.push({ label: `The Sunken Archive${(g.save.sideClear || {}).archive ? ' (cleared)' : (g.save.sideBest || {}).archive ? ` (best ${g.save.sideBest.archive}F)` : ''}`, fn: () => { closeAllUi(); openArchive(); } });
+    if ((g.save.sideClear || {}).archive) rows.push({ label: `The Rootmaze${(g.save.sideClear || {}).rootmaze ? ' (cleared)' : (g.save.sideBest || {}).rootmaze ? ` (best ${g.save.sideBest.rootmaze}F)` : ''}`, fn: () => { closeAllUi(); openSide('rootmaze'); } });
+    if ((g.save.sideClear || {}).rootmaze) rows.push({ label: `The Skyward Stair${(g.save.sideClear || {}).sky ? ' (cleared)' : (g.save.sideBest || {}).sky ? ` (best ${g.save.sideBest.sky}F)` : ''}`, fn: () => { closeAllUi(); openSide('sky'); } });
     if (g.save.cleared) rows.push({ label: `The Endless Deep${(g.save.sideBest || {}).deep ? ` (best ${g.save.sideBest.deep}F)` : ''}`, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'deep'); persist(); }, onFloorEnter); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
@@ -1564,6 +1604,28 @@ function openProjects() {
       } };
     }),
   });
+}
+const SIDE_INTROS = {
+  rootmaze: [
+    { who: 'Lumi', text: "Ember, the Archive's last door opened onto roots. Huge ones, thicker than the tower stairs, all twisting down into the dark." },
+    { who: 'Lumi', text: 'Nutmeg says the old maps call it the Rootmaze: twenty floors of roots, glowing mushrooms, and something red and angry at the bottom.' },
+    { who: 'Lumi', text: 'Pack food. Lots of food. Roots go on forever.' },
+  ],
+  sky: [
+    { who: 'Lumi', text: "Ember, look up! Above the great flame there's a stair we never saw before, made of cloud. It only showed once the Rootmaze let go." },
+    { who: 'Vesper', text: "I've watched a dark spot crawl across the stars all season. It sits right at the top of that stair. Twenty-five floors up, by my count." },
+    { who: 'Lumi', text: "Whatever it is, it's swallowing starlight. Let's go and give it some of ours." },
+  ],
+};
+function openSide(id) {
+  const sd = S.SIDE[id];
+  const go = () => fadeTo(() => { S.enterSide(g, id); persist(); }, onFloorEnter);
+  g.save.seen = g.save.seen || {};
+  if (!g.save.seen[id]) { g.save.seen[id] = true; persist(); pushDialog(SIDE_INTROS[id], go); return; }
+  pushMenu({ title: `The ${sd.name}: ${sd.floors} floors`, wide: true, rows: [
+    { label: 'Go up', info: sd.rules, fn: () => { closeAllUi(); go(); } },
+    { label: 'Not now', fn: () => popUi() },
+  ].map((r, i) => (i === 0 && id !== 'sky' ? { ...r, label: 'Go down' } : r)) });
 }
 function openArchive() {
   const go = () => fadeTo(() => { S.enterSide(g, 'archive'); persist(); }, onFloorEnter);
@@ -1792,7 +1854,7 @@ function openBestiary() {
     title: 'Bestiary', wide: true,
     rows: () => S.BESTIARY.map((k) => {
       const n = s.kills?.[k] || 0, e = S.ENEMIES[k];
-      const name = e ? e.name : ({ warden: 'Hollow Warden', sentinel: 'Crystal Sentinel', emberking: 'Ember Ashhorn', inkmother: 'Inkmother', colossus: 'Tide Colossus', keeper: 'Drowned Keeper' })[k] || k;
+      const name = e ? e.name : S.BOSS_NAMES[k] || k;
       if (!n) return { label: '???', right: '', info: 'Not met yet.' };
       return { label: name, right: `${n} beaten`, info: (e ? `HP ${e.hp}  ATK ${e.atk}  DEF ${e.def}. ` : '') + (S.FOE_LORE[k] || '') };
     }),
