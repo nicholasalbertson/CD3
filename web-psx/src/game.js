@@ -153,7 +153,7 @@ function playMusicFor() {
     return;
   }
   // fallback to the older generated tracks if the muzak file is missing
-  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaFor(g.depth).theme]}`;
+  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaOf(g).theme]}`;
   if (audio.track === track && audio.music && !audio.music.paused) return;
   if (audio.music) audio.music.pause();
   audio.music = new Audio(`assets/audio/${track}.mp3`);
@@ -206,7 +206,7 @@ const THEMES = {
 
 function buildDungeon() {
   const map = g.map;
-  const th = THEMES[S.areaFor(g.depth).theme];
+  const th = THEMES[S.areaOf(g).theme];
   scene.background = new THREE.Color(th.fog);
   scene.fog = new THREE.Fog(th.fog, 12, 26);
   hemi.color.set(th.hemiSky); hemi.groundColor.set(th.hemiGround); hemi.intensity = 0.65;
@@ -245,7 +245,7 @@ function buildDungeon() {
       level.add(l);
       lanternSpots.push(new THREE.Vector3(x, 0.9, rm.y - 0.25));
     }
-    if (S.areaFor(g.depth).theme === 'crystal') {
+    if (S.areaOf(g).theme === 'crystal') {
       for (let k = 0; k < 2; k++) {
         const cx = rm.x + (k ? rm.w - 1 : 0), cy = rm.y + rng.int(0, rm.h - 1);
         const c = M.makeCrystalCluster(k + rm.id);
@@ -263,7 +263,7 @@ function buildDungeon() {
   for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 18; pos[i * 3 + 1] = Math.random() * 3; pos[i * 3 + 2] = (Math.random() - 0.5) * 18; }
   pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   particles = new THREE.Points(pg, new THREE.PointsMaterial({ color: th.dust, size: 0.05, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-  particles.userData.rise = S.areaFor(g.depth).theme === 'ember' ? 0.5 : 0.06;
+  particles.userData.rise = S.areaOf(g).theme === 'ember' ? 0.5 : 0.06;
   level.add(particles);
 }
 
@@ -274,7 +274,7 @@ function placeStairs() {
 }
 
 function addDungeonDecor(map, floors) {
-  const theme = S.areaFor(g.depth).theme;
+  const theme = S.areaOf(g).theme;
   const rr = S.makeRng(g.depth * 97 + g.runId * 13);
   for (const rm of map.rooms) {
     for (const [cx, cy] of [[rm.x - 1, rm.y - 1], [rm.x + rm.w, rm.y - 1], [rm.x - 1, rm.y + rm.h], [rm.x + rm.w, rm.y + rm.h]]) {
@@ -658,6 +658,10 @@ function runAfter() {
       case 'bossDown': return bossDefeated(e);
       case 'monsterHouse': if (!g.save.tut.tips.house) { g.save.tut.tips.house = true; persist(); pushDialog([{ who: 'Lumi', text: "A Monster House! This room is packed with foes. Use an orb or my Flare, or back into the corridor so they come one at a time!" }]); }  continue;
       case 'cleared': return cleared();
+      case 'sideCleared': {
+        let reward = 0;
+        return fadeTo(() => { reward = S.clearSide(g); persist(); }, () => { sfx('sting_victory', 0.8); pushDialog([{ who: 'Lumi', text: `We did it, all ${S.SIDE.well.floors} floors of the Sunken Well! Bram's going to love this: ${reward} gold. And look, your gear and bag are right where we left them.` }]); });
+      }
       case 'onStairs': if (!dashing && !autoOn) stairsPrompt(); else { stopRun(); stairsPrompt(); } return;
       case 'talk': return talk(e.npc);
       case 'trigger': return trigger(e.trig, e.to);
@@ -676,7 +680,7 @@ function fadeTo(fn, post) {
 function showCard() {
   if (g.map.interior) titleCard = { big: g.map.def.name, small: 'Ashvale', t0: performance.now() };
   else if (g.mode === 'town') titleCard = { big: 'Ashvale', small: 'Home', t0: performance.now() };
-  else titleCard = { big: S.areaFor(g.depth).name, small: `${g.depth}F`, t0: performance.now() };
+  else titleCard = { big: S.areaOf(g).name, small: `${g.depth}F`, t0: performance.now() };
 }
 
 function faint() {
@@ -687,6 +691,7 @@ function faint() {
       fadeTo(() => {
         const r = S.faintReset(g);
         persist();
+        if (r.side) { pushDialog([{ who: 'Lumi', text: "We're out of the well. No harm done: your level, bag and gear are just like before. Any gold we found down there is still ours." }]); return; }
         pushDialog([{ who: 'Lumi', text: `We made it back. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold down there... next time we'll pack more Seed Buns.` }]);
       });
     });
@@ -699,9 +704,9 @@ function cleared() {
 }
 
 function stairsPrompt() {
-  const last = g.depth >= S.LAST_FLOOR;
+  const last = g.depth >= S.lastFloor(g);
   pushMenu({
-    title: last ? 'Relight the great lantern?' : `Go down to ${g.depth + 1}F?`,
+    title: last ? (S.sideRun(g) ? 'Climb out of the well?' : 'Relight the great lantern?') : `Go down to ${g.depth + 1}F?`,
     rows: [
       { label: 'Yes', fn: () => { popUi(); play(S.descend(g)); } },
       { label: 'No', fn: () => popUi() },
@@ -717,6 +722,7 @@ const ORRIN_TIPS = [
   'Faint below and you lose your bag and half your gold. A Hearth Charm brings you home safe.',
   'Tap FACE, then tilt the stick to turn without taking a step. 8WAY locks you to diagonals.',
   'Foes in a room can see you anywhere in that room. In corridors they only notice you up close.',
+  "The old well in the square goes much deeper than it looks. Folk say you go down it with nothing but your wits.",
 ];
 let orrinTip = 0;
 const VILLAGER_LINES = {
@@ -759,10 +765,30 @@ function trigger(type, to) {
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
-  } else if (type === 'storage') openStorage();
+  } else if (type === 'well') openWell();
+  else if (type === 'storage') openStorage();
   else if (type === 'bed') {
     pushDialog([{ who: '', text: 'Your bed. Still warm. Your progress saves on its own, so no need to sleep yet.' }]);
   }
+}
+
+function openWell() {
+  const sd = S.SIDE.well;
+  if (g.save.best < sd.unlock) {
+    pushDialog([{ who: 'Lumi', text: "Cold air is coming up out of the well... it goes way deeper than it looks. Let's get further into the tower before we try it." }]);
+    return;
+  }
+  const best = (g.save.sideBest || {}).well || 0, clears = (g.save.sideClear || {}).well || 0;
+  pushMenu({
+    title: `${sd.name}: ${sd.floors} floors`,
+    wide: true,
+    rows: [
+      { label: 'Climb down', info: sd.rules, fn: () => { closeAllUi(); fadeTo(() => { S.enterSide(g, 'well'); persist(); }, onFloorEnter); } },
+      { label: 'The rules', info: sd.rules, fn: () => pushDialog([{ who: 'Lumi', text: `Down the well it's just us. ${sd.rules} Clear all ${sd.floors} floors for ${sd.reward} gold.` }, { who: 'Lumi', text: "If we faint or leave, nothing's lost. We just come back up as we were." }]) },
+      { label: 'Record', right: clears ? `cleared x${clears}` : best ? `best ${best}F` : 'none yet', info: 'Your deepest floor and how many times you cleared it.' },
+      { label: 'Not now', fn: () => popUi() },
+    ],
+  });
 }
 
 function enterDungeon(depth) {
@@ -1491,6 +1517,11 @@ function onExitInterior() {
 function onFloorEnter() {
   const d = g.depth, t = g.save.tut;
   if (g.map.boss) return bossIntroCut();
+  if (S.sideRun(g)) {
+    if (d === 1) setTimeout(() => pushDialog([{ who: 'Lumi', text: "The Sunken Well. Level 1 again and nothing in the bag... we'll have to live off what we find. Stay sharp!" }]), 500);
+    else if (d === 6 || d === 11) setTimeout(() => pushDialog([{ who: 'Lumi', text: d === 6 ? 'The walls are turning to crystal down here. Foes are getting tougher.' : "It's getting hot. The bottom can't be far now." }]), 500);
+    return;
+  }
   if (d === 1 && t.step === 2) {
     t.step = 3; persist();
     setTimeout(() => pushDialog([
