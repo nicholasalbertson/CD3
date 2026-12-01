@@ -37,7 +37,8 @@ let save = Object.assign(S.newSave(), loadSave());
 save.lumi = Object.assign(S.newSave().lumi, save.lumi || {});
 save.seen = Object.assign({ intro: false }, save.seen || {});
 save.tut = Object.assign({ step: save.seen.intro ? 9 : 0, tips: {} }, save.tut || {});
-const persist = () => { g.save.stamp = Date.now(); store.set('ashlantern_psx_save', g.save); store.set('ashlantern_psx_save_bak', g.save); };
+const achQueue = [];
+const persist = () => { S.noteFinds(g.save); for (const a of S.checkAchievements(g.save)) { g.log.push(`Achievement: ${a.name}!`); achQueue.push(a); } g.save.stamp = Date.now(); store.set('ashlantern_psx_save', g.save); store.set('ashlantern_psx_save_bak', g.save); };
 // Save codes: the whole save as one line of text you can keep in Notes and paste back later.
 const SAVE_PREFIX = 'ASHLANTERN1:';
 function saveCode() { return SAVE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(g.save)))); }
@@ -1295,7 +1296,7 @@ function villagerMenu(id, extra) {
     if (fest) { persist(); pushDialog([{ who: f.name, text: `Happy ${fest.name}, Ember! ${fest.text}` }, { who: '', text: `Got ${S.article(S.ITEMS[fest.gift].name)}!` }], () => villagerMenu(id, extra)); return; }
   }
   const rows = [];
-  if (extra) rows.push(extra);
+  if (extra) rows.push(...[].concat(extra));
   rows.push({ label: 'Chat', fn: () => { popUi(); villagerChat(id, () => villagerMenu(id, extra)); } });
   rows.push({ label: 'Give a gift', right: S.canGift(g.save, id) ? '' : 'given', fn: () => { popUi(); openGift(id, () => villagerMenu(id, extra)); } });
   rows.push({ label: 'Bye', fn: () => popUi() });
@@ -1343,7 +1344,11 @@ function talk(id) {
       { label: 'Back', fn: () => popUi() },
     ] });
   } else if (id === 'elder') {
-    villagerMenu('elder', { label: 'Ask for a tip', fn: () => { popUi(); pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }], () => villagerMenu('elder', null)); } });
+    const orrinRows = [
+      { label: 'Donate finds', right: `${Object.keys(g.save.donated || {}).length}`, fn: () => { popUi(); openDonate(() => villagerMenu('elder', orrinRows)); } },
+      { label: 'Ask for a tip', fn: () => { popUi(); pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }], () => villagerMenu('elder', orrinRows)); } },
+    ];
+    villagerMenu('elder', orrinRows);
   } else if (VILLAGER_LINES[id]) {
     villagerMenu(id, id === 'dibble' ? { label: 'Browse the cart', fn: () => { popUi(); openCart(); } } : id === 'marlo' ? { label: 'Buy seeds', fn: () => { popUi(); openSeeds(); } } : null);
   }
@@ -1633,6 +1638,7 @@ function openMainMenu() {
       { label: 'Lumi', fn: () => { popUi(); openLumi(); } },
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
       { label: 'Friends', fn: () => { popUi(); openFriends(); } },
+      { label: 'Collections', right: () => `${S.completion(g.save)}%`, fn: () => { popUi(); openCollections(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
       { label: 'Help', fn: () => { popUi(); openHelp(); } },
       { label: 'Credits', fn: () => { popUi(); openCredits(); } },
@@ -1649,6 +1655,73 @@ function openFriends() {
       const known = Object.entries((g.save.giftKnown || {})[id] || {}).filter(([, r]) => r === 'love').map(([k]) => (S.ITEMS[k] || S.ITEMS[k + '5'] || S.ITEMS[k + '4'] || { name: k }).name.replace(/ \(\d+\)$/, ''));
       return { label: S.FRIENDS[id].name, right: heartsText(id), info: known.length ? `Loves: ${known.join(', ')}` : 'Favourite gift: not found yet.' };
     }),
+  });
+}
+function openCollections() {
+  persist();
+  const s = g.save;
+  const seen = S.BESTIARY.filter((k) => s.kills?.[k]).length, found = S.CODEX.filter((k) => s.found?.[k]).length;
+  pushMenu({
+    title: `Collections  ${S.completion(s)}%`,
+    wide: true,
+    info: 'Foes, finds, donations, feats, friends and town projects all count toward completion.',
+    rows: [
+      { label: 'Bestiary', right: `${seen}/${S.BESTIARY.length}`, fn: () => openBestiary() },
+      { label: 'Item codex', right: `${found}/${S.CODEX.length}`, fn: () => openCodex() },
+      { label: "Orrin's collection", right: `${Object.keys(s.donated || {}).length} donated`, info: 'Donate finds to Old Orrin in his hut.' },
+      { label: 'Achievements', right: `${Object.keys(s.ach || {}).length}/${S.ACHIEVEMENTS.length}`, fn: () => openAchievements() },
+    ],
+  });
+}
+function openBestiary() {
+  const s = g.save;
+  pushMenu({
+    title: 'Bestiary', wide: true,
+    rows: () => S.BESTIARY.map((k) => {
+      const n = s.kills?.[k] || 0, e = S.ENEMIES[k];
+      const name = e ? e.name : ({ warden: 'Hollow Warden', sentinel: 'Crystal Sentinel', emberking: 'Ember Ashhorn', inkmother: 'Inkmother', colossus: 'Tide Colossus', keeper: 'Drowned Keeper' })[k] || k;
+      if (!n) return { label: '???', right: '', info: 'Not met yet.' };
+      return { label: name, right: `${n} beaten`, info: (e ? `HP ${e.hp}  ATK ${e.atk}  DEF ${e.def}. ` : '') + (S.FOE_LORE[k] || '') };
+    }),
+  });
+}
+function openCodex() {
+  const s = g.save;
+  pushMenu({
+    title: 'Item codex', wide: true,
+    rows: () => S.CODEX.map((k) => {
+      const it = S.ITEMS[k] || S.ITEMS[Object.keys(S.ITEMS).find((x) => S.codexKey(x) === k)];
+      if (!s.found?.[k]) return { label: '???', info: 'Not found yet.' };
+      const nm = it.name.replace(/ \(\d+\)$/, '');
+      return { label: nm, right: s.donated?.[k] ? 'donated' : '', info: it.desc || '' };
+    }),
+  });
+}
+function openAchievements() {
+  const s = g.save;
+  pushMenu({
+    title: 'Achievements', wide: true,
+    rows: () => S.ACHIEVEMENTS.map((a) => ({ label: s.ach?.[a.id] ? a.name : '???', right: s.ach?.[a.id] ? `day ${s.ach[a.id]}` : '', info: a.desc })),
+  });
+}
+function openDonate(back) {
+  const s = g.save;
+  pushMenu({
+    title: "Donate to Orrin's collection", wide: true,
+    info: 'Orrin keeps one of everything. Gifts at 5, 15, 30 and 45 donations.',
+    rows: () => {
+      const rows = s.bag.map((k, i) => ({ k, i })).filter(({ k }) => !s.donated?.[S.codexKey(k)]).map(({ k, i }) => ({
+        label: S.ITEMS[k].name, info: S.ITEMS[k].desc || '',
+        fn: () => {
+          const r = S.donate(g, i); if (!r || r.already) return;
+          sfx('sting_victory', 0.35);
+          g.log.push(`Orrin adds the ${S.ITEMS[r.key]?.name || 'find'} to his shelves. (${r.count})`);
+          if (r.reward) g.log.push(`Orrin gives you ${S.article(S.ITEMS[r.reward].name)} as thanks!`);
+          persist(); fixSel();
+        },
+      }));
+      return rows.length ? rows : [{ label: 'Nothing new to donate', fn: () => { popUi(); if (back) back(); } }];
+    },
   });
 }
 function openStatus() {
@@ -1694,7 +1767,8 @@ function applySettings() {
 function openCredits() {
   pushDialog([
     { who: 'Ashlantern', text: 'Made by Full Stack Assets. Characters, story, models, art and sound effects are original to this game.' },
-    { who: 'Music', text: '"Local Forecast - Elevator" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. creativecommons.org/licenses/by/4.0' },
+    { who: 'Music', text: 'The Ashlantern score is original to this game.' },
+    { who: 'Elevator track', text: '"Local Forecast - Elevator" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. creativecommons.org/licenses/by/4.0' },
     { who: 'Tech', text: 'Built with three.js (MIT License).' },
   ]);
 }
@@ -1886,7 +1960,7 @@ function handleInput(dt) {
 }
 
 // ------------------------------------------------------------------ HUD drawing
-let logShown = 0, msg = null;
+let logShown = 0, msg = null, achShow = null;
 function outlined(text, x, y, font, fill, align = 'left', lw = 3) {
   ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
@@ -2046,6 +2120,22 @@ function drawTail(now, dt) {
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, HB / 2 - 26, 320, 46);
       outlined(titleCard.big, 160, HB / 2 - 2, 'italic 700 18px Georgia, "Times New Roman", serif', '#ffe2a8', 'center');
       outlined(titleCard.small, 160, HB / 2 + 14, '700 11px "Helvetica Neue", Arial, sans-serif', '#ffffff', 'center');
+      ctx.globalAlpha = 1;
+    }
+  }
+  // achievement banner
+  if (!achShow && achQueue.length) { achShow = { a: achQueue.shift(), t0: now }; sfx('sting_victory', 0.3); }
+  if (achShow) {
+    const k = (now - achShow.t0) / 3200;
+    if (k > 1) achShow = null;
+    else {
+      const a = k < 0.1 ? k / 0.1 : k > 0.8 ? (1 - k) / 0.2 : 1;
+      ctx.globalAlpha = a;
+      const y = HT + 30 - (k < 0.1 ? (1 - k / 0.1) * 16 : 0);
+      ctx.fillStyle = 'rgba(20,14,6,0.82)'; ctx.fillRect(70, y, 180, 30);
+      ctx.strokeStyle = '#ffcf70'; ctx.lineWidth = 1; ctx.strokeRect(70.5, y + 0.5, 179, 29);
+      outlined('★ Achievement', 160, y + 11, '700 8px "Helvetica Neue", Arial, sans-serif', '#ffcf70', 'center');
+      outlined(achShow.a.name, 160, y + 24, 'italic 700 11px Georgia, "Times New Roman", serif', '#ffffff', 'center');
       ctx.globalAlpha = 1;
     }
   }
@@ -2555,4 +2645,4 @@ applyQuality();
 resize();
 buildLevel();
 requestAnimationFrame(frame);
-window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, talk, openFriends, openSaveMenu, get views() { return views; } };
+window.__ashlantern = { g, renderer, scene, buildLevel, start, showCard, camera, talk, openFriends, openSaveMenu, openCollections, openBestiary, openAchievements, openCodex, get views() { return views; } };
