@@ -335,7 +335,7 @@ function scoreTrack() {
   if (!started) return 'title';
   if (songPick && g.mode === 'town' && !g.map.interior) return songPick;
   if (g.mode === 'dungeon') {
-    if (g.map.boss && g.enemies.some((e) => e.boss)) return 'boss';
+    if (g.map.boss && g.enemies.some((e) => e.boss)) return ['ember', 'abyss', 'thorn', 'star'].includes(S.areaOf(g).theme) ? 'finale' : 'boss'; // each dungeon's last guardian gets its own piece
     return S.areaOf(g).theme;
   }
   if (g.map.interior) return 'home';
@@ -1430,7 +1430,7 @@ function chatLines(id) {
   const done = { tilly: "The well's warm again! Thank you, Ember!", marlo: 'My carrots are huge now. This one is called Ember.' }[id];
   return g.save.cleared && done ? [done, ...VILLAGER_LINES[id]] : VILLAGER_LINES[id] || [`${name} waves at you.`];
 }
-const SONGS = [['spring', 'Ashvale in Bloom'], ['summer', 'Long Bright Days'], ['autumn', 'Harvest Smoke'], ['winter', 'Snow on the Lantern'], ['night', 'After Dark'], ['festival', 'Square Dance'], ['home', 'Hearthside'], ['stone', 'Hollow Stairs'], ['crystal', 'Glass Depths'], ['ember', 'Ember Sanctuary'], ['archive', 'Ink and Paper'], ['tide', 'Drowned Stacks'], ['abyss', 'Under the Sea'], ['roots', 'Under the Roots'], ['fungus', 'Glowcap Lullaby'], ['thorn', 'Thornheart'], ['cloud', 'Cloudwalk'], ['storm', 'Stormcrown'], ['star', 'Starfield'], ['boss', 'The Guardian'], ['title', 'Ashlantern']];
+const SONGS = [['spring', 'Ashvale in Bloom'], ['summer', 'Long Bright Days'], ['autumn', 'Harvest Smoke'], ['winter', 'Snow on the Lantern'], ['night', 'After Dark'], ['festival', 'Square Dance'], ['home', 'Hearthside'], ['stone', 'Hollow Stairs'], ['crystal', 'Glass Depths'], ['ember', 'Ember Sanctuary'], ['archive', 'Ink and Paper'], ['tide', 'Drowned Stacks'], ['abyss', 'Under the Sea'], ['roots', 'Under the Roots'], ['fungus', 'Glowcap Lullaby'], ['thorn', 'Thornheart'], ['cloud', 'Cloudwalk'], ['storm', 'Stormcrown'], ['star', 'Starfield'], ['boss', 'The Guardian'], ['finale', 'The Last Lantern'], ['title', 'Ashlantern']];
 const NUTMEG_BOOKS = [
   ['A History of Ashvale, vol. 1', 'Ashvale began as a camp for tower builders. When the tower was done, nobody wanted to leave.'],
   ['On Lanterns', 'A lantern keeps three things: light, warmth, and the hope that someone will see it. The keepers wrote that last one in the margins.'],
