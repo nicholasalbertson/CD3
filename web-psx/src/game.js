@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as S from './sim.js';
 import * as Story from './story.js';
+import * as Save from './save.js';
 import * as M from './models.js';
 import * as M2 from './models2.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -16,13 +17,39 @@ const store = {
 };
 const settings = Object.assign({ music: true, sfx: true, retro: false, shadows: true, bloom: true, tips: true }, store.get('ashlantern_psx_settings', {}));
 const saveSettings = () => store.set('ashlantern_psx_settings', settings);
-let save = Object.assign(S.newSave(), store.get('ashlantern_psx_save', {}));
-save.lumi = Object.assign(S.newSave().lumi, save.lumi || {});
-save.seen = Object.assign({ intro: false }, save.seen || {});
-save.tut = Object.assign({ step: save.seen.intro ? 9 : 0, tips: {} }, save.tut || {});
-const persist = () => store.set('ashlantern_psx_save', g.save);
+const saveStore = Save.createSaveStore({
+  getItem: (k) => localStorage.getItem(k),
+  setItem: (k, v) => localStorage.setItem(k, v),
+});
+let saveGeneration = 0;
+let saveStatus = 'ok';
+let bootContinue = false;
+const bootLoaded = saveStore.load();
+const bootProfile = bootLoaded.env ? Save.normalizeProfile(bootLoaded.env.profile) : null;
+const bootRun = bootLoaded.env ? (bootLoaded.env.run || null) : null;
+if (bootLoaded.env) saveGeneration = bootLoaded.env.generation >>> 0;
+let save = bootProfile || Save.normalizeProfile(S.newSave());
+function persist() {
+  const run = g.mode === 'dungeon' ? S.snapshotRun(g) : null;
+  const res = saveStore.commit(g.save, run, saveGeneration);
+  if (res.ok) {
+    saveGeneration = res.generation;
+    saveStatus = 'ok';
+    try { localStorage.setItem(Save.LEGACY_KEY, JSON.stringify(g.save)); } catch { /* ignore */ }
+  } else {
+    saveStatus = 'not saved';
+  }
+}
 
-const g = S.createGame(save, (Date.now() % 1e9) | 0);
+let g = S.createGame(save, (Date.now() % 1e9) | 0);
+if (bootRun) {
+  try {
+    g = S.restoreRun(save, bootRun);
+    bootContinue = true;
+  } catch {
+    bootContinue = false;
+  }
+}
 
 // ------------------------------------------------------------------ DOM
 const $ = (id) => document.getElementById(id);
@@ -128,40 +155,19 @@ function sfx(name, vol = 0.7) {
     s.connect(gn).connect(audio.ctx.destination); s.start();
   } catch { /* ignore */ }
 }
-// Music: "Local Forecast - Elevator" by Kevin MacLeod (incompetech.com), CC BY 4.0.
-// Town and rooms play it clean; the dungeon plays it muffled, as if heard from far above.
-const MUZAK = 'assets/music/local_forecast_elevator.mp3';
-function setupMuzak() {
-  if (audio.el) return;
-  const el = new Audio(MUZAK);
-  el.loop = true; el.preload = 'auto';
-  el.addEventListener('error', () => { audio.muzakFailed = true; audio.el = null; playMusicFor(); });
-  audio.el = el;
-  try {
-    if (audio.ctx) {
-      const src = audio.ctx.createMediaElementSource(el);
-      audio.filter = audio.ctx.createBiquadFilter(); audio.filter.type = 'lowpass'; audio.filter.frequency.value = 20000;
-      audio.gain = audio.ctx.createGain(); audio.gain.gain.value = 0.5;
-      src.connect(audio.filter).connect(audio.gain).connect(audio.ctx.destination);
-    } else el.volume = 0.5;
-  } catch { el.volume = 0.5; }
-}
+// Exp002 lineage: prefer five original area/boss cues. Legacy MacLeod file is optional only.
 function playMusicFor() {
   if (!audio.unlocked) return;
-  const under = g.mode === 'dungeon';
-  if (!settings.music) { if (audio.el) audio.el.pause(); if (audio.music) audio.music.pause(); return; }
-  if (!audio.muzakFailed) {
-    setupMuzak();
-    if (audio.filter) {
-      const t = audio.ctx.currentTime;
-      audio.filter.frequency.setTargetAtTime(under ? 850 : 20000, t, 0.4);
-      audio.gain.gain.setTargetAtTime(under ? 0.38 : 0.5, t, 0.4);
-    } else if (audio.el) audio.el.volume = under ? 0.3 : 0.5;
-    if (audio.el && audio.el.paused) audio.el.play().catch(() => {});
-    return;
+  if (!settings.music) { if (audio.music) audio.music.pause(); return; }
+  let track = 'music_town';
+  if (g.mode === 'dungeon') {
+    const boss = g.enemies.some((e) => e.boss);
+    if (boss && g.depth === 3) track = 'music_boss_warden';
+    else {
+      const theme = S.areaFor(g.depth).theme;
+      track = `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[theme]}`;
+    }
   }
-  // fallback to the older generated tracks if the muzak file is missing
-  const track = !under ? 'music_town' : `music_${{ stone: 'lantern_hollow', crystal: 'crystal_depths', ember: 'ember_sanctuary' }[S.areaFor(g.depth).theme]}`;
   if (audio.track === track && audio.music && !audio.music.paused) return;
   if (audio.music) audio.music.pause();
   audio.music = new Audio(`assets/audio/${track}.mp3`);
@@ -178,7 +184,20 @@ const itemViews = new Map(); // item object -> view
 let stairsView = null, lanternSpots = [], particles = null, sky = null, smokes = [], flickers = [], towerLamp = null, marker = null, stairwellRing = null;
 
 function disposeGroup(grp) {
-  grp.traverse((o) => { if (o.isInstancedMesh || (o.geometry && o.userData.own)) o.geometry.dispose(); });
+  grp.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats) {
+      if (m && m.userData && m.userData.own) m.dispose();
+    }
+  });
+  while (grp.children.length) grp.remove(grp.children[0]);
+}
+
+function countGeometries() {
+  let n = 0;
+  scene.traverse((o) => { if (o.geometry) n++; });
+  return n;
 }
 
 function buildLevel() {
@@ -661,7 +680,13 @@ function play(ev, moveDur = 0.14) {
 
 function act(fn, moveDur) {
   const ev = fn();
-  if (ev && ev.length) play(ev, moveDur);
+  if (ev && ev.length) {
+    play(ev, moveDur);
+    // Settled sim boundary: profile + optional mid-run snapshot.
+    if (g.mode === 'dungeon' || ev.some((e) => e.t === 'escape' || e.t === 'faint' || e.t === 'descend' || e.t === 'cleared' || e.t === 'bossDown')) {
+      persist();
+    }
+  }
   return ev || [];
 }
 
@@ -908,7 +933,7 @@ function openSettings() {
     rows: [
       tog('music', 'Music'), tog('sfx', 'Sound effects'), tog('tips', 'Tutorial tips'), tog('bloom', 'Glow effects'), tog('shadows', 'Soft shadows'), tog('retro', 'Retro PS1 look'),
       { label: 'Start a new save', fn: () => pushMenu({ title: 'Erase your progress?', rows: [
-        { label: 'Yes, start over', fn: () => { closeAllUi(); g.save = S.newSave(); persist(); S.enterTown(g, 'A fresh start.'); buildLevel(); showCard(); playMusicFor(); } },
+        { label: 'Yes, start over', fn: () => { hardReset('A fresh start.'); } },
         { label: 'No', fn: () => popUi() },
       ] }) },
     ],
@@ -920,10 +945,27 @@ function applySettings() {
   resize();
   playMusicFor();
 }
+function hardReset(reason) {
+  closeAllUi();
+  cut = null;
+  timeline = [];
+  after = [];
+  busyUntil = 0;
+  fade = { a: 0, dir: 0, fn: null, post: null };
+  introLampOn = false;
+  const fresh = Save.normalizeProfile(S.newSave());
+  g = S.createGame(fresh, (Date.now() % 1e9) | 0);
+  if (reason) g.log.push(reason);
+  persist();
+  buildLevel();
+  showCard();
+  playMusicFor();
+}
+
 function openCredits() {
   pushDialog([
     { who: 'ASHLANTERN', text: 'A lantern-lit mystery dungeon. Made by Full Stack Assets. Ember, Lumi, Ashvale, story, models, art and sound effects are original to this game.' },
-    { who: 'Music', text: '"Local Forecast - Elevator" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. creativecommons.org/licenses/by/4.0' },
+    { who: 'Music', text: 'Original Ashlantern beds for Ashvale, Lantern Hollow, Crystal Depths, Ember Sanctuary, and the Hollow Warden. Optional MacLeod track is not required for play.' },
     { who: 'Tech', text: 'Built with three.js (MIT License). Publish tree ledger: LICENSE_LEDGER.md — no Chocobo\'s Dungeon 2 assets.' },
   ]);
 }
@@ -1734,17 +1776,65 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-function start() {
+function start(forceNew) {
   if (started) return;
   started = true;
   unlockAudio();
   $('title').style.display = 'none';
+  if (forceNew) {
+    hardReset(null);
+    if (!g.save.seen.intro) introCut();
+    else showCard();
+    return;
+  }
+  if (bootContinue && g.mode === 'dungeon') {
+    buildLevel();
+    showCard();
+    playMusicFor();
+    g.log.push('Continued mid-dungeon.');
+    return;
+  }
   if (!g.save.seen.intro) introCut();
   else showCard();
 }
-$('title').addEventListener('pointerdown', (e) => { e.preventDefault(); start(); });
+{
+  const actions = $('titleActions');
+  const tap = $('titleTap');
+  if (bootContinue && actions && tap) {
+    tap.hidden = true;
+    actions.hidden = false;
+    $('bContinue').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); start(false); });
+    $('bNewGame').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); start(true); });
+  } else {
+    $('title').addEventListener('pointerdown', (e) => { e.preventDefault(); start(false); });
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (started) persist();
+    if (audio.music) audio.music.pause();
+  } else if (settings.music && audio.unlocked) playMusicFor();
+});
+
+window.addEventListener('error', () => {
+  const err = $('err');
+  if (err && !err.dataset.armed) {
+    err.dataset.armed = '1';
+    err.textContent = `Something broke. Progress status: ${saveStatus}. Reload to retry.`;
+  }
+});
 
 resize();
 buildLevel();
 requestAnimationFrame(frame);
-window.__ashlantern = { g, renderer, scene };
+window.__ashlantern = {
+  get g() { return g; },
+  renderer,
+  scene,
+  persist,
+  snapshot: () => S.snapshotRun(g),
+  countGeometries,
+  saveStatus: () => saveStatus,
+  hardReset,
+};

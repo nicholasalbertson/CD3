@@ -17,6 +17,8 @@ export function makeRng(seed) {
   };
   r.int = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
   r.pick = (arr) => arr[Math.floor(r() * arr.length)];
+  r.state = () => a >>> 0;
+  r.setState = (s) => { a = s >>> 0; };
   return r;
 }
 
@@ -294,19 +296,25 @@ export function newSave() {
     level: 1, xp: 0, maxhp: 30, atk: 5, def: 2,
     gold: 100, bag: ['bun', 'tonic'], storage: [],
     lumi: { maxhp: 24, atk: 4, def: 2, sp: 30, maxsp: 55 },
-    best: 0, story: { warden: false, choice: null }, seen: { intro: false },
+    best: 0, story: { warden: false, choice: null },
+    seen: { intro: false },
+    tut: { step: 0, tips: {} },
   };
 }
 
 export function xpForLevel(lv) { return Math.floor(12 * lv * (lv + 1) / 2); }
 
-let nextId = 1;
-function makeEnemy(kind, x, y, depth) {
+function allocId(g) {
+  const id = g.nextId++;
+  return id;
+}
+
+function makeEnemy(g, kind, x, y, depth) {
   const d = ENEMIES[kind];
   const scale = 1 + Math.max(0, depth - d.from) * 0.12;
   const hp = Math.round(d.hp * scale);
   return {
-    id: nextId++, kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
+    id: allocId(g), kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
     atk: Math.round(d.atk * scale), def: d.def + Math.floor((depth - d.from) / 3),
     xp: Math.round(d.xp * scale), face: [0, 1], asleep: false,
   };
@@ -316,10 +324,135 @@ export function createGame(save, seed = Date.now()) {
   const g = {
     save, seed, rng: makeRng(seed), mode: 'town', depth: 0, turn: 0,
     map: genTown(), log: [], enemies: [], items: [], seen: null,
-    hero: null, lumi: null, hunger: 100, runId: 0,
+    hero: null, lumi: null, hunger: 100, runId: 0, nextId: 1,
   };
   enterTown(g, null);
   return g;
+}
+
+function cloneEntity(e) {
+  if (!e) return null;
+  const o = { ...e };
+  if (Array.isArray(e.face)) o.face = e.face.slice();
+  if (e.strikeTile) o.strikeTile = { ...e.strikeTile };
+  return o;
+}
+
+export function snapshotRun(g) {
+  if (!g || g.mode !== 'dungeon') return null;
+  const map = g.map;
+  return {
+    version: 1,
+    seed: g.seed >>> 0,
+    rng: g.rng.state(),
+    nextId: g.nextId | 0,
+    runId: g.runId | 0,
+    mode: g.mode,
+    depth: g.depth | 0,
+    turn: g.turn | 0,
+    hunger: g.hunger | 0,
+    log: (g.log || []).slice(-40),
+    hero: cloneEntity(g.hero),
+    lumi: cloneEntity(g.lumi),
+    enemies: g.enemies.map(cloneEntity),
+    items: g.items.map((i) => {
+      const o = { x: i.x | 0, y: i.y | 0 };
+      if (i.item != null) o.item = i.item;
+      if (i.gold != null) o.gold = i.gold | 0;
+      return o;
+    }),
+    seen: Array.from(g.seen || []),
+    map: {
+      w: map.w, h: map.h, depth: map.depth,
+      tiles: Array.from(map.tiles),
+      roomAt: Array.from(map.roomAt),
+      rooms: (map.rooms || []).map((r) => ({ ...r })),
+      stairs: map.stairs ? { ...map.stairs } : null,
+      bossStairs: map.bossStairs ? { ...map.bossStairs } : null,
+      start: map.start ? { ...map.start } : null,
+      boss: map.boss ? { ...map.boss } : null,
+      beacon: !!map.beacon,
+      town: false,
+    },
+  };
+}
+
+export function validateRunSnapshot(run) {
+  if (!run || typeof run !== 'object') return { ok: false, reason: 'no-run' };
+  if (run.mode !== 'dungeon') return { ok: false, reason: 'mode' };
+  if (!Number.isFinite(run.depth) || run.depth < 1 || run.depth > LAST_FLOOR) return { ok: false, reason: 'depth' };
+  if (!run.map || !Array.isArray(run.map.tiles) || !Array.isArray(run.map.roomAt)) return { ok: false, reason: 'map' };
+  const cells = (run.map.w | 0) * (run.map.h | 0);
+  if (cells <= 0 || cells > 80 * 60) return { ok: false, reason: 'map-size' };
+  if (run.map.tiles.length !== cells || run.map.roomAt.length !== cells) return { ok: false, reason: 'map-len' };
+  if (!Array.isArray(run.seen) || run.seen.length !== cells) return { ok: false, reason: 'seen' };
+  if (!run.hero || !run.lumi) return { ok: false, reason: 'actors' };
+  if (!Array.isArray(run.enemies) || !Array.isArray(run.items)) return { ok: false, reason: 'lists' };
+  for (const it of run.items) {
+    if (it.item === 'gold' || (it.gold > 0 && !it.item)) continue;
+    if (!it.item || !ITEMS[it.item]) return { ok: false, reason: 'item-id' };
+  }
+  const ids = new Set([0, -1]);
+  for (const e of run.enemies) {
+    if (!Number.isFinite(e.id) || ids.has(e.id)) return { ok: false, reason: 'id' };
+    ids.add(e.id);
+  }
+  if (!Number.isFinite(run.nextId) || run.nextId < 1) return { ok: false, reason: 'nextId' };
+  if (!Number.isFinite(run.rng)) return { ok: false, reason: 'rng' };
+  return { ok: true };
+}
+
+export function restoreRun(save, run) {
+  const chk = validateRunSnapshot(run);
+  if (!chk.ok) throw new Error(`bad-run:${chk.reason}`);
+  const g = {
+    save,
+    seed: run.seed >>> 0,
+    rng: makeRng(0),
+    mode: 'dungeon',
+    depth: run.depth | 0,
+    turn: run.turn | 0,
+    map: null,
+    log: Array.isArray(run.log) ? run.log.slice() : [],
+    enemies: [],
+    items: [],
+    seen: null,
+    hero: null,
+    lumi: null,
+    hunger: run.hunger | 0,
+    runId: run.runId | 0,
+    nextId: run.nextId | 0,
+  };
+  g.rng.setState(run.rng >>> 0);
+  const m = run.map;
+  g.map = {
+    w: m.w, h: m.h, depth: m.depth,
+    tiles: Uint8Array.from(m.tiles),
+    roomAt: Int16Array.from(m.roomAt),
+    rooms: (m.rooms || []).map((r) => ({ ...r })),
+    stairs: m.stairs ? { ...m.stairs } : null,
+    bossStairs: m.bossStairs ? { ...m.bossStairs } : null,
+    start: m.start ? { ...m.start } : null,
+    boss: m.boss ? { ...m.boss } : null,
+    beacon: !!m.beacon,
+  };
+  g.seen = Uint8Array.from(run.seen);
+  g.hero = cloneEntity(run.hero);
+  g.lumi = cloneEntity(run.lumi);
+  g.enemies = run.enemies.map(cloneEntity);
+  g.items = run.items.map((i) => ({ x: i.x | 0, y: i.y | 0, item: i.item, gold: i.gold }));
+  return g;
+}
+
+export function canonicalRunDigest(g) {
+  const snap = snapshotRun(g);
+  if (!snap) return null;
+  // Exclude log text noise; keep mechanical fields.
+  const body = { ...snap, log: undefined };
+  const s = JSON.stringify(body);
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 function placeHeroAndLumi(g, x, y) {
@@ -364,7 +497,7 @@ export function enterFloor(g, depth) {
   const r = g.rng;
   if (g.map.boss) {
     const b = g.map.boss;
-    g.enemies.push({ id: nextId++, kind: b.kind, team: 'foe', name: b.name, x: 15, y: 7, hp: b.hp, maxhp: b.hp, atk: b.atk, def: b.def, xp: b.xp, face: [0, 1], boss: true, aware: false, bossTurns: 0 });
+    g.enemies.push({ id: allocId(g), kind: b.kind, team: 'foe', name: b.name, x: 15, y: 7, hp: b.hp, maxhp: b.hp, atk: b.atk, def: b.def, xp: b.xp, face: [0, 1], boss: true, aware: false, bossTurns: 0 });
     g.items.push({ x: 13, y: 20, item: 'tonic' }, { x: 17, y: 20, item: 'bun' });
     g.save.best = Math.max(g.save.best, depth);
     updateSeen(g);
@@ -374,7 +507,7 @@ export function enterFloor(g, depth) {
   const nEnemies = 4 + Math.floor(depth / 2) + r.int(0, 2);
   for (let i = 0; i < nEnemies; i++) {
     const p = randomFloorSpot(g, true);
-    if (p) g.enemies.push(makeEnemy(r.pick(pool), p.x, p.y, depth));
+    if (p) g.enemies.push(makeEnemy(g, r.pick(pool), p.x, p.y, depth));
   }
   const nItems = 4 + r.int(0, 3);
   const loot = ['bun', 'bun', 'tonic', 'spark', 'feather', 'oil', 'loaf', 'tonic', 'charm', 'elixir'];
@@ -816,7 +949,7 @@ function enemyTurn(g, e, ev) {
       const pool = Object.keys(ENEMIES).filter((k) => g.depth >= ENEMIES[k].from && g.depth <= ENEMIES[k].to);
       const spot = freeNeighbour(g, e.x, e.y);
       if (spot) {
-        const m = makeEnemy(g.rng.pick(pool), spot.x, spot.y, g.depth - 1);
+        const m = makeEnemy(g, g.rng.pick(pool), spot.x, spot.y, g.depth - 1);
         m.aware = true;
         g.enemies.push(m);
         ev.push({ t: 'summon', id: m.id, by: e.id });
@@ -883,7 +1016,7 @@ function endTurn(g, ev) {
   if (g.turn % 45 === 0 && g.enemies.length < 12) {
     const pool = Object.keys(ENEMIES).filter((k) => g.depth >= ENEMIES[k].from && g.depth <= ENEMIES[k].to);
     const p = randomFloorSpot(g, true);
-    if (p) { const en = makeEnemy(g.rng.pick(pool), p.x, p.y, g.depth); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
+    if (p) { const en = makeEnemy(g, g.rng.pick(pool), p.x, p.y, g.depth); g.enemies.push(en); ev.push({ t: 'spawn', id: en.id }); }
   }
   updateSeen(g);
   return ev;
