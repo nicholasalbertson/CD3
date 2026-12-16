@@ -1,6 +1,8 @@
 // Ashlantern PSX: game rules with no rendering. Runs in the browser and in node tests.
 // Turn-based dungeon crawl: every hero action is one turn, then the partner, then enemies.
 
+import { recordWarden } from './story.js';
+
 export const WALL = 0, FLOOR = 1;
 export const article = (n) => (/^[AEIOU]/i.test(n) ? 'an ' : 'a ') + n;
 
@@ -292,7 +294,7 @@ export function newSave() {
     level: 1, xp: 0, maxhp: 30, atk: 5, def: 2,
     gold: 100, bag: ['bun', 'tonic'], storage: [],
     lumi: { maxhp: 24, atk: 4, def: 2, sp: 30, maxsp: 55 },
-    best: 0, seen: { intro: false },
+    best: 0, story: { warden: false, choice: null }, seen: { intro: false },
   };
 }
 
@@ -482,6 +484,7 @@ function kill(g, target, ev, by) {
     ev.push({ t: 'die', id: target.id });
     g.log.push(`${target.name} faded away.`);
     if (target.boss) {
+      if (target.kind === 'warden') recordWarden(g.save);
       g.map.stairs = g.map.bossStairs;
       for (const e of [...g.enemies]) { g.enemies = g.enemies.filter((x) => x !== e); ev.push({ t: 'die', id: e.id }); }
       ev.push({ t: 'bossDown', name: target.name });
@@ -787,6 +790,26 @@ function lumiTurn(g, ev) {
 
 function enemyTurn(g, e, ev) {
   if (!g.enemies.includes(e)) return;
+  // ESTIMATE: one stationary, tile-locked windup after half HP. A deliberate move dodges it.
+  if (e.kind === 'warden' && e.strikeTile) {
+    const { x, y } = e.strikeTile;
+    delete e.strikeTile;
+    ev.push({ t: 'wardenStrike', id: e.id, x, y });
+    if (g.hero.x === x && g.hero.y === y) {
+      const amount = 5;
+      g.hero.hp = Math.max(0, g.hero.hp - amount);
+      ev.push({ t: 'damage', id: g.hero.id, amount });
+      if (!g.hero.hp) { kill(g, g.hero, ev, e); return 'faint'; }
+    }
+    return;
+  }
+  if (e.kind === 'warden' && e.aware && !e.strikeUsed && e.hp * 2 <= e.maxhp &&
+      dist(e, g.hero) === 1 && canStep(g, e, g.hero.x - e.x, g.hero.y - e.y)) {
+    e.strikeUsed = true;
+    e.strikeTile = { x: g.hero.x, y: g.hero.y };
+    ev.push({ t: 'wardenWindup', id: e.id });
+    return;
+  }
   if (e.boss && e.aware) {
     e.bossTurns++;
     if (e.bossTurns % 6 === 0 && g.enemies.length < 3) {

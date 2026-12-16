@@ -1,6 +1,7 @@
 // Ashlantern PSX: renderer, HUD, menus, touch pad and audio. Rules live in sim.js.
 import * as THREE from 'three';
 import * as S from './sim.js';
+import * as Story from './story.js';
 import * as M from './models.js';
 import * as M2 from './models2.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -62,6 +63,13 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 192), 0.5, 0.45, 0.86);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+const heroLantern = new THREE.PointLight(0xffa650, 0, 5, 2);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const strikeGlyph = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.45, 32),
+  new THREE.MeshBasicMaterial({ color: 0xff894a, transparent: true, opacity: 0.9, depthWrite: false }));
+strikeGlyph.rotation.x = -Math.PI / 2;
+strikeGlyph.visible = false;
+scene.add(heroLantern, strikeGlyph);
 const lanternLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa850, 0, 6, 1.4); scene.add(l); return l; });
 
 let W = 320, H = 240, hudScale = 1;
@@ -182,6 +190,7 @@ function buildLevel() {
   itemViews.clear();
   stairsView = null; lanternSpots = []; particles = null; sky = null; smokes = []; flickers = []; towerLamp = null; stairwellRing = null;
   if (g.map.interior) buildInterior(); else if (g.mode === 'town') buildTown(); else buildDungeon();
+  if (g.mode === 'dungeon' && g.depth === 3) addWatchSeal();
   if (g.map.npcs) for (const n of g.map.npcs) {
     const v = makeView(npcModel(n.kind), n.x, n.y);
     v.npc = n; v.yaw = v.targetYaw = 0;
@@ -266,6 +275,25 @@ function buildDungeon() {
   level.add(particles);
 }
 
+// Original Lantern Hollow floor inlay, behind every game actor.
+const watchBrass = new THREE.MeshStandardMaterial({ color: 0xae783f, metalness: 0.55, roughness: 0.44, emissive: 0x33230d, emissiveIntensity: 0.3 });
+function addWatchSeal() {
+  const rings = new THREE.Mesh(new THREE.RingGeometry(1.47, 1.51, 64), watchBrass);
+  rings.rotation.x = -Math.PI / 2;
+  rings.position.set(15, 0.015, 8);
+  rings.userData.own = true;
+  level.add(rings);
+  const marks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.055, 0.01, 0.25), watchBrass, 12);
+  const tmp = new THREE.Object3D();
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    tmp.position.set(15 + Math.sin(a) * 1.36, 0.019, 8 + Math.cos(a) * 1.36);
+    tmp.rotation.y = a;
+    tmp.updateMatrix();
+    marks.setMatrixAt(i, tmp.matrix);
+  }
+  level.add(marks);
+}
 function placeStairs() {
   stairsView = M.makeStairs();
   stairsView.position.set(g.map.stairs.x, 0, g.map.stairs.y);
@@ -553,6 +581,16 @@ function animate(dt, now) {
     p.needsUpdate = true;
     particles.position.set(camTarget.x, 0, camTarget.z);
   }
+  const heroView = views.get(0);
+  const hollow = g.mode === 'dungeon' && g.depth <= 3;
+  heroLantern.intensity = hollow && heroView ? 2.8 : 0;
+  if (heroView) heroLantern.position.set(heroView.x + 0.24, 0.85, heroView.z);
+  const strike = hollow && g.enemies.find(e => e.strikeTile)?.strikeTile;
+  strikeGlyph.visible = !!strike;
+  if (strike) {
+    strikeGlyph.position.set(strike.x, 0.022, strike.y);
+    strikeGlyph.material.opacity = reducedMotion.matches ? 0.9 : 0.75 + 0.19 * Math.sin(tt * 6);
+  }
   // keep the three wall lanterns nearest the hero lit
   if (g.mode === 'dungeon' && lanternSpots.length) {
     const h = views.get(0);
@@ -607,6 +645,12 @@ function play(ev, moveDur = 0.14) {
       case 'step': if (g.mode === 'dungeon') sfx('sfx_step', 0.25); break;
       case 'hungry': at(cursor, () => sfx('sfx_hunger', 0.6)); break;
       case 'warp': break;
+      case 'wardenWindup':
+        at(cursor, () => { const v = views.get(e.id); if (v) v.roarT = 1.2; popup(e.id, 'WINDUP', '#ffbe68'); sfx('sfx_hurt', 0.45); });
+        cursor += 0.25; break;
+      case 'wardenStrike':
+        at(cursor, () => { const v = views.get(e.id); if (v) { v.lunge = 1; v.lungeDir = [e.x - v.x, e.y - v.z]; } });
+        cursor += 0.22; break;
       case 'summon': at(cursor, () => popup(e.by, '!', '#ff8a5a')); cursor += 0.15; break;
       default: after.push(e);
     }
@@ -717,6 +761,20 @@ function talk(id) {
     }
     pushDialog([{ who: 'Bram', text: 'Buns, tonics, stones that go zap! Take a look.' }], openShop);
   } else if (id === 'elder') {
+    const story = Story.progress(g.save);
+    if (story.warden && !story.choice) {
+      pushDialog(Story.HEARING, () => pushMenu({
+        title: 'Remember the watch', wide: true,
+        rows: [
+          ...[['Restore the watch book', 'archive'], ['Hold a vigil at the well', 'vigil']].map(([label, choice]) => ({
+            label, fn: () => { popUi(); if (Story.resolve(g.save, choice)) { persist(); pushDialog([Story.RESPONSE[choice]]); } },
+          })),
+          { label: 'Decide later', fn: () => popUi() },
+        ],
+      }));
+      return;
+    }
+    if (story.choice) { pushDialog([Story.RESPONSE[story.choice]]); return; }
     pushDialog([{ who: 'Old Orrin', text: ORRIN_TIPS[orrinTip++ % ORRIN_TIPS.length] }]);
   } else if (VILLAGER_LINES[id]) {
     const n = (talkCount[id] = (talkCount[id] || 0) + 1) - 1;
@@ -819,6 +877,7 @@ function openMainMenu() {
     rows: [
       { label: 'Bag', fn: () => { popUi(); openBag(); } },
       { label: 'Lumi', fn: () => { popUi(); openLumi(); } },
+      { label: 'Story Journal', fn: () => { popUi(); pushDialog([Story.journal(g.save)]); } },
       { label: 'Status', fn: () => { popUi(); openStatus(); } },
       { label: 'Settings', fn: () => { popUi(); openSettings(); } },
       { label: 'Help', fn: () => { popUi(); openHelp(); } },
@@ -1513,7 +1572,7 @@ function bossDefeated(e) {
     pushDialog([
       { who: 'Lumi', text: `We beat the ${e.name}! Lantern Hollow is clear — the stairs just opened.` },
       { who: 'Lumi', text: 'Crystal Depths and Ember Sanctuary still wait below, plus the Ash Gallery after the flame returns.' },
-      { who: '', text: 'Demo beat complete. Full campaign unlock (itch) comes next — for now, keep descending or Hearth Charm home.' },
+      ...Story.REVEAL,
     ]);
     return;
   }
@@ -1625,6 +1684,7 @@ function drawBossBar() {
   const gr = ctx.createLinearGradient(x, 0, x + w, 0);
   gr.addColorStop(0, '#ff3a2a'); gr.addColorStop(1, '#ffb040');
   ctx.fillStyle = gr; ctx.fillRect(x, y, w * k, 5);
+  if (b.strikeTile) outlined('WINDUP · MOVE OFF THE MARK', 160, y + 16, 'bold 9px Arial', '#ffdb9d', 'center', 2);
 }
 
 // ------------------------------------------------------------------ main loop
