@@ -899,7 +899,14 @@ function uiOk() {
 function uiBack() {
   const m = topUi();
   if (!m) return false;
-  if (m.type === 'dialog') return uiOk();
+  // BACK dismisses a whole dialog (HELP closes in one press). OK still pages.
+  if (m.type === 'dialog') {
+    const then = m.then;
+    ui.splice(ui.indexOf(m), 1);
+    sfx('sfx_ui', 0.3);
+    if (then) then();
+    return true;
+  }
   popUi();
   sfx('sfx_ui', 0.3);
   return true;
@@ -1304,11 +1311,29 @@ function nextStep() {
     cut.wait = 0; cut.waitingDialog = false;
     if (st.fn) { st.fn(); continue; }
     if (st.card) { titleCard = { big: st.card.big, small: st.card.small, t0: performance.now() }; continue; }
-    if (st.camFollow) { const f = followCam(); camTo(f.pos, f.look, st.dur ?? 1); cut.wait = st.dur ?? 1; return; }
-    if (st.cam) { camTo(st.cam, st.look, st.dur ?? 1.5); if (st.wait === false) continue; cut.wait = st.dur ?? 1.5; return; }
+    if (st.camFollow) {
+      const f = followCam();
+      const dur = st.dur ?? 1;
+      camTo(f.pos, f.look, dur);
+      // dur:0 snaps the camera; wait must be >0 or updateCut never advances (softlock).
+      if (dur <= 0) continue;
+      cut.wait = dur;
+      return;
+    }
+    if (st.cam) {
+      const dur = st.dur ?? 1.5;
+      camTo(st.cam, st.look, dur);
+      if (st.wait === false || dur <= 0) continue;
+      cut.wait = dur;
+      return;
+    }
     if (st.say) { cut.waitingDialog = true; pushDialog(st.say, () => { if (cut) { cut.waitingDialog = false; nextStep(); } }); return; }
-    if (st.fade) { cut.fadeDir = st.fade === 'out' ? 1 : -1; cut.fadeDur = st.dur ?? 0.8; cut.wait = cut.fadeDur; return; }
-    if (st.wait !== undefined) { cut.wait = st.wait; return; }
+    if (st.fade) { cut.fadeDir = st.fade === 'out' ? 1 : -1; cut.fadeDur = st.dur ?? 0.8; cut.wait = Math.max(0.001, cut.fadeDur); return; }
+    if (st.wait !== undefined) {
+      if (st.wait <= 0) continue;
+      cut.wait = st.wait;
+      return;
+    }
   }
 }
 function updateCut(dt) {
