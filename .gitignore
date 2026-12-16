@@ -8,3 +8,6 @@ app/build/
 .runtime/
 __pycache__/
 .tools/
+
+# Host-fetched optional CC-BY track; build script downloads it
+web-psx/assets/music/

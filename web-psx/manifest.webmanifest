@@ -1,0 +1,11 @@
+{
+  "name": "Ashlantern",
+  "short_name": "Ashlantern",
+  "description": "A lantern-lit mystery dungeon",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d14",
+  "theme_color": "#0b0d14",
+  "lang": "en"
+}

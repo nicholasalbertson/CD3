@@ -1,9 +1,10 @@
-# Ashlantern, rebuilt as a light three.js web game in web-psx/ (no build step).
-# The older Godot export stays in web-dist/ on this branch for comparison.
+# Ashlantern shipping web build is web-psx/ (three.js). Prefer Cloudflare Pages:
+#   Build command:     sh tools/cloudflare/build.sh
+#   Output directory:  web-psx
+# Netlify is transitional; ignore keeps Netlify from rebuilding while CF hosts.
 [build]
   publish = "web-psx"
-  # Fetches the CC BY 4.0 track "Local Forecast - Elevator" by Kevin MacLeod (incompetech.com),
-  # credited in the game's Credits screen. The game falls back to its own tracks if this fails.
+  ignore = "exit 0"
   command = "mkdir -p web-psx/assets/music && (curl -fsSL --max-time 60 -o web-psx/assets/music/local_forecast_elevator.mp3 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3' || rm -f web-psx/assets/music/local_forecast_elevator.mp3; true)"
 
 [[headers]]

@@ -12,8 +12,8 @@ html, body {
   font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
 #app {
-  height: 100dvh; display: flex; flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height: 100dvh; height: 100svh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 #top { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 10px; }
 #stage {
@@ -45,7 +45,7 @@ button:active, button.on { background: #2a3a7a; border-color: #fff; }
 button.small { padding: 8px 14px; font-size: 12px; border-radius: 10px; }
 #pad {
   flex: 1; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px;
-  padding: 10px 10px 14px; min-height: 0;
+  padding: 10px 10px max(14px, env(safe-area-inset-bottom, 0px)); min-height: 0;
 }
 #lcol { display: flex; flex-direction: column; gap: 10px; margin-bottom: 90px; }
 #lcol button { width: 66px; }
