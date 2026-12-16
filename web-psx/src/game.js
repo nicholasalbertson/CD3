@@ -818,8 +818,19 @@ function trigger(type, to) {
     const rows = [{ label: 'Go down to 1F', fn: () => { popUi(); enterDungeon(1); } }];
     if (g.save.best >= 4) rows.push({ label: 'Crystal Depths, 4F', fn: () => { popUi(); enterDungeon(4); } });
     if (g.save.best >= 7) rows.push({ label: 'Ember Sanctuary, 7F', fn: () => { popUi(); enterDungeon(7); } });
+    if (g.save.cleared || g.save.best >= 3) rows.push({ label: 'Ash Gallery', fn: () => { popUi(); fadeTo(() => { S.enterGallery(g); persist(); }); } });
+    rows.push({ label: 'Ashvale trails', fn: () => { popUi(); fadeTo(() => { S.enterOutdoor(g); persist(); }); } });
     rows.push({ label: 'Not yet', fn: () => popUi() });
     pushMenu({ title: 'Down into the Hollow?', rows });
+  } else if (type === 'landmark') {
+    S.outdoorDiscover(g, to);
+    persist();
+    const L = g.map.landmarks?.find((x) => x.id === to);
+    pushDialog([{ who: '', text: L ? `You reach ${L.label}.` : 'A marked place.' }]);
+    if (to === 'hollow') enterDungeon(1);
+    if (to === 'crystal' && g.save.best >= 4) enterDungeon(4);
+    if (to === 'ember' && g.save.best >= 7) enterDungeon(7);
+    if (to === 'ashvale') fadeTo(() => { S.enterTown(g, 'Back through the gate.'); persist(); });
   } else if (type === 'storage') openStorage();
   else if (type === 'bed') {
     pushDialog([{ who: '', text: 'Your bed. Still warm. Your progress saves on its own, so no need to sleep yet.' }]);
@@ -858,9 +869,16 @@ function itemMenu(i) {
 }
 function openLumi() {
   pushMenu({
-    title: `Lumi  SP ${g.save.lumi.sp}/${g.save.lumi.maxsp}`,
+    title: () => `Lumi  SP ${g.save.lumi.sp}/${g.save.lumi.maxsp}  Link ${g.save.lumi.link|0}`,
     rows: () => [
       ...S.SKILLS.map((s) => ({ label: s.name, right: `${s.cost} SP`, info: s.desc, disabled: g.save.lumi.sp < s.cost || g.mode === 'town' || g.lumi.down, fn: () => { closeAllUi(); act(() => S.lumiSkill(g, s.id)); } })),
+      ...S.LUMI_ORDERS.map((o) => ({
+        label: `Order: ${o.name}`, info: o.desc, right: () => (g.save.lumi.order === o.id ? 'ON' : ''),
+        fn: () => { S.setLumiOrder(g, o.id); persist(); },
+      })),
+      { label: 'Link blow', right: '100', info: 'Spend full Link beside Lumi for a joint hit.', disabled: (g.save.lumi.link|0) < 100 || g.mode === 'town', fn: () => { closeAllUi(); act(() => S.linkSpend(g, 'blow')); } },
+      { label: 'Link heal', right: '40', info: 'Spend 40 Link when HP ≤ 6.', disabled: (g.save.lumi.link|0) < 40 || g.hero.hp > 6, fn: () => { closeAllUi(); act(() => S.linkSpend(g, 'heal')); } },
+      { label: 'Link brace', right: '40', info: 'Spend 40 Link to brace.', disabled: (g.save.lumi.link|0) < 40, fn: () => { closeAllUi(); act(() => S.linkSpend(g, 'brace')); } },
       { label: 'Talk', info: 'See what Lumi thinks.', fn: () => { popUi(); pushDialog([{ who: 'Lumi', text: lumiChat() }]); } },
     ],
   });
@@ -877,11 +895,32 @@ function lumiChat() {
 function openShop() {
   pushMenu({
     title: () => `Bram's Shop   ${g.save.gold}G`,
-    rows: () => S.SHOP_STOCK.map((k) => ({
-      label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
-      disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
-      fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
-    })),
+    rows: () => [
+      ...S.SHOP_STOCK.map((k) => ({
+        label: S.ITEMS[k].name, right: `${S.ITEMS[k].price}G`, info: S.ITEMS[k].desc,
+        disabled: g.save.gold < S.ITEMS[k].price || g.save.bag.length >= 20,
+        fn: () => { g.save.gold -= S.ITEMS[k].price; g.save.bag.push(k); g.log.push(`Bought ${S.article(S.ITEMS[k].name)}.`); sfx('sfx_ui', 0.6); persist(); },
+      })),
+      { label: 'Forge…', info: 'Spend metals and gold for gear.', fn: () => { popUi(); openForge(); } },
+    ],
+    wide: true,
+  });
+}
+function openForge() {
+  pushMenu({
+    title: () => `Forge  ${g.save.gold}G  C${g.save.metals?.cinder|0} P${g.save.metals?.prism|0} K${g.save.metals?.kiln|0}`,
+    rows: () => S.FORGE_RECIPES.map((r) => {
+      const p = S.forgePreview(g, r.id);
+      return {
+        label: r.name,
+        right: `${r.cost}G + ${r.metal}`,
+        info: 'Preview then forge. Transaction is atomic.',
+        disabled: !p?.ok,
+        fn: () => {
+          if (S.forgeCommit(g, r.id)) { persist(); sfx('sfx_ui', 0.7); }
+        },
+      };
+    }),
     wide: true,
   });
 }
@@ -922,6 +961,9 @@ function openStatus() {
       { label: 'Gold', right: `${s.gold}G` },
       { label: 'Lumi HP / SP', right: `${g.lumi.hp}/${g.lumi.maxhp}  ${s.lumi.sp}/${s.lumi.maxsp}` },
       { label: 'Deepest floor', right: s.best ? `${s.best}F` : 'none yet' },
+      { label: 'Weapon / Coat', right: `${s.gear?.weapon?.atk || 0} / ${s.gear?.coat?.def || 0}` },
+      { label: 'Lumi order / Link', right: `${s.lumi.order || 'follow'} / ${s.lumi.link|0}` },
+      { label: 'Gallery best', right: String(s.galleryBest || 0) },
     ],
     wide: true,
   });

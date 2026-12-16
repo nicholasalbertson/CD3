@@ -32,7 +32,24 @@ export const RESPONSE = {
 };
 export function journal(save) {
   const s = progress(save);
+  if (save.story?.crystal) {
+    return { who: 'Journal', text: `Crystal route: ${save.story.crystal}. Ember and Lumi carry the Watch into the Depths.` };
+  }
   if (s.choice) return RESPONSE[s.choice];
   if (s.warden) return { who: 'Journal', text: 'The Hollow Warden carried Bram’s old key. Ask Old Orrin in his hut before the story is lost again.' };
   return { who: 'Journal', text: 'Ashvale’s great flame has failed. Follow Lumi into Lantern Hollow. Find out why its watch never came home.' };
 }
+
+export const CRYSTAL_BEATS = {
+  archive: [
+    { who: 'Lumi', text: 'The survey page shows a maintenance cut behind the ice. Safer footing. Harder to turn back.' },
+    { who: 'Ember', text: 'Then we take the cut. If the Watch failed here, we fix the path they meant to leave.' },
+  ],
+  vigil: [
+    { who: 'Lumi', text: 'That relay still pulses. Someone wanted a signal out of the Depths.' },
+    { who: 'Ember', text: 'We follow the pulse. If a witness is down there, we do not leave them nameless.' },
+  ],
+  unresolved: [
+    { who: 'Lumi', text: 'We go in without a vow. The Depths will ask again.' },
+  ],
+};

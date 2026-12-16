@@ -23,6 +23,7 @@ function healIfNeeded(g) {
   if (g.hero.hp <= g.hero.maxhp * 0.45) {
     const i = bag.findIndex((k) => k === 'tonic' || k === 'elixir');
     if (i >= 0) return () => S.useItem(g, i);
+    if (g.save.lumi.sp >= 10 && !g.lumi.down) return () => S.lumiSkill(g, 'glow');
   }
   return null;
 }

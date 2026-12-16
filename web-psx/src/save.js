@@ -34,9 +34,17 @@ export function normalizeProfile(raw) {
   out.seen = Object.assign({ intro: false }, src.seen || {});
   out.tut = Object.assign({ step: out.seen.intro ? 9 : 0, tips: {} }, src.tut || {});
   out.tut.tips = Object.assign({}, out.tut.tips || {});
-  out.story = Object.assign({ warden: false, choice: null }, src.story || {});
+  out.story = Object.assign({ warden: false, choice: null, crystal: null }, src.story || {});
   out.bag = Array.isArray(src.bag) ? src.bag.filter((k) => S.ITEMS[k]) : base.bag.slice();
   out.storage = Array.isArray(src.storage) ? src.storage.filter((k) => S.ITEMS[k]) : [];
+  out.metals = Object.assign({ cinder: 0, prism: 0, kiln: 0 }, src.metals || {});
+  out.gear = Object.assign({ weapon: null, coat: null, hungerWard: 0 }, src.gear || {});
+  out.lumi = Object.assign({}, base.lumi, src.lumi || {});
+  out.lumi.order = out.lumi.order || 'follow';
+  out.lumi.link = Math.max(0, Math.min(100, out.lumi.link | 0));
+  out.outdoor = Object.assign({ discoveries: {}, quest: null, shortcut: false }, src.outdoor || {});
+  out.outdoor.discoveries = Object.assign({}, out.outdoor.discoveries || {});
+  out.galleryBest = Math.max(0, src.galleryBest | 0);
   out.gold = Math.max(0, Number.isFinite(src.gold) ? src.gold | 0 : base.gold);
   out.level = Math.max(1, Number.isFinite(src.level) ? src.level | 0 : 1);
   out.best = Math.max(0, Number.isFinite(src.best) ? src.best | 0 : 0);

@@ -42,12 +42,14 @@ export const ITEMS = {
 export const SHOP_STOCK = ['bun', 'loaf', 'tonic', 'spark', 'oil', 'charm'];
 
 export const ENEMIES = {
-  cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 6, from: 1, to: 5 },
-  bramble: { name: 'Bramblepod', hp: 13, atk: 5, def: 1, xp: 8, from: 2, to: 6 },
-  mite: { name: 'Kiln Mite', hp: 11, atk: 6, def: 1, xp: 9, from: 2, to: 7 },
-  glint: { name: 'Glint', hp: 15, atk: 7, def: 2, xp: 12, from: 4, to: 10 },
-  shardling: { name: 'Shardling', hp: 22, atk: 8, def: 3, xp: 15, from: 5, to: 10 },
-  ashhorn: { name: 'Ashhorn', hp: 32, atk: 10, def: 4, xp: 22, from: 7, to: 10 },
+  cinderling: { name: 'Cinderling', hp: 9, atk: 4, def: 0, xp: 6, from: 1, to: 5, role: 'chase' },
+  bramble: { name: 'Bramblepod', hp: 13, atk: 5, def: 1, xp: 8, from: 2, to: 6, role: 'ranged' },
+  mite: { name: 'Kiln Mite', hp: 11, atk: 6, def: 1, xp: 9, from: 2, to: 7, role: 'summon' },
+  glint: { name: 'Glint', hp: 15, atk: 7, def: 2, xp: 12, from: 4, to: 10, role: 'chase' },
+  shardling: { name: 'Shardling', hp: 22, atk: 8, def: 3, xp: 15, from: 5, to: 10, role: 'flee' },
+  ashhorn: { name: 'Ashhorn', hp: 32, atk: 10, def: 4, xp: 22, from: 7, to: 10, role: 'charge' },
+  ashling: { name: 'Ashling', hp: 14, atk: 6, def: 1, xp: 10, from: 3, to: 8, role: 'sleep' },
+  prismite: { name: 'Prismite', hp: 18, atk: 7, def: 2, xp: 14, from: 4, to: 9, role: 'ranged' },
 };
 
 export const BOSSES = {
@@ -72,6 +74,20 @@ export const SKILLS = [
   { id: 'glow', name: 'Glow', cost: 10, desc: 'Lumi heals you for 25 HP.' },
   { id: 'flare', name: 'Flare', cost: 15, desc: 'Burns every foe next to you or Lumi for 16.' },
   { id: 'beacon', name: 'Beacon', cost: 20, desc: 'Lights up the whole floor map.' },
+];
+
+export const LUMI_ORDERS = [
+  { id: 'follow', name: 'Follow', desc: 'Stay near Ember.' },
+  { id: 'guard', name: 'Guard', desc: 'Hold a tile and strike adjacent foes.' },
+  { id: 'lure', name: 'Lure', desc: 'Draw aware foes toward Lumi.' },
+  { id: 'stay', name: 'Stay', desc: 'Do not move; still act if adjacent.' },
+];
+
+export const FORGE_RECIPES = [
+  { id: 'sharp', name: 'Hone edge', cost: 8, metal: 'cinder', effect: { atk: 1 } },
+  { id: 'guard', name: 'Coat plate', cost: 8, metal: 'prism', effect: { def: 1 } },
+  { id: 'ember', name: 'Ember affix', cost: 8, metal: 'kiln', effect: { affix: 'ember' } },
+  { id: 'ward', name: 'Hunger ward', cost: 8, metal: 'cinder', effect: { hungerWard: 8 } },
 ];
 
 // ---------------------------------------------------------------- maps
@@ -295,8 +311,12 @@ export function newSave() {
   return {
     level: 1, xp: 0, maxhp: 30, atk: 5, def: 2,
     gold: 100, bag: ['bun', 'tonic'], storage: [],
-    lumi: { maxhp: 24, atk: 4, def: 2, sp: 30, maxsp: 55 },
-    best: 0, story: { warden: false, choice: null },
+    metals: { cinder: 0, prism: 0, kiln: 0 },
+    gear: { weapon: null, coat: null, hungerWard: 0 },
+    lumi: { maxhp: 24, atk: 4, def: 2, sp: 30, maxsp: 55, order: 'follow', link: 0 },
+    best: 0, story: { warden: false, choice: null, crystal: null },
+    galleryBest: 0,
+    outdoor: { discoveries: {}, quest: null, shortcut: false },
     seen: { intro: false },
     tut: { step: 0, tips: {} },
   };
@@ -309,14 +329,15 @@ function allocId(g) {
   return id;
 }
 
-function makeEnemy(g, kind, x, y, depth) {
+export function makeEnemy(g, kind, x, y, depth) {
   const d = ENEMIES[kind];
   const scale = 1 + Math.max(0, depth - d.from) * 0.12;
   const hp = Math.round(d.hp * scale);
   return {
     id: allocId(g), kind, team: 'foe', name: d.name, x, y, hp, maxhp: hp,
     atk: Math.round(d.atk * scale), def: d.def + Math.floor((depth - d.from) / 3),
-    xp: Math.round(d.xp * scale), face: [0, 1], asleep: false,
+    xp: Math.round(d.xp * scale), face: [0, 1], asleep: d.role === 'sleep',
+    role: d.role || 'chase', charge: 0, intent: d.role === 'sleep' ? 'ZZZ' : null,
   };
 }
 
@@ -372,7 +393,11 @@ export function snapshotRun(g) {
       start: map.start ? { ...map.start } : null,
       boss: map.boss ? { ...map.boss } : null,
       beacon: !!map.beacon,
+      fire: map.fire ? [...map.fire] : null,
+      traps: map.traps ? map.traps.map((t) => ({ ...t })) : null,
       town: false,
+      outdoor: !!map.outdoor,
+      landmarks: map.landmarks ? map.landmarks.map((l) => ({ ...l })) : null,
     },
   };
 }
@@ -435,6 +460,10 @@ export function restoreRun(save, run) {
     start: m.start ? { ...m.start } : null,
     boss: m.boss ? { ...m.boss } : null,
     beacon: !!m.beacon,
+    fire: m.fire ? new Set(m.fire) : null,
+    traps: m.traps ? m.traps.map((t) => ({ ...t })) : null,
+    outdoor: !!m.outdoor,
+    landmarks: m.landmarks ? m.landmarks.map((l) => ({ ...l })) : null,
   };
   g.seen = Uint8Array.from(run.seen);
   g.hero = cloneEntity(run.hero);
@@ -494,6 +523,7 @@ export function enterFloor(g, depth) {
   g.seen = new Uint8Array(g.map.w * g.map.h);
   g.enemies = [];
   g.items = [];
+  plantFloorHazards(g);
   const r = g.rng;
   if (g.map.boss) {
     const b = g.map.boss;
@@ -606,8 +636,15 @@ function attackTile(g, att, x, y, ev) {
     if (att === g.hero) g.log.push('You swing at the air.');
     return;
   }
-  const dmg = hit(g, att.atk, target.def, ev, att, target);
+  let atk = att.atk;
+  if (att === g.hero) atk += (g.save.gear?.weapon?.atk || 0);
+  let def = target.def;
+  if (target === g.hero) def += (g.save.gear?.coat?.def || 0);
+  const dmg = hit(g, atk, def, ev, att, target);
   if (dmg) g.log.push(`${att.name} hits ${target.name} for ${dmg}.`);
+  if (att === g.hero && target.team === 'foe' && !g.lumi.down && dist(g.lumi, g.hero) <= 1) {
+    g.save.lumi.link = Math.min(100, (g.save.lumi.link || 0) + 20);
+  }
   if (target.hp <= 0) kill(g, target, ev, att);
 }
 
@@ -906,6 +943,7 @@ function lumiTurn(g, ev) {
   const L = g.lumi;
   if (L.down) return;
   L.swapped = false;
+  const order = g.save.lumi.order || 'follow';
   const adj = g.enemies.filter((e) => dist(e, L) === 1 && canStep(g, L, e.x - L.x, e.y - L.y) !== false);
   if (adj.length) {
     const t = adj.sort((a, b) => a.hp - b.hp)[0];
@@ -913,8 +951,14 @@ function lumiTurn(g, ev) {
     attackTile(g, L, t.x, t.y, ev);
     return;
   }
-  if (dist(L, g.hero) > 1) {
-    const s = bfsStep(g, L, (x, y) => Math.max(Math.abs(x - g.hero.x), Math.abs(y - g.hero.y)) <= 1 && !(x === g.hero.x && y === g.hero.y), 1500);
+  if (order === 'stay' || order === 'guard') return;
+  let tx = g.hero.x, ty = g.hero.y;
+  if (order === 'lure') {
+    const foe = g.enemies.find((e) => e.aware) || g.enemies[0];
+    if (foe) { tx = foe.x; ty = foe.y; }
+  }
+  if (dist(L, { x: tx, y: ty }) > 1) {
+    const s = bfsStep(g, L, (x, y) => Math.max(Math.abs(x - tx), Math.abs(y - ty)) <= 1 && !(x === tx && y === ty), 1500);
     if (s && !occupied(g, L.x + s[0], L.y + s[1])) {
       L.x += s[0]; L.y += s[1]; L.face = s;
     }
@@ -923,6 +967,7 @@ function lumiTurn(g, ev) {
 
 function enemyTurn(g, e, ev) {
   if (!g.enemies.includes(e)) return;
+  e.intent = null;
   // ESTIMATE: one stationary, tile-locked windup after half HP. A deliberate move dodges it.
   if (e.kind === 'warden' && e.strikeTile) {
     const { x, y } = e.strikeTile;
@@ -940,7 +985,32 @@ function enemyTurn(g, e, ev) {
       dist(e, g.hero) === 1 && canStep(g, e, g.hero.x - e.x, g.hero.y - e.y)) {
     e.strikeUsed = true;
     e.strikeTile = { x: g.hero.x, y: g.hero.y };
+    e.intent = '!';
     ev.push({ t: 'wardenWindup', id: e.id });
+    return;
+  }
+  // Crystal Sentinel: second pattern — mark a cross of tiles (ESTIMATE)
+  if (e.kind === 'sentinel' && e.aware && !e.crossUsed && e.hp * 2 <= e.maxhp) {
+    e.crossUsed = true;
+    e.strikeTile = { x: g.hero.x, y: g.hero.y, cross: true };
+    e.intent = 'AIM';
+    ev.push({ t: 'sentinelWindup', id: e.id });
+    return;
+  }
+  if (e.kind === 'sentinel' && e.strikeTile) {
+    const { x, y, cross } = e.strikeTile;
+    delete e.strikeTile;
+    const tiles = cross
+      ? [[x, y], [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
+      : [[x, y]];
+    ev.push({ t: 'sentinelStrike', id: e.id, tiles });
+    for (const [tx, ty] of tiles) {
+      if (g.hero.x === tx && g.hero.y === ty) {
+        g.hero.hp = Math.max(0, g.hero.hp - 7);
+        ev.push({ t: 'damage', id: 0, amount: 7 });
+        if (!g.hero.hp) { kill(g, g.hero, ev, e); return 'faint'; }
+      }
+    }
     return;
   }
   if (e.boss && e.aware) {
@@ -958,9 +1028,74 @@ function enemyTurn(g, e, ev) {
       }
     }
   }
+  if (e.asleep) {
+    e.intent = 'ZZZ';
+    if (sees(g, e, g.hero) && dist(e, g.hero) <= 1) { e.asleep = false; e.aware = true; }
+    else return;
+  }
   const targets = [g.hero, g.lumi].filter((t) => t && !t.down);
   const seesHero = sees(g, e, g.hero);
   if (seesHero) e.aware = true;
+  const role = e.role || ENEMIES[e.kind]?.role || 'chase';
+
+  if (role === 'flee' && e.aware && e.hp * 2 <= e.maxhp) {
+    e.intent = 'FLEE';
+    const away = stepToward(g, e, e.x * 2 - g.hero.x, e.y * 2 - g.hero.y);
+    if (away) { e.x += away[0]; e.y += away[1]; e.face = away; }
+    return;
+  }
+  if (role === 'charge' && e.aware) {
+    if (e.charge > 0) {
+      e.charge = 0;
+      e.intent = '!';
+      const s = bfsStep(g, e, (x, y) => x === g.hero.x && y === g.hero.y, 400);
+      if (s) {
+        const nx = e.x + s[0] * 2, ny = e.y + s[1] * 2;
+        if (isFloor(g.map, e.x + s[0], e.y + s[1]) && !occupied(g, e.x + s[0], e.y + s[1])) {
+          e.x += s[0]; e.y += s[1]; e.face = s;
+        }
+        if (isFloor(g.map, nx, ny) && !occupied(g, nx, ny)) { e.x = nx; e.y = ny; }
+        if (dist(e, g.hero) === 1) {
+          attackTile(g, e, g.hero.x, g.hero.y, ev);
+          if (g.hero.hp <= 0) return 'faint';
+        }
+      }
+      return;
+    }
+    if (dist(e, g.hero) >= 3 && g.depth >= 5 && g.rng() < 0.28) {
+      e.charge = 1;
+      e.intent = '!';
+      ev.push({ t: 'chargeWindup', id: e.id });
+      return;
+    }
+  }
+  if (role === 'ranged' && e.aware) {
+    e.intent = 'AIM';
+    if (dist(e, g.hero) === 1) {
+      const back = stepToward(g, e, e.x * 2 - g.hero.x, e.y * 2 - g.hero.y);
+      if (back) { e.x += back[0]; e.y += back[1]; e.face = back; return; }
+    }
+    if (dist(e, g.hero) <= 3 && sees(g, e, g.hero) && roomOf(g.map, e.x, e.y) === roomOf(g.map, g.hero.x, g.hero.y)) {
+      const amount = Math.max(1, Math.floor(e.atk * 0.55) - Math.floor(g.hero.def * 0.3));
+      g.hero.hp = Math.max(0, g.hero.hp - amount);
+      ev.push({ t: 'damage', id: 0, amount, ranged: true });
+      if (!g.hero.hp) { kill(g, g.hero, ev, e); return 'faint'; }
+      return;
+    }
+  }
+  if (role === 'summon' && e.aware && !e.called && g.enemies.length < 10 && g.depth >= 3 && g.rng() < 0.15) {
+    e.called = true;
+    e.intent = 'CALL';
+    const spot = freeNeighbour(g, e.x, e.y);
+    if (spot) {
+      const m = makeEnemy(g, 'cinderling', spot.x, spot.y, g.depth);
+      m.aware = true;
+      g.enemies.push(m);
+      ev.push({ t: 'summon', id: m.id, by: e.id });
+      return;
+    }
+  }
+
   const adj = targets.filter((t) => dist(t, e) === 1 && canStep(g, e, t.x - e.x, t.y - e.y));
   if (adj.length && e.aware) {
     const t = adj.includes(g.hero) && g.rng() < 0.7 ? g.hero : adj[0];
@@ -971,7 +1106,9 @@ function enemyTurn(g, e, ev) {
   }
   let s = null;
   if (e.aware) {
-    const tgt = targets.sort((a, b) => dist(a, e) - dist(b, e))[0];
+    const tgt = (g.save.lumi.order === 'lure' && !g.lumi.down)
+      ? g.lumi
+      : targets.sort((a, b) => dist(a, e) - dist(b, e))[0];
     s = bfsStep(g, e, (x, y) => Math.max(Math.abs(x - tgt.x), Math.abs(y - tgt.y)) <= 1, 900);
     if (s && occupied(g, e.x + s[0], e.y + s[1])) s = stepToward(g, e, tgt.x, tgt.y);
     if (dist(e, g.hero) > 10) e.aware = false;
@@ -1001,10 +1138,12 @@ function endTurn(g, ev) {
   // belly and regen
   if (g.turn % 10 === 0) {
     const before = g.hunger;
-    g.hunger = Math.max(0, g.hunger - 1);
+    if ((g.save.gear?.hungerWard || 0) > 0) g.save.gear.hungerWard -= 1;
+    else g.hunger = Math.max(0, g.hunger - 1);
     if (before > 20 && g.hunger <= 20) { g.log.push("Ember's tummy is rumbling..."); ev.push({ t: 'hungry' }); }
     if (before > 0 && g.hunger === 0) { g.log.push('Ember is starving! Eat something fast.'); ev.push({ t: 'hungry' }); }
   }
+  applyAreaHazard(g, ev);
   if (g.hunger === 0) {
     g.hero.hp -= 1;
     ev.push({ t: 'damage', id: 0, amount: 1, quiet: true });
@@ -1059,4 +1198,201 @@ export function autoDir(g) {
   if (s) return s;
   if (!map.stairs || (g.hero.x === map.stairs.x && g.hero.y === map.stairs.y)) return null;
   return bfsStep(g, g.hero, (x, y) => x === map.stairs.x && y === map.stairs.y);
+}
+
+// ---------------------------------------------------------------- partner / forge / hazards / meta
+
+export function setLumiOrder(g, order) {
+  if (!LUMI_ORDERS.some((o) => o.id === order)) return false;
+  g.save.lumi.order = order;
+  g.log.push(`Lumi will ${order}.`);
+  return true;
+}
+
+export function linkSpend(g, kind) {
+  const ev = [];
+  const link = g.save.lumi.link || 0;
+  if (g.mode === 'town' || g.lumi.down) { g.log.push('Link needs the dungeon and a lit Lumi.'); return ev; }
+  if (kind === 'blow') {
+    if (link < 100) { g.log.push('Link meter is not full.'); return ev; }
+    if (dist(g.lumi, g.hero) > 1) { g.log.push('Stand beside Lumi to link.'); return ev; }
+    g.save.lumi.link = 0;
+    const foes = g.enemies.filter((e) => dist(e, g.hero) <= 1 || dist(e, g.lumi) <= 1);
+    ev.push({ t: 'link', kind: 'blow' });
+    for (const e of [...foes]) {
+      e.hp -= 10;
+      ev.push({ t: 'damage', id: e.id, amount: 10, link: true });
+      if (e.hp <= 0) kill(g, e, ev, g.hero);
+    }
+    g.log.push('Linked blow!');
+    return endTurn(g, ev);
+  }
+  if (kind === 'heal') {
+    if (link < 40) { g.log.push('Need more Link.'); return ev; }
+    if (g.hero.hp > 6) { g.log.push('Rescue heal only when Ember is at 6 HP or less.'); return ev; }
+    g.save.lumi.link -= 40;
+    g.hero.hp = Math.min(g.hero.maxhp, g.hero.hp + 4);
+    ev.push({ t: 'link', kind: 'heal' }, { t: 'heal', id: 0, amount: 4 });
+    g.log.push('Lumi braces your flame.');
+    return endTurn(g, ev);
+  }
+  if (kind === 'brace') {
+    if (link < 40) { g.log.push('Need more Link.'); return ev; }
+    g.save.lumi.link -= 40;
+    g.hero.brace = 1;
+    ev.push({ t: 'link', kind: 'brace' });
+    g.log.push('Lumi braces for the next blow.');
+    return endTurn(g, ev);
+  }
+  return ev;
+}
+
+export function forgePreview(g, recipeId) {
+  const r = FORGE_RECIPES.find((x) => x.id === recipeId);
+  if (!r) return null;
+  const have = g.save.metals?.[r.metal] || 0;
+  return { ...r, have, ok: have >= 1 && g.save.gold >= r.cost };
+}
+
+export function forgeCommit(g, recipeId) {
+  const p = forgePreview(g, recipeId);
+  if (!p || !p.ok) { g.log.push('Bram cannot forge that.'); return false; }
+  g.save.metals[p.metal] -= 1;
+  g.save.gold -= p.cost;
+  g.save.gear = g.save.gear || { weapon: null, coat: null, hungerWard: 0 };
+  if (p.effect.atk) {
+    g.save.gear.weapon = { name: 'Honed tip', atk: (g.save.gear.weapon?.atk || 0) + p.effect.atk };
+    g.hero.atk = g.save.atk + g.save.gear.weapon.atk;
+  }
+  if (p.effect.def) {
+    g.save.gear.coat = { name: 'Plated coat', def: (g.save.gear.coat?.def || 0) + p.effect.def };
+    g.hero.def = g.save.def + g.save.gear.coat.def;
+  }
+  if (p.effect.affix) g.save.gear.affix = p.effect.affix;
+  if (p.effect.hungerWard) g.save.gear.hungerWard = (g.save.gear.hungerWard || 0) + p.effect.hungerWard;
+  g.log.push(`Bram finishes ${p.name}.`);
+  return true;
+}
+
+function applyAreaHazard(g, ev) {
+  if (g.mode !== 'dungeon') return;
+  const theme = areaFor(g.depth).theme;
+  // Crystal ice: off-road slide one open tile (ESTIMATE)
+  if (theme === 'crystal' && roomOf(g.map, g.hero.x, g.hero.y) < 0) {
+    const [fx, fy] = g.hero.face || [0, 1];
+    const nx = g.hero.x + fx, ny = g.hero.y + fy;
+    if (isFloor(g.map, nx, ny) && !occupied(g, nx, ny)) {
+      g.hero.x = nx; g.hero.y = ny;
+      ev.push({ t: 'iceSlide' });
+    }
+  }
+  // Ember fire tiles
+  if (theme === 'ember' && g.map.fire) {
+    const key = `${g.hero.x},${g.hero.y}`;
+    if (g.map.fire.has(key)) {
+      g.hunger = Math.max(0, g.hunger - 1);
+      ev.push({ t: 'scorch' });
+    }
+  }
+}
+
+export function plantFloorHazards(g) {
+  if (g.mode !== 'dungeon' || g.map.boss) return;
+  const theme = areaFor(g.depth).theme;
+  if (theme === 'ember') {
+    g.map.fire = new Set();
+    for (let i = 0; i < 6; i++) {
+      const p = randomFloorSpot(g, true);
+      if (p && roomOf(g.map, p.x, p.y) < 0) g.map.fire.add(`${p.x},${p.y}`);
+    }
+  }
+  if (!g.map.traps) g.map.traps = [];
+  const p = randomFloorSpot(g, true);
+  if (p) g.map.traps.push({ x: p.x, y: p.y, kind: 'spike', seen: false });
+}
+
+export function resolveCrystalBranch(save, choice) {
+  if (!['archive', 'vigil', 'unresolved'].includes(choice)) return false;
+  if (save.story?.crystal) return false;
+  save.story = { ...(save.story || {}), crystal: choice };
+  return true;
+}
+
+export function crystalRoute(save) {
+  const c = save.story?.crystal;
+  if (c === 'archive') return { doorBonus: true, label: 'maintenance path' };
+  if (c === 'vigil') return { signal: true, label: 'relay approach' };
+  return { label: 'standard path' };
+}
+
+export function enterGallery(g) {
+  g.mode = 'gallery';
+  g.depth = Math.max(1, g.save.galleryBest || 1);
+  g.map = genFloor(g.depth, (g.seed + 9001 + g.depth * 17) >>> 0);
+  g.enemies = [];
+  g.items = [];
+  placeHeroAndLumi(g, g.map.start.x, g.map.start.y);
+  g.seen = new Uint8Array(g.map.w * g.map.h);
+  const pool = Object.keys(ENEMIES);
+  for (let i = 0; i < 6; i++) {
+    const p = randomFloorSpot(g, true);
+    if (p) g.enemies.push(makeEnemy(g, g.rng.pick(pool), p.x, p.y, g.depth));
+  }
+  updateSeen(g);
+  g.log.push('Ash Gallery — how deep can you go?');
+}
+
+export function genOutdoorRegion(seed = 1) {
+  const r = makeRng(seed);
+  const w = 40, h = 28;
+  const tiles = new Uint8Array(w * h).fill(FLOOR);
+  const roomAt = new Int16Array(w * h).fill(0);
+  const landmarks = [
+    { id: 'ashvale', x: 20, y: 14, label: 'Ashvale gate' },
+    { id: 'hollow', x: 8, y: 8, label: 'Lantern Hollow mouth' },
+    { id: 'crystal', x: 32, y: 10, label: 'Crystal cleft' },
+    { id: 'ember', x: 22, y: 22, label: 'Ember trail' },
+    { id: 'watchrock', x: 14, y: 18, label: 'Watch rock' },
+  ];
+  for (const L of landmarks) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = L.x + dx, y = L.y + dy;
+      if (x > 0 && y > 0 && x < w - 1 && y < h - 1) tiles[y * w + x] = FLOOR;
+    }
+  }
+  // sparse rocks
+  for (let i = 0; i < 40; i++) {
+    const x = r.int(2, w - 3), y = r.int(2, h - 3);
+    if (landmarks.some((L) => Math.abs(L.x - x) + Math.abs(L.y - y) < 3)) continue;
+    tiles[y * w + x] = WALL;
+  }
+  return {
+    w, h, tiles, roomAt, rooms: [{ x: 1, y: 1, w: w - 2, h: h - 2, id: 0 }],
+    outdoor: true, landmarks, start: { x: 20, y: 14 },
+    stairs: null, props: [], npcs: [],     triggers: landmarks.map((L) => ({ type: 'landmark', to: L.id, x: L.x, y: L.y })),
+  };
+}
+
+export function enterOutdoor(g) {
+  g.mode = 'outdoor';
+  g.depth = 0;
+  g.map = genOutdoorRegion(g.seed ^ 0x0a51);
+  g.enemies = [];
+  g.items = [];
+  placeHeroAndLumi(g, g.map.start.x, g.map.start.y);
+  g.seen = new Uint8Array(g.map.w * g.map.h).fill(1);
+  g.log.push('The trails around Ashvale open.');
+}
+
+export function outdoorDiscover(g, id) {
+  g.save.outdoor = g.save.outdoor || { discoveries: {}, quest: null, shortcut: false };
+  if (g.save.outdoor.discoveries[id]) return false;
+  g.save.outdoor.discoveries[id] = true;
+  if (id === 'watchrock' && !g.save.outdoor.quest) g.save.outdoor.quest = 'active';
+  if (id === 'hollow' && g.save.outdoor.quest === 'active') {
+    g.save.outdoor.quest = 'done';
+    g.save.outdoor.shortcut = true;
+    g.log.push('You mark a shortcut back to Ashvale.');
+  }
+  return true;
 }
