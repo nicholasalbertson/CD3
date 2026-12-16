@@ -655,11 +655,17 @@ function faint() {
   stopRun();
   sfx('sfx_faint', 0.8);
   setTimeout(() => {
-    pushDialog([{ who: '', text: 'Ember fainted...' }, { who: 'Lumi', text: "Hang on, I've got you! Let's get you home." }], () => {
+    pushDialog([
+      { who: '', text: 'Ember fainted...' },
+      { who: 'Lumi', text: "Hang on, I've got you! Let's get you home." },
+    ], () => {
       fadeTo(() => {
         const r = S.faintReset(g);
         persist();
-        pushDialog([{ who: 'Lumi', text: `We made it back. We lost ${r.lostItems} item${r.lostItems === 1 ? '' : 's'} and ${r.lostGold} gold down there... next time we'll pack more Seed Buns.` }]);
+        pushDialog([
+          { who: 'Lumi', text: `Back in Ashvale. The Hollow kept your bag (${r.lostItems} item${r.lostItems === 1 ? '' : 's'}) and half your gold (${r.lostGold}G).` },
+          { who: 'Lumi', text: 'Restock at Bram\'s, watch your belly %, and we try again. A Hearth Charm would have brought the bag home safe.' },
+        ]);
       });
     });
   }, 500);
@@ -857,9 +863,9 @@ function applySettings() {
 }
 function openCredits() {
   pushDialog([
-    { who: 'Ashlantern', text: 'Made by Full Stack Assets. Characters, story, models, art and sound effects are original to this game.' },
+    { who: 'ASHLANTERN', text: 'A lantern-lit mystery dungeon. Made by Full Stack Assets. Ember, Lumi, Ashvale, story, models, art and sound effects are original to this game.' },
     { who: 'Music', text: '"Local Forecast - Elevator" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. creativecommons.org/licenses/by/4.0' },
-    { who: 'Tech', text: 'Built with three.js (MIT License).' },
+    { who: 'Tech', text: 'Built with three.js (MIT License). Publish tree ledger: LICENSE_LEDGER.md — no Chocobo\'s Dungeon 2 assets.' },
   ]);
 }
 function openHelp() {
@@ -893,7 +899,14 @@ function uiOk() {
 function uiBack() {
   const m = topUi();
   if (!m) return false;
-  if (m.type === 'dialog') return uiOk();
+  // BACK dismisses a whole dialog (HELP closes in one press). OK still pages.
+  if (m.type === 'dialog') {
+    const then = m.then;
+    ui.splice(ui.indexOf(m), 1);
+    sfx('sfx_ui', 0.3);
+    if (then) then();
+    return true;
+  }
   popUi();
   sfx('sfx_ui', 0.3);
   return true;
@@ -1298,11 +1311,29 @@ function nextStep() {
     cut.wait = 0; cut.waitingDialog = false;
     if (st.fn) { st.fn(); continue; }
     if (st.card) { titleCard = { big: st.card.big, small: st.card.small, t0: performance.now() }; continue; }
-    if (st.camFollow) { const f = followCam(); camTo(f.pos, f.look, st.dur ?? 1); cut.wait = st.dur ?? 1; return; }
-    if (st.cam) { camTo(st.cam, st.look, st.dur ?? 1.5); if (st.wait === false) continue; cut.wait = st.dur ?? 1.5; return; }
+    if (st.camFollow) {
+      const f = followCam();
+      const dur = st.dur ?? 1;
+      camTo(f.pos, f.look, dur);
+      // dur:0 snaps the camera; wait must be >0 or updateCut never advances (softlock).
+      if (dur <= 0) continue;
+      cut.wait = dur;
+      return;
+    }
+    if (st.cam) {
+      const dur = st.dur ?? 1.5;
+      camTo(st.cam, st.look, dur);
+      if (st.wait === false || dur <= 0) continue;
+      cut.wait = dur;
+      return;
+    }
     if (st.say) { cut.waitingDialog = true; pushDialog(st.say, () => { if (cut) { cut.waitingDialog = false; nextStep(); } }); return; }
-    if (st.fade) { cut.fadeDir = st.fade === 'out' ? 1 : -1; cut.fadeDur = st.dur ?? 0.8; cut.wait = cut.fadeDur; return; }
-    if (st.wait !== undefined) { cut.wait = st.wait; return; }
+    if (st.fade) { cut.fadeDir = st.fade === 'out' ? 1 : -1; cut.fadeDur = st.dur ?? 0.8; cut.wait = Math.max(0.001, cut.fadeDur); return; }
+    if (st.wait !== undefined) {
+      if (st.wait <= 0) continue;
+      cut.wait = st.wait;
+      return;
+    }
   }
 }
 function updateCut(dt) {
@@ -1421,9 +1452,10 @@ function onFloorEnter() {
     t.step = 3; persist();
     setTimeout(() => pushDialog([
       { who: 'Lumi', text: "We're in! This is Lantern Hollow. Somewhere on this floor are stairs going down. Let's find them." },
-      { who: 'Lumi', text: "Down here everything is turn-based. When you take a step, everyone else takes a step too, so take your time." },
-      { who: 'Lumi', text: 'The map in the top right fills in as we explore. Your belly % is right above it.' },
-    ]), 600);
+      { who: 'Lumi', text: 'Down here everything is turn-based. Move, ATTACK, BAG, or LUMI — then I move, then the foes.' },
+      { who: 'Lumi', text: 'Watch your belly % (top right). Seed Buns fill it. Tap LUMI when you need Glow or Flare.' },
+      { who: 'Lumi', text: 'The map fills in as we explore. Yellow arrow tips point at Bram, the tower, and the stairs while you learn.' },
+    ], () => hint(['bAtk', 'bLumi', 'bBag'], 7)), 600);
     return;
   }
   if (d === 2 && t.step === 3) {
@@ -1471,7 +1503,21 @@ function bossDefeated(e) {
   if (g.map.stairs && !stairsView) placeStairs();
   sfx('sting_victory', 0.8);
   const last = g.depth >= S.LAST_FLOOR;
-  pushDialog([{ who: 'Lumi', text: last ? "It's down! The great flame is right below us. Take the stairs, Ember!" : `We beat the ${e.name}! Look, the way down just opened up.` }]);
+  if (last) {
+    pushDialog([{ who: 'Lumi', text: "It's down! The great flame is right below us. Take the stairs, Ember!" }]);
+    return;
+  }
+  if (g.depth === 3) {
+    g.save.seen = Object.assign({}, g.save.seen, { hollowClear: true });
+    persist();
+    pushDialog([
+      { who: 'Lumi', text: `We beat the ${e.name}! Lantern Hollow is clear — the stairs just opened.` },
+      { who: 'Lumi', text: 'Crystal Depths and Ember Sanctuary still wait below, plus the Ash Gallery after the flame returns.' },
+      { who: '', text: 'Demo beat complete. Full campaign unlock (itch) comes next — for now, keep descending or Hearth Charm home.' },
+    ]);
+    return;
+  }
+  pushDialog([{ who: 'Lumi', text: `We beat the ${e.name}! Look, the way down just opened up.` }]);
 }
 function endingCut() {
   runCut([
@@ -1487,8 +1533,9 @@ function endingCut() {
     { say: [
       { who: 'Old Orrin', text: "Hoo! I haven't seen the valley this bright in years. Well done, young Ember. Well done, Lumi." },
       { who: 'Lumi', text: 'We make a pretty good team, huh? ...Hey, I bet the Hollow still has a few secrets left.' },
+      { who: '', text: 'Thanks for clearing ASHLANTERN. Full unlock on itch (Crystal Depths, Ember Sanctuary, Ash Gallery) is the paid ask when the storefront goes live.' },
     ] },
-    { card: { big: 'Thanks for playing', small: 'Ashlantern' } },
+    { card: { big: 'Thanks for playing', small: 'ASHLANTERN' } },
     { wait: 2.4 },
     { camFollow: true, dur: 1.2 },
   ], () => openCredits());
@@ -1515,9 +1562,10 @@ function tutorialTick() {
   };
   const vis = S.visibleEnemies(g).filter((e) => !e.boss);
   if (vis.length && tip('foe', `A ${vis[0].name}! Face it and tap ATTACK, or just walk into it. Every swing takes one turn.`, ['bAtk'])) return;
+  if (vis.length && g.save.lumi.sp >= 10 && tip('lumi', "I've got SP! Tap LUMI for Glow (heal) or Flare (burn nearby foes). Skills spend SP; Lamp Oil tops me up.", ['bLumi'])) return;
   if (g.items.some((i) => S.inView(g, i.x, i.y)) && tip('item', 'Something shiny! Walk onto items to pick them up. They go into your BAG.', ['bBag'])) return;
   if (g.map.stairs && S.inView(g, g.map.stairs.x, g.map.stairs.y) && tip('stairs', 'Those glowing steps are the stairs. Stand on them and tap STAIRS to go down.', ['bStairs'])) return;
-  if (g.hunger <= 60 && tip('belly', "See the % at the top right? That's your belly. It drops as you walk. Eat a Seed Bun from your BAG before it hits zero.", ['bBag'])) return;
+  if (g.hunger <= 80 && tip('belly', "See the % at the top right? That's your belly. It drops as you walk. Eat a Seed Bun from your BAG before it hits zero.", ['bBag'])) return;
   if (g.hero.hp < g.hero.maxhp * 0.5 && tip('hurt', "You're hurt! Tap LUMI and pick Glow, or drink an Ember Tonic from your BAG. WAIT heals you slowly too.", ['bLumi', 'bBag'])) return;
   if (S.roomOf(g.map, g.hero.x, g.hero.y) < 0 && tip('corridor', 'Long corridor! Turn on DASH to run, or AUTO to explore until something shows up.', ['bDash', 'bAuto'])) return;
   if (g.depth >= 2 && tip('face', 'Pro tip: tap FACE, then tilt the stick to turn without stepping. 8WAY locks the stick to diagonals.', ['bFace', 'b8'])) return;

@@ -1,19 +1,22 @@
 #!/bin/sh
-# Cloudflare Pages build for Ashlantern.
+# Cloudflare Pages build for Ashlantern web-psx (three.js).
 #   Build command:     sh tools/cloudflare/build.sh
-#   Output directory:  web-dist
-# No Godot export runs here: web-dist/ is the committed export. Pages refuses
-# any file over 25 MiB, so index.wasm ships gzipped and wasm-gz-shim.js unzips
-# it in the browser. Safe to run on a fresh export every time.
+#   Output directory:  web-psx
+#
+# The older Godot export in web-dist/ is kept in-repo for comparison only.
+# Do not publish web-dist: it is large and is not the shipping web path.
 set -eu
-cd "$(dirname "$0")/../../web-dist"
-if [ -f index.wasm ]; then
-  gzip -9 -n -c index.wasm > index.wasm.gz
-  rm index.wasm
-fi
-cp ../tools/cloudflare/wasm-gz-shim.js wasm-gz-shim.js
-cp ../tools/cloudflare/_headers _headers
-if ! grep -q 'wasm-gz-shim.js' index.html; then
-  sed -i 's#<head>#<head>\n<script src="wasm-gz-shim.js"></script>#' index.html
-fi
-ls -la
+cd "$(dirname "$0")/../.."
+
+# Optional CC BY music (credited in-game). Failure is fine — game has original beds.
+mkdir -p web-psx/assets/music
+curl -fsSL --max-time 60 \
+  -o web-psx/assets/music/local_forecast_elevator.mp3 \
+  'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Local%20Forecast%20-%20Elevator.mp3' \
+  || rm -f web-psx/assets/music/local_forecast_elevator.mp3
+
+# Cache headers for static assets on Pages.
+cp tools/cloudflare/web-psx-headers web-psx/_headers
+
+ls -la web-psx
+echo "Publish directory: web-psx"
